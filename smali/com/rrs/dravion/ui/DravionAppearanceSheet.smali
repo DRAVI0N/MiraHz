@@ -1227,6 +1227,7 @@
     invoke-direct {p0}, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->bind()V
 
     invoke-static {v0}, Lcom/rrs/dravion/ui/DravionUi;->applySheetDim(Landroid/app/Dialog;)V
+    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionUi;->guardSheet(Landroid/app/Dialog;)V
     invoke-virtual {v0}, Landroid/app/Dialog;->show()V
 
     invoke-static {v0}, Lcom/rrs/dravion/ui/DravionAccent;->retintDialog(Landroid/app/Dialog;)V

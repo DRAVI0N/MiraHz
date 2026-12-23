@@ -8,6 +8,8 @@
 
 .field private static volatile pendingKey:Ljava/lang/String;
 
+.field private static volatile lastSyncedMode:Ljava/lang/String;
+
 
 # direct methods
 .method private constructor <init>()V
@@ -257,17 +259,46 @@
 .end method
 
 .method public static effectiveEngine(Landroid/content/Context;)Ljava/lang/String;
-    .locals 2
+    .locals 4
 
-    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionEngine;->preference(Landroid/content/Context;)Ljava/lang/String;
-
+    # Fix115: show the engine ACTUALLY in use (detectorMode), not the
+    # saved preference. Accessibility off/killed -> Usage Access
+    # fallback label; neither available -> clear none label.
+    # Fix116: Accessibility enabled but not running -> say so and
+    # ask for an off/on toggle, keeping the actual fallback visible.
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionEngine;->detectorMode(Landroid/content/Context;)Ljava/lang/String;
     move-result-object v0
-
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionEngine;->isAccessibilityStuck(Landroid/content/Context;)Z
+    move-result v3
+    if-eqz v3, :not_stuck
+    const-string v1, "usage"
+    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v1
+    if-eqz v1, :stuck_only
+    const-string v1, "dr_engine_stuck_usage_label"
+    const-string v2, "Usage Access \u2014 Accessibility not running, toggle it off/on"
+    goto :stuck_label
+    :stuck_only
+    const-string v1, "dr_engine_stuck_label"
+    const-string v2, "Accessibility not running \u2014 toggle it off/on"
+    :stuck_label
+    invoke-static {p0, v1, v2}, Lcom/rrs/dravion/ui/DravionUi;->str(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v0
+    return-object v0
+    :not_stuck
+    const-string v1, "none"
+    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v1
+    if-eqz v1, :actual_label
+    const-string v1, "dr_engine_none_label"
+    const-string v2, "None \u2014 needs permission"
+    invoke-static {p0, v1, v2}, Lcom/rrs/dravion/ui/DravionUi;->str(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v0
+    return-object v0
+    :actual_label
     invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionEngine;->label(Landroid/content/Context;Ljava/lang/String;)Ljava/lang/String;
-
-    move-result-object v1
-
-    return-object v1
+    move-result-object v0
+    return-object v0
 .end method
 
 .method public static next(Ljava/lang/String;)Ljava/lang/String;
@@ -502,6 +533,33 @@
     return v0
 .end method
 
+.method public static isAccessibilityStuck(Landroid/content/Context;)Z
+    .locals 2
+
+    # Fix116: enabled in Settings but service process not running
+    # (killed / not bound). User must toggle it off and on.
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionEngine;->isAccessibilityEnabled(Landroid/content/Context;)Z
+
+    move-result v0
+
+    if-eqz v0, :not_stuck
+
+    invoke-static {}, Lcom/rrs/dravion/ui/DravionEngine;->isAccessibilityRunning()Z
+
+    move-result v0
+
+    if-nez v0, :not_stuck
+
+    const/4 v0, 0x1
+
+    return v0
+
+    :not_stuck
+    const/4 v0, 0x0
+
+    return v0
+.end method
+
 .method public static isAccessibilityEnabled(Landroid/content/Context;)Z
     .locals 6
 
@@ -607,6 +665,12 @@
     # Accessibility selected: active only while the service is
     # actually running and Shizuku can write rates. Otherwise fall
     # back to UsageStats polling (disabled/killed/reboot case).
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionEngine;->isAccessibilityEnabled(Landroid/content/Context;)Z
+
+    move-result v2
+
+    if-eqz v2, :accessibility_fallback
+
     invoke-static {}, Lcom/rrs/dravion/ui/DravionEngine;->isAccessibilityRunning()Z
 
     move-result v2
@@ -680,6 +744,16 @@
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionEngine;->detectorMode(Landroid/content/Context;)Ljava/lang/String;
 
     move-result-object v0
+
+    # Fix115: resume recheck calls sync every time; only start/stop
+    # polling+notification when the actual mode changed (no flicker).
+    sget-object v1, Lcom/rrs/dravion/ui/DravionEngine;->lastSyncedMode:Ljava/lang/String;
+    if-eqz v1, :mode_changed
+    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v1
+    if-nez v1, :end
+    :mode_changed
+    sput-object v0, Lcom/rrs/dravion/ui/DravionEngine;->lastSyncedMode:Ljava/lang/String;
 
     const-string v1, "usage"
 

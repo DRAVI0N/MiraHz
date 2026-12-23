@@ -218,6 +218,133 @@
 
     check-cast v2, Landroid/widget/TextView;
 
+
+    # Fix111: proper list row (icon left, name weight, rate right,
+    # compact) vs grid tile restore, EVERY bind so recycled views
+    # never keep the other mode / blank / ghost state.
+    :try_mode
+    const/high16 v3, 0x3f800000
+    invoke-virtual {p2, v3}, Landroid/view/View;->setAlpha(F)V
+    invoke-virtual {p2, v3}, Landroid/view/View;->setScaleX(F)V
+    invoke-virtual {p2, v3}, Landroid/view/View;->setScaleY(F)V
+    const/4 v3, 0x0
+    int-to-float v3, v3
+    invoke-virtual {p2, v3}, Landroid/view/View;->setTranslationX(F)V
+    invoke-virtual {p2, v3}, Landroid/view/View;->setTranslationY(F)V
+    instance-of v3, p2, Landroid/widget/LinearLayout;
+    if-eqz v3, :mode_done
+    check-cast p2, Landroid/widget/LinearLayout;
+    iget-object v3, p0, Lcom/rrs/dravion/ui/DravionAppList$TileAdapter;->this$0:Lcom/rrs/dravion/ui/DravionAppList;
+    invoke-static {v3}, Lcom/rrs/dravion/ui/DravionAppList;->access$1300(Lcom/rrs/dravion/ui/DravionAppList;)Landroid/app/Activity;
+    move-result-object v3
+    invoke-static {}, Lcom/rrs/dravion/ui/DravionAppList;->getListView()Z
+    move-result v4
+    if-eqz v4, :mode_grid
+    const/4 v4, 0x0
+    invoke-virtual {p2, v4}, Landroid/widget/LinearLayout;->setOrientation(I)V
+    const/16 v4, 0x10
+    invoke-virtual {p2, v4}, Landroid/widget/LinearLayout;->setGravity(I)V
+    const/4 v4, 0x0
+    invoke-virtual {p2, v4}, Landroid/view/View;->setMinimumHeight(I)V
+    const/16 v4, 0x10
+    invoke-static {v3, v4}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    move-result v4
+    const/16 v5, 0xa
+    invoke-static {v3, v5}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    move-result v5
+    invoke-virtual {p2, v4, v5, v4, v5}, Landroid/view/View;->setPadding(IIII)V
+    if-eqz v1, :mode_list_rate
+    const/16 v4, 0x13
+    invoke-virtual {v1, v4}, Landroid/widget/TextView;->setGravity(I)V
+    const/4 v4, 0x2
+    const/high16 v7, 0x41700000
+    invoke-virtual {v1, v4, v7}, Landroid/widget/TextView;->setTextSize(IF)V
+    invoke-virtual {v1}, Landroid/view/View;->getLayoutParams()Landroid/view/ViewGroup$LayoutParams;
+    move-result-object v4
+    instance-of v5, v4, Landroid/widget/LinearLayout$LayoutParams;
+    if-eqz v5, :mode_list_rate
+    check-cast v4, Landroid/widget/LinearLayout$LayoutParams;
+    const/4 v5, 0x0
+    iput v5, v4, Landroid/view/ViewGroup$LayoutParams;->width:I
+    const/high16 v7, 0x3f800000
+    iput v7, v4, Landroid/widget/LinearLayout$LayoutParams;->weight:F
+    const/16 v5, 0xc
+    invoke-static {v3, v5}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    move-result v5
+    iput v5, v4, Landroid/view/ViewGroup$MarginLayoutParams;->leftMargin:I
+    invoke-virtual {v1, v4}, Landroid/view/View;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
+    :mode_list_rate
+    if-eqz p3, :mode_done
+    invoke-virtual {p3}, Landroid/view/View;->getLayoutParams()Landroid/view/ViewGroup$LayoutParams;
+    move-result-object v4
+    if-eqz v4, :mode_done
+    const/16 v5, 0x28
+    invoke-static {v3, v5}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    move-result v5
+    iput v5, v4, Landroid/view/ViewGroup$LayoutParams;->width:I
+    iput v5, v4, Landroid/view/ViewGroup$LayoutParams;->height:I
+    invoke-virtual {p3, v4}, Landroid/view/View;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
+    goto :mode_done
+    :mode_grid
+    const/4 v4, 0x1
+    invoke-virtual {p2, v4}, Landroid/widget/LinearLayout;->setOrientation(I)V
+    const/4 v4, 0x1
+    invoke-virtual {p2, v4}, Landroid/widget/LinearLayout;->setGravity(I)V
+    const/16 v4, 0x76
+    invoke-static {v3, v4}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    move-result v4
+    invoke-virtual {p2, v4}, Landroid/view/View;->setMinimumHeight(I)V
+    const/4 v4, 0x6
+    invoke-static {v3, v4}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    move-result v4
+    const/16 v5, 0xc
+    invoke-static {v3, v5}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    move-result v5
+    const/16 v6, 0xa
+    invoke-static {v3, v6}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    move-result v6
+    invoke-virtual {p2, v4, v5, v4, v6}, Landroid/view/View;->setPadding(IIII)V
+    if-eqz v1, :mode_done
+    const/16 v4, 0x11
+    invoke-virtual {v1, v4}, Landroid/widget/TextView;->setGravity(I)V
+    invoke-virtual {v1}, Landroid/view/View;->getLayoutParams()Landroid/view/ViewGroup$LayoutParams;
+    move-result-object v4
+    instance-of v5, v4, Landroid/widget/LinearLayout$LayoutParams;
+    if-eqz v5, :mode_done
+    check-cast v4, Landroid/widget/LinearLayout$LayoutParams;
+    const/4 v5, -0x1
+    iput v5, v4, Landroid/view/ViewGroup$LayoutParams;->width:I
+    const/4 v7, 0x0
+    int-to-float v7, v7
+    iput v7, v4, Landroid/widget/LinearLayout$LayoutParams;->weight:F
+    const/4 v5, 0x0
+    iput v5, v4, Landroid/view/ViewGroup$MarginLayoutParams;->leftMargin:I
+    const/4 v5, 0x7
+    invoke-static {v3, v5}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    move-result v5
+    iput v5, v4, Landroid/view/ViewGroup$MarginLayoutParams;->topMargin:I
+    invoke-virtual {v1, v4}, Landroid/view/View;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
+    :mode_done
+    :try_mode_end
+    .catchall {:try_mode .. :try_mode_end} :mode_catch
+    goto :mode_ok
+    :mode_catch
+    move-exception v3
+    :mode_ok
+    # clear stale recycled content before bind (blank-row fix)
+    if-eqz p3, :clear_name
+    const/4 v3, 0x0
+    invoke-virtual {p3, v3}, Landroid/widget/ImageView;->setImageDrawable(Landroid/graphics/drawable/Drawable;)V
+    :clear_name
+    if-eqz v1, :clear_rate
+    const-string v3, ""
+    invoke-virtual {v1, v3}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+    :clear_rate
+    if-eqz v2, :clear_done
+    const-string v3, ""
+    invoke-virtual {v2, v3}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+    :clear_done
+
     .line 450
     :try_start_64
     iget-object v3, p0, Lcom/rrs/dravion/ui/DravionAppList$TileAdapter;->this$0:Lcom/rrs/dravion/ui/DravionAppList;
@@ -230,6 +357,9 @@
     invoke-static {v3}, Lcom/rrs/dravion/ui/DravionUi;->gridColumns(Landroid/content/Context;)I
 
     move-result v3
+    invoke-static {}, Lcom/rrs/dravion/ui/DravionAppList;->getListView()Z
+    move-result v4
+    if-nez v4, :fix111_list_skip
 
     .line 451
     const/4 v4, 0x4
@@ -294,9 +424,14 @@
     invoke-virtual {p3, v7}, Landroid/widget/ImageView;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
 
     .line 460
+    :fix111_list_skip
+    const/4 v4, 0x4
+    const/4 v5, 0x5
     :cond_9d
     const/4 v6, 0x2
-
+    invoke-static {}, Lcom/rrs/dravion/ui/DravionAppList;->getListView()Z
+    move-result v4
+    if-nez v4, :cond_af
     if-eqz v1, :cond_af
 
     .line 461

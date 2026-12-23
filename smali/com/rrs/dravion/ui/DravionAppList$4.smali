@@ -175,6 +175,11 @@
 
     .line 300
     :cond_6e
+    invoke-static {v2}, Lcom/rrs/dravion/ui/DravionAppList;->matchesExtra(Ljava/lang/Object;)Z
+    move-result v3
+    if-nez v3, :fix109_add
+    goto :goto_f
+    :fix109_add
     invoke-interface {v0, v2}, Ljava/util/List;->add(Ljava/lang/Object;)Z
     :try_end_71
     .catchall {:try_start_19 .. :try_end_71} :catchall_72
@@ -199,6 +204,7 @@
 
     .line 305
     :cond_7b
+    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionAppList;->sortExtra(Ljava/util/List;)V
     iget-object v1, p0, Lcom/rrs/dravion/ui/DravionAppList$4;->this$0:Lcom/rrs/dravion/ui/DravionAppList;
 
     # getter for: Lcom/rrs/dravion/ui/DravionAppList;->adapter:Lcom/rrs/dravion/ui/DravionAppList$TileAdapter;

@@ -45,12 +45,15 @@
     aput-object v5, p2, v2
     const/4 p3, 0x0
     :labels_ok
-    if-gez p3, :checked_lo
-    const/4 p3, 0x0
+    # Fix106: checked=-1 means none selected (Reset values rows
+    # all show empty radio); existing callers pass >=0 unchanged.
+    const/4 v2, -0x1
+    if-ge p3, v2, :checked_lo
+    const/4 p3, -0x1
     :checked_lo
     array-length v2, p2
     if-lt p3, v2, :checked_ok
-    const/4 p3, 0x0
+    const/4 p3, -0x1
     :checked_ok
 
     new-instance v0, Lcom/google/android/material/bottomsheet/a;
@@ -109,6 +112,7 @@
     invoke-virtual {v0, v2}, Landroid/app/Dialog;->setCancelable(Z)V
     invoke-virtual {v0, v2}, Landroid/app/Dialog;->setCanceledOnTouchOutside(Z)V
     invoke-static {v0}, Lcom/rrs/dravion/ui/DravionUi;->applySheetDim(Landroid/app/Dialog;)V
+    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionUi;->guardSheet(Landroid/app/Dialog;)V
     invoke-virtual {v0}, Landroid/app/Dialog;->show()V
     invoke-static {v0}, Lcom/rrs/dravion/ui/DravionMotion;->applyDialog(Landroid/app/Dialog;)V
     return-void

@@ -1193,72 +1193,31 @@
 
     .line 1
     :cond_1
-    new-instance v0, Landroid/app/AlertDialog$Builder;
-
-    invoke-direct {v0, p0}, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;)V
-
-    const v1, 0x7f1000c7
-
-    invoke-virtual {p0, v1}, Landroid/app/Activity;->getString(I)Ljava/lang/String;
-
-    move-result-object v1
-
-    invoke-virtual {v0, v1}, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
-
+    # Fix106: THE one shared sheet XML via showConfirm.
+    const v0, 0x7f1000c7
+    invoke-virtual {p0, v0}, Landroid/app/Activity;->getString(I)Ljava/lang/String;
+    move-result-object v0
     const/4 v1, 0x1
-
     new-array v1, v1, [Ljava/lang/Object;
-
     iget-boolean v3, p0, Lcom/rrs/dravion/views/TabActivity;->v:Z
-
     if-eqz v3, :cond_2
-
     const v3, 0x7f1000c8
-
     goto :goto_0
-
     :cond_2
     const v3, 0x7f1000c9
-
     :goto_0
     invoke-virtual {p0, v3}, Landroid/app/Activity;->getString(I)Ljava/lang/String;
-
     move-result-object v3
-
     aput-object v3, v1, v2
-
     const v3, 0x7f1000ca
-
     invoke-virtual {p0, v3, v1}, Landroid/app/Activity;->getString(I[Ljava/lang/Object;)Ljava/lang/String;
-
     move-result-object v1
-
-    invoke-virtual {v0, v1}, Landroid/app/AlertDialog$Builder;->setMessage(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
-
-    const v1, 0x7f100055
-
-    invoke-virtual {p0, v1}, Landroid/app/Activity;->getString(I)Ljava/lang/String;
-
-    move-result-object v1
-
     new-instance v3, Lk3/k;
-
     invoke-direct {v3, p0, v2}, Lk3/k;-><init>(Lcom/rrs/dravion/views/TabActivity;I)V
-
-    invoke-virtual {v0, v1, v3}, Landroid/app/AlertDialog$Builder;->setPositiveButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
-
-    const v1, 0x7f10003e
-
-    invoke-virtual {p0, v1}, Landroid/app/Activity;->getString(I)Ljava/lang/String;
-
-    move-result-object v1
-
-    sget-object v2, Lk3/m;->d:Lk3/m;
-
-    invoke-virtual {v0, v1, v2}, Landroid/app/AlertDialog$Builder;->setNegativeButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
-
-    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionUi;->showBottomDialog(Landroid/app/AlertDialog$Builder;)Landroid/app/AlertDialog;
-
+    const v2, 0x7f100055
+    invoke-virtual {p0, v2}, Landroid/app/Activity;->getString(I)Ljava/lang/String;
+    move-result-object v2
+    invoke-static {p0, v0, v1, v2, v3}, Lcom/rrs/dravion/ui/DravionRateSheet;->showConfirm(Landroid/app/Activity;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Landroid/content/DialogInterface$OnClickListener;)V
     goto :goto_2
 
     .line 2

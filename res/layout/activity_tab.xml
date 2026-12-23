@@ -110,10 +110,10 @@
                 android:layout_height="38.0dip"
                 android:background="@drawable/dr_logo_circle_bg">
                 <ImageView
-                    android:layout_width="21.0dip"
-                    android:layout_height="21.0dip"
+                    android:layout_width="36.0dip"
+                    android:layout_height="36.0dip"
                     android:layout_gravity="center"
-                    android:src="@drawable/dr_ic_leaf"
+                    android:src="@drawable/dr_launcher_foreground"
                     android:tint="?attr/colorOnPrimary"
                     android:contentDescription="@null" />
             </FrameLayout>
@@ -144,6 +144,7 @@
 
             <ImageView
                 android:id="@+id/dr_header_action"
+                android:clipToOutline="true"
                 android:clickable="true"
                 android:focusable="true"
                 android:layout_width="48.0dip"
@@ -151,8 +152,9 @@
                 android:padding="12.0dip"
                 android:background="@drawable/dr_icon_button_bg"
                 android:src="@drawable/dr_ic_list"
-                android:tint="?attr/colorOnBackground"
-                android:contentDescription="Change filter" />
+                android:tint="@color/dr_segment_text"
+                android:contentDescription="List view"
+                android:tooltipText="List view" />
 
             <LinearLayout
                 android:id="@+id/dr_view_segment"
@@ -166,17 +168,20 @@
                 android:clipToPadding="false">
                 <ImageView
                     android:id="@+id/dr_seg_grid"
+                android:clipToOutline="true"
                 android:clickable="true"
                 android:focusable="true"
                     android:layout_width="48.0dip"
                     android:layout_height="48.0dip"
                     android:padding="10.0dip"
                     android:background="@drawable/dr_segment_bg"
-                    android:src="@drawable/dr_ic_apps"
+                    android:src="@drawable/dr_ic_home"
                     android:tint="@color/dr_segment_text"
-                    android:contentDescription="Show all apps" />
+                    android:contentDescription="All apps"
+                    android:tooltipText="All apps" />
                 <ImageView
                     android:id="@+id/dr_seg_robot"
+                android:clipToOutline="true"
                 android:clickable="true"
                 android:focusable="true"
                     android:layout_width="48.0dip"
@@ -185,7 +190,8 @@
                     android:background="@drawable/dr_segment_bg"
                     android:src="@drawable/dr_ic_android"
                     android:tint="@color/dr_segment_text"
-                    android:contentDescription="Show system apps" />
+                    android:contentDescription="System apps"
+                    android:tooltipText="System apps" />
             </LinearLayout>
         </LinearLayout>
 
@@ -233,16 +239,18 @@
 
             <ImageView
                 android:id="@+id/dr_filter_button"
+                android:clipToOutline="true"
                 android:clickable="true"
                 android:focusable="true"
                 android:layout_width="52.0dip"
                 android:layout_height="52.0dip"
                 android:layout_marginStart="10.0dip"
                 android:padding="14.0dip"
-                android:background="@drawable/dr_sage_circle_bg"
+                android:background="@drawable/dr_icon_button_bg"
                 android:src="@drawable/dr_ic_filter"
-                android:tint="?attr/colorPrimary"
-                android:contentDescription="Cycle app filter" />
+                android:tint="@color/dr_segment_text"
+                android:contentDescription="Filter apps"
+                android:tooltipText="Filter apps" />
         </LinearLayout>
 
         <HorizontalScrollView
@@ -348,7 +356,7 @@
                 android:layout_width="24.0dip"
                 android:layout_height="24.0dip"
                 android:src="@drawable/dr_ic_list"
-                android:tint="?attr/colorOnBackground"
+                android:tint="@color/dr_segment_text"
                 android:contentDescription="@null" />
             <TextView
                 android:id="@+id/dr_nav_label_home"

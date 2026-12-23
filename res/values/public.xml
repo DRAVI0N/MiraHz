@@ -2568,7 +2568,6 @@
     <public type="layout" name="application_list_item" id="0x7f0c0020" />
     <public type="layout" name="applications_list_fragment" id="0x7f0c0021" />
     <public type="layout" name="category_grid_item" id="0x7f0c0022" />
-    <public type="layout" name="custom_dialog" id="0x7f0c0023" />
     <public type="layout" name="design_bottom_navigation_item" id="0x7f0c0024" />
     <public type="layout" name="design_bottom_sheet_dialog" id="0x7f0c0025" />
     <public type="layout" name="design_layout_snackbar" id="0x7f0c0026" />
@@ -3758,4 +3757,10 @@
     <public type="id" name="dr_row_diagnostics" id="0x7f090224" />
     <public type="id" name="dr_row_backup" id="0x7f090225" />
     <public type="id" name="dr_row_schedules" id="0x7f090226" />
+    <public type="id" name="dr_diag_card" id="0x7f090227" />
+    <public type="id" name="dr_sheet_message" id="0x7f090228" />
+    <public type="id" name="dr_overlay_engine_row" id="0x7f090229" />
+    <public type="id" name="dr_overlay_engine_value" id="0x7f09022a" />
+    <public type="string" name="dr_overlay_engine" id="0x7f1000fe" />
+    <public type="string" name="dr_overlay_engine_sub" id="0x7f1000ff" />
 </resources>

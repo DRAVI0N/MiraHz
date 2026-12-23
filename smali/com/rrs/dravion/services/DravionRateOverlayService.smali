@@ -88,6 +88,12 @@
 
 .field public dragging:Z
 
+# Fix116 overlay engine state
+.field public panelBusy:Z
+.field public nextPanelWall:J
+.field public panelHz:I
+.field public activeEngine:Ljava/lang/String;
+.field public lastPanelLog:Ljava/lang/String;
 .field public dumpBusy:Z
 
 .field public nextDumpWall:J
@@ -385,29 +391,64 @@
 .end method
 
 .method public tick()V
-    .registers 8
-    # Called every 250ms by Ticker. While sampling, watch for the idle
-    # timeout; while resting, start only once nextSampleWall is due.
+    .registers 10
+    # Fix116: every 250ms. Only screen on + overlay enabled (service
+    # only runs enabled; sync stops it). Panel: 1s latency poll, no
+    # Choreographer. Live: Choreographer estimate. Auto: Panel,
+    # fallback Live on failure, retry Panel.
     :try_start
     iget-object v5, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->label:Landroid/widget/TextView;
     if-eqz v5, :done
+    invoke-virtual {p0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->screenOn()Z
+    move-result v6
+    if-nez v6, :screen_on
+    invoke-virtual {p0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->stopSampling()V
+    const/16 v6, 0x8
+    invoke-virtual {v5, v6}, Landroid/widget/TextView;->setVisibility(I)V
+    goto :done
+    :screen_on
+    const/4 v6, 0x0
+    invoke-virtual {v5, v6}, Landroid/widget/TextView;->setVisibility(I)V
     invoke-virtual {p0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->applyTheme()V
     invoke-virtual {p0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->applySavedPositionIfChanged()V
     invoke-virtual {p0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->clampPosition()V
-    invoke-virtual {p0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->maybeDump()V
-    iget v5, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->dumpHz:I
-    const/4 v3, 0x1
-    if-lt v5, v3, :dump_apply_done
-    const/16 v3, 0x3b
-    if-gt v5, v3, :dump_apply_done
-    iget v3, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->displayedHz:I
-    const/16 v4, 0x3c
-    # Round 2: only the ambiguous exactly-60 state may be replaced
-    # by a dumpsys value; 72/90/120 is real activity, never stale-
-    # overridden.
-    if-ne v3, v4, :dump_apply_done
-    invoke-virtual {p0, v5}, Lcom/rrs/dravion/services/DravionRateOverlayService;->updateLabel(I)V
-    :dump_apply_done
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSettingsUi;->overlayEngine(Landroid/content/Context;)Ljava/lang/String;
+    move-result-object v5
+    const-string v6, "live"
+    invoke-virtual {v6, v5}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v6
+    if-eqz v6, :check_panel
+    const-string v6, "live"
+    invoke-virtual {p0, v6}, Lcom/rrs/dravion/services/DravionRateOverlayService;->setActiveEngine(Ljava/lang/String;)V
+    goto :live_flow
+    :check_panel
+    const-string v6, "panel"
+    invoke-virtual {v6, v5}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v6
+    if-eqz v6, :auto_flow
+    const-string v6, "panel"
+    invoke-virtual {p0, v6}, Lcom/rrs/dravion/services/DravionRateOverlayService;->setActiveEngine(Ljava/lang/String;)V
+    invoke-virtual {p0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->stopSampling()V
+    invoke-virtual {p0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->maybePanel()V
+    goto :panel_label
+    :auto_flow
+    invoke-virtual {p0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->maybePanel()V
+    iget-object v6, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->activeEngine:Ljava/lang/String;
+    const-string v7, "live"
+    invoke-virtual {v7, v6}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v6
+    if-nez v6, :live_flow
+    invoke-virtual {p0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->stopSampling()V
+    :panel_label
+    iget v6, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->panelHz:I
+    if-lez v6, :panel_none
+    invoke-virtual {p0, v6}, Lcom/rrs/dravion/services/DravionRateOverlayService;->updateLabel(I)V
+    goto :done
+    :panel_none
+    const-string v6, "-- Hz"
+    invoke-virtual {p0, v6}, Lcom/rrs/dravion/services/DravionRateOverlayService;->showText(Ljava/lang/String;)V
+    goto :done
+    :live_flow
     iget-boolean v5, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->sampling:Z
     if-eqz v5, :maybe_start
     invoke-static {}, Landroid/os/SystemClock;->uptimeMillis()J
@@ -417,8 +458,6 @@
     const-wide/16 v2, 0x640
     cmp-long v4, v0, v2
     if-lez v4, :done
-    # Fix92: no finished sample for >1600ms: panel idle / very low.
-    # 1.6s lets a real 1-10Hz interval arrive and be measured.
     invoke-virtual {p0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->sampleTimeout()V
     goto :done
     :maybe_start
@@ -634,10 +673,8 @@
 
 .method public sampleTimeout()V
     .registers 8
-    # Frames stopped arriving: stop sampling, schedule the 700-950ms
-    # rest, and decay the shown rate by 4x (snapped) toward 1Hz, so
-    # 120 -> 30 -> 10 -> 1 in about three timeout cycles instead of
-    # holding a stale high value.
+    # Fix116: frames stopped: stop sampling, schedule rest, show
+    # idle (no divide-by-4 decay, not 1Hz).
     const/4 v0, 0x0
     iput-boolean v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->sampling:Z
     invoke-virtual {p0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->scheduleNextSample()V
@@ -648,21 +685,10 @@
     if-eqz v1, :decay
     invoke-virtual {v0, v1}, Landroid/view/Choreographer;->removeFrameCallback(Landroid/view/Choreographer$FrameCallback;)V
     :decay
-    iget v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->displayedHz:I
-    const/4 v1, 0x1
-    if-gt v0, v1, :halve
-    const/4 v0, 0x1
-    goto :show
-    :halve
-    div-int/lit8 v0, v0, 0x4
-    int-to-float v0, v0
-    invoke-static {v0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->snapHz(F)I
-    move-result v0
-    :show
-    iput v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->displayedHz:I
-    int-to-float v1, v0
-    iput v1, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->smoothedFps:F
-    invoke-virtual {p0, v0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->updateLabel(I)V
+    # Fix116 Live: no divide-by-4 decay. No frames = idle, not 1Hz.
+    const/4 v0, 0x0
+    iput v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->smoothedFps:F
+    invoke-virtual {p0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->showIdle()V
     :try_end
     .catch Ljava/lang/Throwable; {:try_start .. :try_end} :catch
     goto :done
@@ -749,38 +775,22 @@
 .method public updateLabel(I)V
     .registers 12
     :try_start
-    # Fix92: fresh below-60 dumpsys rate wins over an exactly-60
-    # frame sample (callbacks can hold render rate at 60 while
-    # idle). Round 2: a >60 sample (72/90/120) is real activity:
-    # clear the dumpsys value so it can never stale-override it.
-    const/16 v3, 0x3c
-    if-lt p1, v3, :label_ok
-    if-eq p1, v3, :check_dump
-    const/4 v3, 0x0
-    iput v3, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->dumpHz:I
-    const-wide/16 v5, 0x0
-    iput-wide v5, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->dumpWall:J
-    goto :label_ok
-    :check_dump
-    iget v3, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->dumpHz:I
-    const/4 v4, 0x1
-    if-lt v3, v4, :label_ok
-    const/16 v4, 0x3b
-    if-gt v3, v4, :label_ok
-    invoke-static {}, Landroid/os/SystemClock;->uptimeMillis()J
-    move-result-wide v5
-    iget-wide v7, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->dumpWall:J
-    sub-long/2addr v5, v7
-    const-wide/16 v7, 0x1f40
-    cmp-long v4, v5, v7
-    if-gtz v4, :label_ok
-    move p1, v3
+    # Fix116: value comes from active engine; Live shows ~ prefix.
     :label_ok
     iput p1, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->displayedHz:I
     iget-object v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->label:Landroid/widget/TextView;
     if-eqz v0, :done
     new-instance v1, Ljava/lang/StringBuilder;
     invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V
+    iget-object v2, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->activeEngine:Ljava/lang/String;
+    const-string v3, "live"
+    invoke-virtual {v3, v2}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v2
+    if-eqz v2, :no_tilde
+    const-string v2, "~"
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v1
+    :no_tilde
     invoke-virtual {v1, p1}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
     move-result-object v1
     const-string v2, " Hz"
@@ -1389,6 +1399,271 @@
     :handled
     const/4 v0, 0x1
     return v0
+.end method
+
+# Fix116 overlay engines: Panel (SurfaceFlinger --latency first
+# line = refresh period ns, Hz = 1000000000/value; 16666667->60,
+# 11111111->90, 8333333->120), Live (Choreographer, ~, idle),
+# Auto (Panel, fallback Live, retry Panel every 5s). No SF 1034.
+.method public screenOn()Z
+    .registers 4
+    const/4 v0, 0x1
+    :try_start
+    const-string v1, "power"
+    invoke-virtual {p0, v1}, Landroid/content/Context;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
+    move-result-object v1
+    instance-of v2, v1, Landroid/os/PowerManager;
+    if-eqz v2, :done
+    check-cast v1, Landroid/os/PowerManager;
+    invoke-virtual {v1}, Landroid/os/PowerManager;->isInteractive()Z
+    move-result v0
+    :try_end
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :catch
+    goto :done
+    :catch
+    move-exception v1
+    const/4 v0, 0x1
+    :done
+    return v0
+.end method
+
+.method public stopSampling()V
+    .registers 3
+    iget-boolean v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->sampling:Z
+    if-eqz v0, :done
+    const/4 v0, 0x0
+    iput-boolean v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->sampling:Z
+    :try_start
+    iget-object v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->choreographer:Landroid/view/Choreographer;
+    if-eqz v0, :done
+    iget-object v1, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->frameCb:Landroid/view/Choreographer$FrameCallback;
+    if-eqz v1, :done
+    invoke-virtual {v0, v1}, Landroid/view/Choreographer;->removeFrameCallback(Landroid/view/Choreographer$FrameCallback;)V
+    :try_end
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :catch
+    goto :done
+    :catch
+    move-exception v0
+    :done
+    return-void
+.end method
+
+.method public showText(Ljava/lang/String;)V
+    .registers 4
+    iget-object v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->label:Landroid/widget/TextView;
+    if-eqz v0, :done
+    iget-object v1, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->lastText:Ljava/lang/String;
+    invoke-virtual {p1, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v1
+    if-nez v1, :done
+    iput-object p1, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->lastText:Ljava/lang/String;
+    invoke-virtual {v0, p1}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+    :done
+    return-void
+.end method
+
+.method public showIdle()V
+    .registers 2
+    const/4 v0, 0x0
+    iput v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->displayedHz:I
+    const-string v0, "idle"
+    invoke-virtual {p0, v0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->showText(Ljava/lang/String;)V
+    return-void
+.end method
+
+.method public setActiveEngine(Ljava/lang/String;)V
+    .registers 5
+    iget-object v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->activeEngine:Ljava/lang/String;
+    invoke-virtual {p1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-nez v0, :done
+    iput-object p1, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->activeEngine:Ljava/lang/String;
+    :try_start
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->prefs(Landroid/content/Context;)Landroid/content/SharedPreferences;
+    move-result-object v0
+    invoke-interface {v0}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+    move-result-object v0
+    const-string v1, "dr_overlay_active"
+    invoke-interface {v0, v1, p1}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+    move-result-object v0
+    invoke-interface {v0}, Landroid/content/SharedPreferences$Editor;->apply()V
+    :try_end
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :catch
+    goto :done
+    :catch
+    move-exception v0
+    :done
+    return-void
+.end method
+
+.method public maybePanel()V
+    .registers 8
+    :try_start
+    iget-boolean v4, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->panelBusy:Z
+    if-nez v4, :done
+    invoke-static {}, Landroid/os/SystemClock;->uptimeMillis()J
+    move-result-wide v0
+    iget-wide v2, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->nextPanelWall:J
+    cmp-long v4, v0, v2
+    if-ltz v4, :done
+    const-wide/16 v2, 0x3e8
+    add-long/2addr v0, v2
+    iput-wide v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->nextPanelWall:J
+    const/4 v4, 0x1
+    iput-boolean v4, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->panelBusy:Z
+    new-instance v4, Lcom/rrs/dravion/services/DravionRateOverlayService$Panel;
+    invoke-direct {v4, p0}, Lcom/rrs/dravion/services/DravionRateOverlayService$Panel;-><init>(Lcom/rrs/dravion/services/DravionRateOverlayService;)V
+    invoke-static {v4}, Lcom/rrs/dravion/shizuku/ShizukuShell;->runTask(Ljava/lang/Runnable;)V
+    :try_end
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :catch
+    goto :done
+    :catch
+    move-exception v5
+    const/4 v4, 0x0
+    iput-boolean v4, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->panelBusy:Z
+    :done
+    return-void
+.end method
+
+.method public logPanel(Ljava/lang/String;)V
+    .registers 4
+    iget-object v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->lastPanelLog:Ljava/lang/String;
+    invoke-virtual {p1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-nez v0, :done
+    iput-object p1, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->lastPanelLog:Ljava/lang/String;
+    invoke-static {p0, p1}, Lcom/rrs/dravion/ui/DravionEventLog;->log(Landroid/content/Context;Ljava/lang/String;)V
+    :done
+    return-void
+.end method
+
+.method public panelResult(Ljava/lang/String;)V
+    .registers 14
+    # Worker thread. Capture format: rc\nstdout\nstderr. First
+    # stdout line = refresh period ns. Log raw/errors to
+    # Diagnostics, deduped so 1s polling cannot spam the log.
+    const/4 v0, 0x0
+    iput-boolean v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->panelBusy:Z
+    const/4 v8, 0x0
+    :try_start
+    if-eqz p1, :fail
+    const-string v0, "\n"
+    invoke-virtual {p1, v0}, Ljava/lang/String;->indexOf(Ljava/lang/String;)I
+    move-result v1
+    if-ltz v1, :fail
+    const/4 v2, 0x0
+    invoke-virtual {p1, v2, v1}, Ljava/lang/String;->substring(II)Ljava/lang/String;
+    move-result-object v2
+    invoke-virtual {v2}, Ljava/lang/String;->trim()Ljava/lang/String;
+    move-result-object v2
+    invoke-static {v2}, Ljava/lang/Integer;->parseInt(Ljava/lang/String;)I
+    move-result v2
+    if-nez v2, :fail
+    add-int/lit8 v1, v1, 0x1
+    invoke-virtual {p1, v1}, Ljava/lang/String;->substring(I)Ljava/lang/String;
+    move-result-object v3
+    const-string v0, "\n"
+    invoke-virtual {v3, v0}, Ljava/lang/String;->indexOf(Ljava/lang/String;)I
+    move-result v1
+    if-ltz v1, :whole
+    const/4 v2, 0x0
+    invoke-virtual {v3, v2, v1}, Ljava/lang/String;->substring(II)Ljava/lang/String;
+    move-result-object v3
+    :whole
+    invoke-virtual {v3}, Ljava/lang/String;->trim()Ljava/lang/String;
+    move-result-object v3
+    invoke-static {v3}, Ljava/lang/Long;->parseLong(Ljava/lang/String;)J
+    move-result-wide v4
+    const-wide/16 v6, 0x0
+    cmp-long v2, v4, v6
+    if-lez v2, :fail
+    long-to-double v9, v4
+    const-wide v6, 0x41cdcd6500000000L
+    div-double/2addr v6, v9
+    invoke-static {v6, v7}, Ljava/lang/Math;->round(D)J
+    move-result-wide v4
+    long-to-int v8, v4
+    const/4 v2, 0x1
+    if-lt v8, v2, :fail
+    const/16 v2, 0x12c
+    if-gt v8, v2, :fail
+    int-to-float v2, v8
+    invoke-static {v2}, Lcom/rrs/dravion/services/DravionRateOverlayService;->snapHz(F)I
+    move-result v8
+    iput v8, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->panelHz:I
+    new-instance v0, Ljava/lang/StringBuilder;
+    invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
+    const-string v1, "overlay panel raw="
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    invoke-virtual {v0, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    const-string v1, " hz="
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    invoke-virtual {v0, v8}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+    move-result-object v0
+    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v0
+    invoke-virtual {p0, v0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->logPanel(Ljava/lang/String;)V
+    const-string v0, "panel"
+    invoke-virtual {p0, v0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->setActiveEngine(Ljava/lang/String;)V
+    goto :post
+    :fail
+    const/4 v0, 0x0
+    iput v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->panelHz:I
+    new-instance v0, Ljava/lang/StringBuilder;
+    invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
+    const-string v1, "overlay panel error raw="
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    if-eqz p1, :null_raw
+    invoke-virtual {p1}, Ljava/lang/String;->length()I
+    move-result v1
+    const/16 v2, 0x78
+    if-le v1, v2, :raw_ok
+    const/4 v2, 0x0
+    const/16 v1, 0x78
+    invoke-virtual {p1, v2, v1}, Ljava/lang/String;->substring(II)Ljava/lang/String;
+    move-result-object p1
+    :raw_ok
+    invoke-virtual {v0, p1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    goto :log_fail
+    :null_raw
+    const-string v1, "null (Shizuku not authorized)"
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    :log_fail
+    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v0
+    invoke-virtual {p0, v0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->logPanel(Ljava/lang/String;)V
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSettingsUi;->overlayEngine(Landroid/content/Context;)Ljava/lang/String;
+    move-result-object v0
+    const-string v1, "auto"
+    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-eqz v0, :post
+    const-string v0, "live"
+    invoke-virtual {p0, v0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->setActiveEngine(Ljava/lang/String;)V
+    invoke-static {}, Landroid/os/SystemClock;->uptimeMillis()J
+    move-result-wide v9
+    const-wide/16 v2, 0x1388
+    add-long/2addr v9, v2
+    iput-wide v9, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->nextPanelWall:J
+    :post
+    iget-object v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->handler:Landroid/os/Handler;
+    if-eqz v0, :done
+    iget-object v1, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->ticker:Ljava/lang/Runnable;
+    if-eqz v1, :done
+    invoke-virtual {v0, v1}, Landroid/os/Handler;->post(Ljava/lang/Runnable;)Z
+    :try_end
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :catch
+    goto :done
+    :catch
+    move-exception v0
+    :done
+    return-void
 .end method
 
 .method public maybeDump()V

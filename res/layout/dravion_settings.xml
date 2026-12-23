@@ -95,6 +95,15 @@
                 <Switch android:id="@+id/dr_show_rate_switch" android:contentDescription="@string/dr_show_refresh_rate" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48.0dip" android:track="@drawable/dr_switch_track" android:thumb="@drawable/dr_switch_thumb" android:showText="false" />
             </LinearLayout>
             <View android:layout_width="fill_parent" android:layout_height="1.0dip" android:layout_marginStart="18.0dip" android:layout_marginEnd="24.0dip" android:background="@drawable/dr_divider" />
+            <LinearLayout android:id="@+id/dr_overlay_engine_row" android:clickable="true" android:focusable="true" android:foreground="?android:attr/selectableItemBackground" android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="wrap_content" android:minHeight="48.0dip" android:paddingStart="24.0dip" android:paddingEnd="24.0dip" android:paddingTop="12.0dip" android:paddingBottom="12.0dip">
+                <LinearLayout android:orientation="vertical" android:layout_width="0.0dip" android:layout_height="wrap_content" android:layout_weight="1.0">
+                    <TextView style="@style/DrText.CardTitle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/dr_overlay_engine" />
+                    <TextView style="@style/DrText.Mono" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3.0dip" android:text="@string/dr_overlay_engine_sub" />
+                </LinearLayout>
+                <TextView android:id="@+id/dr_overlay_engine_value" style="@style/DrText.Mono" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Panel mode" />
+                <TextView style="@style/DrText.Mono" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8.0dip" android:text="&gt;" />
+            </LinearLayout>
+            <View android:layout_width="fill_parent" android:layout_height="1.0dip" android:layout_marginStart="18.0dip" android:layout_marginEnd="24.0dip" android:background="@drawable/dr_divider" />
             <LinearLayout android:id="@+id/dr_overlay_size_row" android:orientation="vertical" android:layout_width="fill_parent" android:layout_height="wrap_content" android:paddingStart="24.0dip" android:paddingEnd="24.0dip" android:paddingTop="12.0dip" android:paddingBottom="4.0dip">
                 <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="wrap_content">
                     <TextView style="@style/DrText.CardTitle" android:layout_width="0.0dip" android:layout_height="wrap_content" android:layout_weight="1.0" android:text="@string/dr_overlay_size" />

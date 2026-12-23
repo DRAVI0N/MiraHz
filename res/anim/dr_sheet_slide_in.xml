@@ -3,7 +3,7 @@
      default (mtrl_bottom_sheet_slide_in) fades alpha 0->1 while sliding,
      so sheet text overlapped the content behind it. Slide only, opaque. -->
 <set xmlns:android="http://schemas.android.com/apk/res/android"
-    android:duration="300"
+    android:duration="220"
     android:interpolator="@android:interpolator/linear_out_slow_in">
     <translate android:fromYDelta="100%p" android:toYDelta="0" />
 </set>

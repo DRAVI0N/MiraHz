@@ -63,7 +63,7 @@
         <item name="drWindow">#FF232A1D</item>
         <item name="drCard">@android:color/system_neutral1_800</item>
         <item name="drCardInner">@android:color/system_neutral1_700</item>
-        <item name="drSage">@android:color/system_accent1_900</item>
+        <item name="drSage">@android:color/system_accent1_800</item>
         <item name="drLime">@android:color/system_accent1_800</item>
         <item name="drDock">@android:color/system_neutral1_800</item>
         <item name="drOutline">@android:color/system_neutral1_500</item>

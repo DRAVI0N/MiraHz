@@ -59,7 +59,7 @@
 
 .method private static whitelisted(Ljava/lang/String;)Z
     .locals 1
-    const-string v0, " dr_theme dr_accent dr_accent_custom dr_amoled dr_dynamic dr_animation dr_grid_density dr_language dr_shadow_level dr_haptic_level dr_motion_fx dr_ripple_fx dr_haptic_fx dr_active_engine dr_show_refresh_rate dr_overlay_x dr_overlay_y dr_overlay_text_sp dr_overlay_hue dr_overlay_accent "
+    const-string v0, " dr_theme dr_accent dr_accent_custom dr_amoled dr_dynamic dr_animation dr_grid_density dr_language dr_shadow_level dr_haptic_level dr_motion_fx dr_ripple_fx dr_haptic_fx dr_active_engine dr_show_refresh_rate dr_overlay_x dr_overlay_y dr_overlay_text_sp dr_overlay_hue dr_overlay_accent dr_overlay_engine "
     invoke-static {v0, p0}, Lcom/rrs/dravion/ui/DravionBackup;->listed(Ljava/lang/String;Ljava/lang/String;)Z
     move-result v0
     return v0
@@ -192,6 +192,18 @@
     const/4 v0, 0x1
     return v0
     :not_overlay_hue
+    const-string v0, "dr_overlay_engine"
+    invoke-virtual {v0, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-eqz v0, :not_overlay_engine
+    instance-of v0, p1, Ljava/lang/String;
+    if-eqz v0, :bad
+    const-string v0, " panel live auto "
+    check-cast p1, Ljava/lang/String;
+    invoke-static {v0, p1}, Lcom/rrs/dravion/ui/DravionBackup;->listed(Ljava/lang/String;Ljava/lang/String;)Z
+    move-result v0
+    return v0
+    :not_overlay_engine
     const-string v0, "dr_accent_custom"
     invoke-virtual {v0, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
     move-result v0

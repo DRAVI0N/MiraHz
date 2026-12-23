@@ -1116,7 +1116,7 @@
 .end method
 
 .method private bind()V
-    .registers 4
+    .registers 7
 
     .line 155
     iget-object v0, p0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
@@ -1227,20 +1227,35 @@
 
     move-result-object v1
 
-    .line 212
-    new-instance v2, Lcom/rrs/dravion/ui/DravionMainUi$5;
+    # Fix109: restore persisted view mode + extra filter
+    iget-object v2, p0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
+    invoke-static {v2}, Lcom/rrs/dravion/ui/DravionUi;->prefs(Landroid/content/Context;)Landroid/content/SharedPreferences;
+    move-result-object v2
+    const-string v3, "dr_app_list_view"
+    const/4 v4, 0x0
+    invoke-interface {v2, v3, v4}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
+    move-result v3
+    invoke-static {v3}, Lcom/rrs/dravion/ui/DravionAppList;->setListView(Z)V
+    const-string v3, "dr_app_extra_filter"
+    invoke-interface {v2, v3, v4}, Landroid/content/SharedPreferences;->getInt(Ljava/lang/String;I)I
+    move-result v3
+    invoke-static {v3}, Lcom/rrs/dravion/ui/DravionAppList;->setExtraFilter(I)V
 
-    invoke-direct {v2, p0}, Lcom/rrs/dravion/ui/DravionMainUi$5;-><init>(Lcom/rrs/dravion/ui/DravionMainUi;)V
-
-    .line 218
+    # Fix109: filter button (mode 1) opens filter sheet; header list icon (mode 0) toggles grid/list. Before, both shared one cycle-filter listener.
     if-eqz v0, :cond_5f
-
+    new-instance v2, Lcom/rrs/dravion/ui/DravionMainUi$5;
+    const/4 v3, 0x1
+    invoke-direct {v2, p0, v3}, Lcom/rrs/dravion/ui/DravionMainUi$5;-><init>(Lcom/rrs/dravion/ui/DravionMainUi;I)V
     invoke-virtual {v0, v2}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+    const-string v2, "Filter apps"
+    invoke-virtual {v0, v2}, Landroid/view/View;->setTooltipText(Ljava/lang/CharSequence;)V
+    invoke-virtual {v0, v2}, Landroid/view/View;->setContentDescription(Ljava/lang/CharSequence;)V
 
-    .line 219
     :cond_5f
     if-eqz v1, :cond_64
-
+    new-instance v2, Lcom/rrs/dravion/ui/DravionMainUi$5;
+    const/4 v3, 0x0
+    invoke-direct {v2, p0, v3}, Lcom/rrs/dravion/ui/DravionMainUi$5;-><init>(Lcom/rrs/dravion/ui/DravionMainUi;I)V
     invoke-virtual {v1, v2}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
 
     .line 220
@@ -1268,6 +1283,19 @@
     invoke-direct {v1, p0}, Lcom/rrs/dravion/ui/DravionMainUi$7;-><init>(Lcom/rrs/dravion/ui/DravionMainUi;)V
 
     invoke-virtual {v0, v1}, Landroid/widget/ImageView;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionMainUi;->segGrid:Landroid/widget/ImageView;
+    if-eqz v0, :seg_tip_robot
+    const-string v1, "All apps"
+    invoke-virtual {v0, v1}, Landroid/widget/ImageView;->setTooltipText(Ljava/lang/CharSequence;)V
+    invoke-virtual {v0, v1}, Landroid/widget/ImageView;->setContentDescription(Ljava/lang/CharSequence;)V
+    :seg_tip_robot
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionMainUi;->segRobot:Landroid/widget/ImageView;
+    if-eqz v0, :seg_tip_done
+    const-string v1, "System apps"
+    invoke-virtual {v0, v1}, Landroid/widget/ImageView;->setTooltipText(Ljava/lang/CharSequence;)V
+    invoke-virtual {v0, v1}, Landroid/widget/ImageView;->setContentDescription(Ljava/lang/CharSequence;)V
+    :seg_tip_done
 
     .line 236
     :cond_7c
@@ -1609,6 +1637,13 @@
     :cond_7
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionAppList;->applyGridColumns(Landroid/app/Activity;)V
 
+    sget-object v0, Lcom/rrs/dravion/ui/DravionMainUi;->current:Lcom/rrs/dravion/ui/DravionMainUi;
+    if-eqz v0, :resume_bind_done
+    iget-object v1, v0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
+    if-ne v1, p0, :resume_bind_done
+    invoke-direct {v0}, Lcom/rrs/dravion/ui/DravionMainUi;->bindHeaderActions()V
+    :resume_bind_done
+
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSettingsUi;->refreshInline(Landroid/app/Activity;)V
 
     .line 140
@@ -1868,6 +1903,135 @@
 
     .line 399
     :cond_22
+    return-void
+.end method
+
+
+.method static synthetic access$1000(Lcom/rrs/dravion/ui/DravionMainUi;)V
+    .registers 1
+    invoke-direct {p0}, Lcom/rrs/dravion/ui/DravionMainUi;->toggleViewMode()V
+    return-void
+.end method
+
+.method static synthetic access$1100(Lcom/rrs/dravion/ui/DravionMainUi;)V
+    .registers 1
+    invoke-direct {p0}, Lcom/rrs/dravion/ui/DravionMainUi;->showFilterSheet()V
+    return-void
+.end method
+
+.method static synthetic access$1200(Lcom/rrs/dravion/ui/DravionMainUi;I)V
+    .registers 2
+    invoke-direct {p0, p1}, Lcom/rrs/dravion/ui/DravionMainUi;->applyExtraFilter(I)V
+    return-void
+.end method
+
+# Fix109: header list icon toggles grid/list (was cycling filter, same as filter button)
+.method private toggleViewMode()V
+    .registers 6
+    invoke-static {}, Lcom/rrs/dravion/ui/DravionAppList;->getListView()Z
+    move-result v0
+    xor-int/lit8 v0, v0, 0x1
+    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionAppList;->setListView(Z)V
+    iget-object v1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
+    invoke-static {v1}, Lcom/rrs/dravion/ui/DravionUi;->prefs(Landroid/content/Context;)Landroid/content/SharedPreferences;
+    move-result-object v1
+    invoke-interface {v1}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+    move-result-object v1
+    const-string v2, "dr_app_list_view"
+    invoke-interface {v1, v2, v0}, Landroid/content/SharedPreferences$Editor;->putBoolean(Ljava/lang/String;Z)Landroid/content/SharedPreferences$Editor;
+    move-result-object v1
+    invoke-interface {v1}, Landroid/content/SharedPreferences$Editor;->apply()V
+    # Fix110: apply directly to this activity's grid (not only via
+    # setListView's all-instances post) and toast so the tap is visible
+    iget-object v1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
+    invoke-static {v1}, Lcom/rrs/dravion/ui/DravionAppList;->applyGridColumns(Landroid/app/Activity;)V
+    invoke-direct {p0}, Lcom/rrs/dravion/ui/DravionMainUi;->updateFilterVisuals()V
+    return-void
+.end method
+
+# Fix110: (re)bind header list/filter listeners. Called from bind()
+# and onResume so a stale/overwritten listener can never leave the
+# old cycle-filter behaviour or a dead button.
+.method private bindHeaderActions()V
+    .registers 5
+    const-string v0, "dr_filter_button"
+    invoke-direct {p0, v0}, Lcom/rrs/dravion/ui/DravionMainUi;->find(Ljava/lang/String;)Landroid/view/View;
+    move-result-object v0
+    if-eqz v0, :bha_list
+    new-instance v1, Lcom/rrs/dravion/ui/DravionMainUi$5;
+    const/4 v2, 0x1
+    invoke-direct {v1, p0, v2}, Lcom/rrs/dravion/ui/DravionMainUi$5;-><init>(Lcom/rrs/dravion/ui/DravionMainUi;I)V
+    invoke-virtual {v0, v1}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+    const/4 v1, 0x1
+    invoke-virtual {v0, v1}, Landroid/view/View;->setClickable(Z)V
+    :bha_list
+    const-string v0, "dr_header_action"
+    invoke-direct {p0, v0}, Lcom/rrs/dravion/ui/DravionMainUi;->find(Ljava/lang/String;)Landroid/view/View;
+    move-result-object v0
+    if-eqz v0, :bha_done
+    new-instance v1, Lcom/rrs/dravion/ui/DravionMainUi$5;
+    const/4 v2, 0x0
+    invoke-direct {v1, p0, v2}, Lcom/rrs/dravion/ui/DravionMainUi$5;-><init>(Lcom/rrs/dravion/ui/DravionMainUi;I)V
+    invoke-virtual {v0, v1}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+    const/4 v1, 0x1
+    invoke-virtual {v0, v1}, Landroid/view/View;->setClickable(Z)V
+    :bha_done
+    return-void
+.end method
+
+.method private applyExtraFilter(I)V
+    .registers 5
+    invoke-static {p1}, Lcom/rrs/dravion/ui/DravionAppList;->setExtraFilter(I)V
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
+    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionUi;->prefs(Landroid/content/Context;)Landroid/content/SharedPreferences;
+    move-result-object v0
+    invoke-interface {v0}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+    move-result-object v0
+    const-string v1, "dr_app_extra_filter"
+    invoke-interface {v0, v1, p1}, Landroid/content/SharedPreferences$Editor;->putInt(Ljava/lang/String;I)Landroid/content/SharedPreferences$Editor;
+    move-result-object v0
+    invoke-interface {v0}, Landroid/content/SharedPreferences$Editor;->commit()Z
+    move-result v1
+    invoke-direct {p0}, Lcom/rrs/dravion/ui/DravionMainUi;->updateFilterVisuals()V
+    return-void
+.end method
+
+# Fix109: filter button opens shared-sheet filter options (was cycling All/System/Sideloaded)
+.method private showFilterSheet()V
+    .registers 8
+    const/16 v0, 0x8
+    new-array v0, v0, [Ljava/lang/CharSequence;
+    const/4 v1, 0x0
+    const-string v2, "All apps (clear filter, Sort A to Z)"
+    aput-object v2, v0, v1
+    const/4 v1, 0x1
+    const-string v2, "Configured only"
+    aput-object v2, v0, v1
+    const/4 v1, 0x2
+    const-string v2, "Auto only (not configured)"
+    aput-object v2, v0, v1
+    const/4 v1, 0x3
+    const-string v2, "60 Hz"
+    aput-object v2, v0, v1
+    const/4 v1, 0x4
+    const-string v2, "90 Hz"
+    aput-object v2, v0, v1
+    const/4 v1, 0x5
+    const-string v2, "120 Hz"
+    aput-object v2, v0, v1
+    const/4 v1, 0x6
+    const-string v2, "Sort A to Z (default)"
+    aput-object v2, v0, v1
+    const/4 v1, 0x7
+    const-string v2, "Sort Z to A"
+    aput-object v2, v0, v1
+    new-instance v3, Lcom/rrs/dravion/ui/DravionMainUi$15;
+    invoke-direct {v3, p0}, Lcom/rrs/dravion/ui/DravionMainUi$15;-><init>(Lcom/rrs/dravion/ui/DravionMainUi;)V
+    iget-object v1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
+    const-string v2, "Filter apps"
+    invoke-static {}, Lcom/rrs/dravion/ui/DravionAppList;->getExtraFilter()I
+    move-result v4
+    invoke-static {v1, v2, v0, v4, v3}, Lcom/rrs/dravion/ui/DravionRatePicker;->show(Landroid/app/Activity;Ljava/lang/String;[Ljava/lang/CharSequence;ILandroid/content/DialogInterface$OnClickListener;)V
     return-void
 .end method
 
@@ -2210,7 +2374,7 @@
 .end method
 
 .method private updateFilterVisuals()V
-    .registers 8
+    .registers 9
 
     .line 495
     invoke-static {}, Lcom/rrs/dravion/ui/DravionAppList;->getFilter()I
@@ -2253,10 +2417,8 @@
     :goto_19
     invoke-virtual {v4, v5}, Landroid/widget/TextView;->setSelected(Z)V
     invoke-static {v4, v5}, Lcom/rrs/dravion/ui/DravionUi;->applyPillElevation(Landroid/view/View;Z)V
-    if-eqz v5, :chip_pop_done
-    iget-object v6, p0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
-    invoke-static {v6, v4}, Lcom/rrs/dravion/ui/DravionMotion;->pop(Landroid/content/Context;Landroid/view/View;)V
-    :chip_pop_done
+    # Fix110: no pop here - updateFilterVisuals runs on every header
+    # tap, popping the selected chip each time read as flicker.
 
     .line 497
     :cond_1c
@@ -2299,5 +2461,67 @@
 
     .line 503
     :cond_35
+    # Fix109: clearer selected state for view toggle + filter button
+    const-string v1, "dr_header_action"
+    invoke-direct {p0, v1}, Lcom/rrs/dravion/ui/DravionMainUi;->find(Ljava/lang/String;)Landroid/view/View;
+    move-result-object v1
+    if-eqz v1, :fix109_filter_vis
+    invoke-static {}, Lcom/rrs/dravion/ui/DravionAppList;->getListView()Z
+    move-result v2
+    invoke-virtual {v1, v2}, Landroid/view/View;->setSelected(Z)V
+    invoke-static {v1, v2}, Lcom/rrs/dravion/ui/DravionUi;->applyPillElevation(Landroid/view/View;Z)V
+    instance-of v3, v1, Landroid/widget/ImageView;
+    if-eqz v3, :fix109_filter_vis
+    check-cast v1, Landroid/widget/ImageView;
+    iget-object v3, p0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
+    if-eqz v2, :fix109_icon_list
+    const-string v4, "dr_ic_apps"
+    const-string v5, "Grid view"
+    goto :fix109_icon_set
+    :fix109_icon_list
+    const-string v4, "dr_ic_list"
+    const-string v5, "List view"
+    :fix109_icon_set
+    invoke-static {v3, v4}, Lcom/rrs/dravion/ui/DravionUi;->drawableId(Landroid/content/Context;Ljava/lang/String;)I
+    move-result v4
+    if-eqz v4, :fix109_icon_done
+    invoke-virtual {v1, v4}, Landroid/widget/ImageView;->setImageResource(I)V
+    :fix109_icon_done
+    invoke-virtual {v1, v5}, Landroid/widget/ImageView;->setTooltipText(Ljava/lang/CharSequence;)V
+    invoke-virtual {v1, v5}, Landroid/widget/ImageView;->setContentDescription(Ljava/lang/CharSequence;)V
+    :fix109_filter_vis
+    const-string v1, "dr_filter_button"
+    invoke-direct {p0, v1}, Lcom/rrs/dravion/ui/DravionMainUi;->find(Ljava/lang/String;)Landroid/view/View;
+    move-result-object v1
+    if-eqz v1, :fix109_vis_done
+    invoke-static {}, Lcom/rrs/dravion/ui/DravionAppList;->getExtraFilter()I
+    move-result v4
+    if-eqz v4, :fix109_filter_off
+    const/4 v2, 0x1
+    goto :fix109_filter_set
+    :fix109_filter_off
+    const/4 v2, 0x0
+    :fix109_filter_set
+    invoke-virtual {v1, v2}, Landroid/view/View;->setSelected(Z)V
+    invoke-static {v1, v2}, Lcom/rrs/dravion/ui/DravionUi;->applyPillElevation(Landroid/view/View;Z)V
+    const/4 v2, 0x6
+    if-eq v4, v2, :fix111_tip_az
+    const/4 v2, 0x7
+    if-eq v4, v2, :fix111_tip_za
+    if-nez v4, :fix111_tip_active
+    const-string v2, "Filter apps"
+    goto :fix111_tip_set
+    :fix111_tip_az
+    const-string v2, "Filter: Sort A to Z"
+    goto :fix111_tip_set
+    :fix111_tip_za
+    const-string v2, "Filter: Sort Z to A"
+    goto :fix111_tip_set
+    :fix111_tip_active
+    const-string v2, "Filter active"
+    :fix111_tip_set
+    invoke-virtual {v1, v2}, Landroid/view/View;->setTooltipText(Ljava/lang/CharSequence;)V
+    invoke-virtual {v1, v2}, Landroid/view/View;->setContentDescription(Ljava/lang/CharSequence;)V
+    :fix109_vis_done
     return-void
 .end method

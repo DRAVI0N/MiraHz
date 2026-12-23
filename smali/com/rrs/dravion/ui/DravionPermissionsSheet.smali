@@ -134,6 +134,7 @@
     invoke-virtual {v1, v2}, Landroid/app/Dialog;->setOnDismissListener(Landroid/content/DialogInterface$OnDismissListener;)V
     # Fix48: solid sheet, dim 0.15; existing OnDismissListener kept.
     invoke-static {v1}, Lcom/rrs/dravion/ui/DravionUi;->applySheetDim(Landroid/app/Dialog;)V
+    invoke-static {v1}, Lcom/rrs/dravion/ui/DravionUi;->guardSheet(Landroid/app/Dialog;)V
     invoke-virtual {v1}, Landroid/app/Dialog;->show()V
 
     const-string v1, "dr_perm_setup_btn"
@@ -252,6 +253,23 @@
     invoke-static {v1}, Lcom/rrs/dravion/ui/DravionEngine;->isAccessibilityEnabled(Landroid/content/Context;)Z
     move-result v2
     invoke-direct {p0, v0, v2}, Lcom/rrs/dravion/ui/DravionPermissionsSheet;->setStatus(Ljava/lang/String;Z)V
+    # Fix116: enabled but not running is not "Ready".
+    iget-object v1, p0, Lcom/rrs/dravion/ui/DravionPermissionsSheet;->activity:Landroid/app/Activity;
+    invoke-static {v1}, Lcom/rrs/dravion/ui/DravionEngine;->isAccessibilityStuck(Landroid/content/Context;)Z
+    move-result v2
+    if-eqz v2, :accessibility_status_done
+    const-string v0, "dr_perm_accessibility_status"
+    invoke-direct {p0, v0}, Lcom/rrs/dravion/ui/DravionPermissionsSheet;->view(Ljava/lang/String;)Landroid/view/View;
+    move-result-object v0
+    if-eqz v0, :accessibility_status_done
+    check-cast v0, Landroid/widget/TextView;
+    iget-object v1, p0, Lcom/rrs/dravion/ui/DravionPermissionsSheet;->activity:Landroid/app/Activity;
+    const-string v2, "dr_perm_accessibility_stuck"
+    const-string v3, "Enabled, not running \u2014 toggle off/on"
+    invoke-static {v1, v2, v3}, Lcom/rrs/dravion/ui/DravionUi;->str(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v1
+    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+    :accessibility_status_done
 
     iget-object v0, p0, Lcom/rrs/dravion/ui/DravionPermissionsSheet;->activity:Landroid/app/Activity;
     invoke-static {v0}, Lcom/rrs/dravion/ui/DravionUi;->permissionsReady(Landroid/content/Context;)Z

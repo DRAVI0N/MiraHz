@@ -2,7 +2,9 @@
 .super Ljava/lang/Object;
 .source "DravionRateSheet.java"
 
-# Fix65: ONE shared rate-sheet builder for BOTH sheets so they are
+# Fix106: ONE shared sheet builder for ALL option/confirm popups
+# (rate, category, Reset, confirms) - same dr_rate_sheet.xml +
+# dr_rate_option_row.xml, no duplicates. Fix65 origin:
 # exactly the same: per-app picker (DravionRatePicker) and category
 # Refresh sheet (m3/c) both inflate res/layout/dr_rate_sheet.xml
 # (0x7f0c0099, passed in by both callers) and add option rows from
@@ -134,8 +136,93 @@
     :label_done
     invoke-static {v0, p3}, Lcom/rrs/dravion/ui/DravionRateSheet;->setChecked(Landroid/view/View;Z)V
     if-eqz p4, :listener_done
+    const/4 v1, 0x1
+    invoke-virtual {v0, v1}, Landroid/view/View;->setClickable(Z)V
     invoke-virtual {v0, p4}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+    # Fix112: label/check children forward same click (tap on text
+    # must apply, not die on child)
+    const v1, 0x7f09021e
+    invoke-virtual {v0, v1}, Landroid/view/View;->findViewById(I)Landroid/view/View;
+    move-result-object v1
+    if-eqz v1, :child_check
+    const/4 v2, 0x1
+    invoke-virtual {v1, v2}, Landroid/view/View;->setClickable(Z)V
+    invoke-virtual {v1, p4}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+    :child_check
+    const v1, 0x7f09021f
+    invoke-virtual {v0, v1}, Landroid/view/View;->findViewById(I)Landroid/view/View;
+    move-result-object v1
+    if-eqz v1, :listener_done
+    const/4 v2, 0x1
+    invoke-virtual {v1, v2}, Landroid/view/View;->setClickable(Z)V
+    invoke-virtual {v1, p4}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
     :listener_done
     invoke-virtual {p1, v0}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V
     return-object v0
+.end method
+
+.method public static showConfirm(Landroid/app/Activity;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Landroid/content/DialogInterface$OnClickListener;)V
+    .registers 11
+    # p0 activity p1 title p2 message p3 positive label p4 listener
+    # Same ONE sheet XML as rate picker; message row + one option
+    # row (radio hidden) + Cancel. Positive forwards which=-1
+    # (BUTTON_POSITIVE) exactly like the old AlertDialog.
+    new-instance v0, Lcom/google/android/material/bottomsheet/a;
+    const/4 v2, 0x0
+    invoke-direct {v0, p0, v2}, Lcom/google/android/material/bottomsheet/a;-><init>(Landroid/content/Context;I)V
+    const/4 v2, 0x0
+    const v3, 0x7f0c0099
+    invoke-static {p0, v2, v3}, Lcom/rrs/dravion/ui/DravionRateSheet;->inflate(Landroid/content/Context;Landroid/view/ViewGroup;I)Landroid/view/View;
+    move-result-object v1
+    invoke-static {v1}, Lcom/rrs/dravion/ui/DravionRateSheet;->title(Landroid/view/View;)Landroid/widget/TextView;
+    move-result-object v2
+    if-eqz v2, :title_done
+    invoke-virtual {v2, p1}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+    :title_done
+    const v2, 0x7f090228
+    invoke-virtual {v1, v2}, Landroid/view/View;->findViewById(I)Landroid/view/View;
+    move-result-object v2
+    if-eqz v2, :message_done
+    check-cast v2, Landroid/widget/TextView;
+    invoke-virtual {v2, p2}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+    const/4 v3, 0x0
+    invoke-virtual {v2, v3}, Landroid/view/View;->setVisibility(I)V
+    :message_done
+    invoke-static {v1}, Lcom/rrs/dravion/ui/DravionRateSheet;->options(Landroid/view/View;)Landroid/widget/LinearLayout;
+    move-result-object v3
+    new-instance v4, Lcom/rrs/dravion/ui/DravionRatePicker$1;
+    const/4 v5, -0x1
+    invoke-direct {v4, v0, p4, v5}, Lcom/rrs/dravion/ui/DravionRatePicker$1;-><init>(Landroid/app/Dialog;Landroid/content/DialogInterface$OnClickListener;I)V
+    const/4 v5, 0x0
+    invoke-static {p0, v3, p3, v5, v4}, Lcom/rrs/dravion/ui/DravionRateSheet;->addOption(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/CharSequence;ZLandroid/view/View$OnClickListener;)Landroid/view/View;
+    move-result-object v4
+    const v5, 0x7f09021f
+    invoke-virtual {v4, v5}, Landroid/view/View;->findViewById(I)Landroid/view/View;
+    move-result-object v4
+    if-eqz v4, :check_done
+    const/16 v5, 0x8
+    invoke-virtual {v4, v5}, Landroid/view/View;->setVisibility(I)V
+    :check_done
+    invoke-static {v1}, Lcom/rrs/dravion/ui/DravionRateSheet;->cancel(Landroid/view/View;)Landroid/view/View;
+    move-result-object v2
+    if-eqz v2, :cancel_done
+    new-instance v4, Lcom/rrs/dravion/ui/DravionRatePicker$1;
+    const/4 v5, 0x0
+    const/4 v3, -0x2
+    invoke-direct {v4, v0, v5, v3}, Lcom/rrs/dravion/ui/DravionRatePicker$1;-><init>(Landroid/app/Dialog;Landroid/content/DialogInterface$OnClickListener;I)V
+    invoke-virtual {v2, v4}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+    :cancel_done
+    new-instance v2, Landroid/widget/FrameLayout$LayoutParams;
+    const/4 v3, -0x1
+    const/4 v4, -0x2
+    invoke-direct {v2, v3, v4}, Landroid/widget/FrameLayout$LayoutParams;-><init>(II)V
+    invoke-virtual {v0, v1, v2}, Lcom/google/android/material/bottomsheet/a;->setContentView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+    const/4 v2, 0x1
+    invoke-virtual {v0, v2}, Landroid/app/Dialog;->setCancelable(Z)V
+    invoke-virtual {v0, v2}, Landroid/app/Dialog;->setCanceledOnTouchOutside(Z)V
+    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionUi;->applySheetDim(Landroid/app/Dialog;)V
+    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionUi;->guardSheet(Landroid/app/Dialog;)V
+    invoke-virtual {v0}, Landroid/app/Dialog;->show()V
+    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionMotion;->applyDialog(Landroid/app/Dialog;)V
+    return-void
 .end method

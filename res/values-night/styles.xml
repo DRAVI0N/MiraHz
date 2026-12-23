@@ -72,7 +72,7 @@
         <item name="drCard">#FF232A1D</item>
         <item name="drSheet">#FF232A1D</item>
         <item name="drCardInner">#FF2E3826</item>
-        <item name="drSage">#FF1B2815</item>
+        <item name="drSage">#FF33451F</item>
         <item name="drLime">#FFB9D693</item>
         <item name="drMono">#FFA8B09C</item>
         <item name="drOutline">#FF6B7A5C</item>
@@ -111,105 +111,6 @@
     <style name="Widget.MaterialComponents.NavigationRailView.PrimarySurface" parent="@style/Widget.MaterialComponents.NavigationRailView" />
     <style name="Widget.MaterialComponents.TabLayout.PrimarySurface" parent="@style/Widget.MaterialComponents.TabLayout" />
     <style name="Widget.MaterialComponents.Toolbar.PrimarySurface" parent="@style/Widget.MaterialComponents.Toolbar.Surface" />
-
-    <!-- Fix24: user-selectable accent colors (dark/AMOLED values). -->
-    <style name="ThemeOverlay.Dravion.Accent.Lime" parent="">
-        <item name="colorPrimary">#B9D693</item>
-        <item name="colorPrimaryVariant">#A4C37D</item>
-        <item name="colorPrimaryDark">#A4C37D</item>
-        <item name="colorSecondary">#B9D693</item>
-        <item name="colorSecondaryVariant">#A4C37D</item>
-        <item name="colorAccent">#B9D693</item>
-        <item name="colorOnPrimary">#1B2815</item>
-        <item name="colorOnSecondary">#1B2815</item>
-        <item name="colorControlActivated">#B9D693</item>
-        <item name="drRim">#1FFFFFFF</item>
-        <item name="drSage">#1B2815</item>
-        <item name="drLime">#B9D693</item>
-    </style>
-    <style name="ThemeOverlay.Dravion.Accent.Blue" parent="">
-        <item name="colorPrimary">#90CAF9</item>
-        <item name="colorPrimaryVariant">#64B5F6</item>
-        <item name="colorPrimaryDark">#64B5F6</item>
-        <item name="colorSecondary">#90CAF9</item>
-        <item name="colorSecondaryVariant">#64B5F6</item>
-        <item name="colorAccent">#90CAF9</item>
-        <item name="colorOnPrimary">#0B2138</item>
-        <item name="colorOnSecondary">#0B2138</item>
-        <item name="colorControlActivated">#90CAF9</item>
-        <item name="drRim">#1FFFFFFF</item>
-        <item name="drSage">#12283D</item>
-        <item name="drLime">#90CAF9</item>
-    </style>
-    <style name="ThemeOverlay.Dravion.Accent.Teal" parent="">
-        <item name="colorPrimary">#80CBC4</item>
-        <item name="colorPrimaryVariant">#4DB6AC</item>
-        <item name="colorPrimaryDark">#4DB6AC</item>
-        <item name="colorSecondary">#80CBC4</item>
-        <item name="colorSecondaryVariant">#4DB6AC</item>
-        <item name="colorAccent">#80CBC4</item>
-        <item name="colorOnPrimary">#06231F</item>
-        <item name="colorOnSecondary">#06231F</item>
-        <item name="colorControlActivated">#80CBC4</item>
-        <item name="drRim">#1FFFFFFF</item>
-        <item name="drSage">#0E2A27</item>
-        <item name="drLime">#80CBC4</item>
-    </style>
-    <style name="ThemeOverlay.Dravion.Accent.Purple" parent="">
-        <item name="colorPrimary">#B39DDB</item>
-        <item name="colorPrimaryVariant">#9575CD</item>
-        <item name="colorPrimaryDark">#9575CD</item>
-        <item name="colorSecondary">#B39DDB</item>
-        <item name="colorSecondaryVariant">#9575CD</item>
-        <item name="colorAccent">#B39DDB</item>
-        <item name="colorOnPrimary">#241047</item>
-        <item name="colorOnSecondary">#241047</item>
-        <item name="colorControlActivated">#B39DDB</item>
-        <item name="drRim">#1FFFFFFF</item>
-        <item name="drSage">#241A38</item>
-        <item name="drLime">#B39DDB</item>
-    </style>
-    <style name="ThemeOverlay.Dravion.Accent.Pink" parent="">
-        <item name="colorPrimary">#F48FB1</item>
-        <item name="colorPrimaryVariant">#F06292</item>
-        <item name="colorPrimaryDark">#F06292</item>
-        <item name="colorSecondary">#F48FB1</item>
-        <item name="colorSecondaryVariant">#F06292</item>
-        <item name="colorAccent">#F48FB1</item>
-        <item name="colorOnPrimary">#3D0A1E</item>
-        <item name="colorOnSecondary">#3D0A1E</item>
-        <item name="colorControlActivated">#F48FB1</item>
-        <item name="drRim">#1FFFFFFF</item>
-        <item name="drSage">#381522</item>
-        <item name="drLime">#F48FB1</item>
-    </style>
-    <style name="ThemeOverlay.Dravion.Accent.Orange" parent="">
-        <item name="colorPrimary">#FFB74D</item>
-        <item name="colorPrimaryVariant">#FFA726</item>
-        <item name="colorPrimaryDark">#FFA726</item>
-        <item name="colorSecondary">#FFB74D</item>
-        <item name="colorSecondaryVariant">#FFA726</item>
-        <item name="colorAccent">#FFB74D</item>
-        <item name="colorOnPrimary">#3A2000</item>
-        <item name="colorOnSecondary">#3A2000</item>
-        <item name="colorControlActivated">#FFB74D</item>
-        <item name="drRim">#1FFFFFFF</item>
-        <item name="drSage">#38220E</item>
-        <item name="drLime">#FFB74D</item>
-    </style>
-    <style name="ThemeOverlay.Dravion.Accent.Custom" parent="">
-        <item name="colorPrimary">#B9D693</item>
-        <item name="colorPrimaryVariant">#A4C37D</item>
-        <item name="colorPrimaryDark">#A4C37D</item>
-        <item name="colorSecondary">#B9D693</item>
-        <item name="colorSecondaryVariant">#A4C37D</item>
-        <item name="colorAccent">#B9D693</item>
-        <item name="colorOnPrimary">#1B2815</item>
-        <item name="colorOnSecondary">#1B2815</item>
-        <item name="colorControlActivated">#B9D693</item>
-        <item name="drRim">#1FFFFFFF</item>
-        <item name="drSage">#1B2815</item>
-        <item name="drLime">#B9D693</item>
-    </style>
+    <!-- Fix115: Accent.* light overlays removed from values-night. Code selects AccentDark.* explicitly for dark; night-config resolution of Accent.* gave dark primary/sage on light cards (near-black icon circles + segment track). -->
 
 </resources>

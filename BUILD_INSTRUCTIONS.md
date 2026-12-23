@@ -10,4 +10,4 @@ This is a decoded source project only. `Dravion_v0_5_15.zip` does not contain an
 
 The source build settings remain unchanged (`minSdkVersion: 30`, `targetSdkVersion: 34`). Since `apktool.yml` is intentionally untouched, the package version metadata remains the baseline value in that file; v0.5.15 identifies this source ZIP.
 
-Build on the device with Apktool M and complete the device checks in `TEST_CHECKLIST.md`. Do not distribute or treat an untested build as device-verified.
+Build on the device with Apktool M and complete the device checks in `docs/reports/TEST_CHECKLIST.md`. Do not distribute or treat an untested build as device-verified.

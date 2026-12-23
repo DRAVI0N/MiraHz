@@ -254,6 +254,8 @@ Setting the refresh rate here will "<b>override category values.</b>" "</string>
     <string name="dr_refresh_method">Refresh method</string>
     <string name="dr_show_refresh_rate">Show refresh rate</string>
     <string name="dr_show_refresh_rate_sub">Overlay like Developer Options</string>
+    <string name="dr_overlay_engine">Overlay engine</string>
+    <string name="dr_overlay_engine_sub">Panel = SurfaceFlinger latency, Live = frame estimate</string>
     <string name="dr_overlay_size">Overlay size</string>
     <string name="dr_overlay_color">Overlay colour</string>
     <string name="dr_overlay_color_sub">Far left = theme colour, then hue</string>

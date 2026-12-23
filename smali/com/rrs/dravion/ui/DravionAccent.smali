@@ -223,7 +223,7 @@
     sget-boolean v3, Lcom/rrs/dravion/ui/DravionAccent;->palDark:Z
     if-eqz v3, :custom_light
     const v3, -0xebe8e9
-    const v4, 0x3ecccccd
+    const v4, 0x3f0ccccd
     invoke-static {v2, v3, v4}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
     move-result v3
     sput v3, Lcom/rrs/dravion/ui/DravionAccent;->palContainer:I
@@ -550,7 +550,7 @@
     :alpha_done
     sget-boolean v0, Lcom/rrs/dravion/ui/DravionAccent;->palDark:Z
     if-eqz v0, :light
-    # Dark base: primary B9D693, variant A4C37D, sage/onPrimary 1B2815
+    # Dark base: primary B9D693, variant A4C37D, sage 33451F / onPrimary 1B2815
     const v1, -0x46296d
     if-ne p1, v1, :dark_variant
     sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
@@ -561,7 +561,7 @@
     sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palVariant:I
     return v0
     :dark_sage
-    const v1, -0xe4d7eb
+    const v1, -0xccbae1
     if-ne p1, v1, :dark_pale
     if-eqz p2, :dark_container
     sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palOnPrimary:I

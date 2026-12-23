@@ -26,6 +26,11 @@
 
 .field private static sFilter:I
 
+# Fix109: extra filter 0 none,1 configured,2 auto,3 60Hz,4 90Hz,5 120Hz,6 sort A-Z,7 sort Z-A
+.field private static sExtraFilter:I
+
+.field private static sListView:Z
+
 .field private static sQuery:Ljava/lang/String;
 
 .field private static sCachedItems:Ljava/util/List;
@@ -382,6 +387,12 @@
 
     move-result v0
 
+    # Fix109: list view = 1 column, grid = computed columns
+    sget-boolean v3, Lcom/rrs/dravion/ui/DravionAppList;->sListView:Z
+    if-eqz v3, :fix109_grid
+    const/4 v0, 0x1
+    :fix109_grid
+
     .line 150
     const/4 v1, 0x4
 
@@ -474,9 +485,26 @@
     invoke-virtual {v0, v1, v2, v3, v4}, Landroid/widget/GridView;->setPadding(IIII)V
 
     .line 156
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppList;->grid:Landroid/widget/GridView;
+    invoke-virtual {v0}, Landroid/widget/AbsListView;->getFirstVisiblePosition()I
+    move-result v5
     iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppList;->adapter:Lcom/rrs/dravion/ui/DravionAppList$TileAdapter;
-
     invoke-virtual {v0}, Lcom/rrs/dravion/ui/DravionAppList$TileAdapter;->notifyDataSetChanged()V
+    # Fix111: reset adapter so recycled tiles from other mode cannot
+    # overlap/ghost during grid<->list transition; restore position.
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppList;->grid:Landroid/widget/GridView;
+    iget-object v1, p0, Lcom/rrs/dravion/ui/DravionAppList;->adapter:Lcom/rrs/dravion/ui/DravionAppList$TileAdapter;
+    invoke-virtual {v0, v1}, Landroid/widget/AdapterView;->setAdapter(Landroid/widget/Adapter;)V
+    invoke-virtual {v0, v5}, Landroid/widget/AbsListView;->setSelection(I)V
+
+    # Fix110: force relayout so column change shows immediately
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppList;->grid:Landroid/widget/GridView;
+    if-eqz v0, :grid_relayout_done
+    const/4 v1, 0x2
+    invoke-virtual {v0, v1}, Landroid/widget/GridView;->setStretchMode(I)V
+    invoke-virtual {v0}, Landroid/widget/GridView;->requestLayout()V
+    invoke-virtual {v0}, Landroid/widget/GridView;->invalidate()V
+    :grid_relayout_done
 
     .line 157
     return-void
@@ -1854,18 +1882,22 @@
 .end method
 
 .method private refreshFilter()V
-    .registers 3
-
-    .line 288
-    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppList;->main:Landroid/os/Handler;
-
+    .registers 4
+    # Fix113: was 3 registers, so p0 aliased v2 and getMainLooper overwrote this -> VerifyError
+    # Fix112: run synchronously on main thread so filter choice is
+    # visible immediately, never lost behind sheet teardown posts.
     new-instance v1, Lcom/rrs/dravion/ui/DravionAppList$4;
-
     invoke-direct {v1, p0}, Lcom/rrs/dravion/ui/DravionAppList$4;-><init>(Lcom/rrs/dravion/ui/DravionAppList;)V
-
+    invoke-static {}, Landroid/os/Looper;->myLooper()Landroid/os/Looper;
+    move-result-object v0
+    invoke-static {}, Landroid/os/Looper;->getMainLooper()Landroid/os/Looper;
+    move-result-object v2
+    if-ne v0, v2, :post_it
+    invoke-virtual {v1}, Lcom/rrs/dravion/ui/DravionAppList$4;->run()V
+    return-void
+    :post_it
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppList;->main:Landroid/os/Handler;
     invoke-virtual {v0, v1}, Landroid/os/Handler;->post(Ljava/lang/Runnable;)Z
-
-    .line 310
     return-void
 .end method
 
@@ -1895,6 +1927,126 @@
     invoke-virtual {p1, p0, p2}, Ljava/lang/reflect/Field;->setInt(Ljava/lang/Object;I)V
 
     .line 336
+    return-void
+.end method
+
+
+.method public static getExtraFilter()I
+    .registers 1
+    sget v0, Lcom/rrs/dravion/ui/DravionAppList;->sExtraFilter:I
+    return v0
+.end method
+
+.method public static setExtraFilter(I)V
+    .registers 2
+    if-gez p0, :lo_ok
+    const/4 p0, 0x0
+    :lo_ok
+    const/4 v0, 0x7
+    if-le p0, v0, :hi_ok
+    const/4 p0, 0x0
+    :hi_ok
+    sput p0, Lcom/rrs/dravion/ui/DravionAppList;->sExtraFilter:I
+    invoke-static {}, Lcom/rrs/dravion/ui/DravionAppList;->notifyInstances()V
+    return-void
+.end method
+
+.method public static getListView()Z
+    .registers 1
+    sget-boolean v0, Lcom/rrs/dravion/ui/DravionAppList;->sListView:Z
+    return v0
+.end method
+
+.method public static setListView(Z)V
+    .registers 2
+    sput-boolean p0, Lcom/rrs/dravion/ui/DravionAppList;->sListView:Z
+    const/4 v0, 0x0
+    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionAppList;->applyGridColumns(Landroid/app/Activity;)V
+    return-void
+.end method
+
+# Fix109: f=configured rate (-1=Auto), e=effective rate shown on tile
+.method public static matchesExtra(Ljava/lang/Object;)Z
+    .registers 6
+    sget v0, Lcom/rrs/dravion/ui/DravionAppList;->sExtraFilter:I
+    if-eqz v0, :yes
+    const/4 v1, 0x6
+    if-ge v0, v1, :yes
+    :try_start
+    const/4 v1, 0x2
+    if-gt v0, v1, :hz
+    const-string v2, "f"
+    invoke-static {p0, v2}, Lcom/rrs/dravion/ui/DravionAppList;->getField(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/Object;
+    move-result-object v2
+    check-cast v2, Ljava/lang/Number;
+    invoke-virtual {v2}, Ljava/lang/Number;->intValue()I
+    move-result v2
+    const/4 v3, -0x1
+    const/4 v1, 0x1
+    if-ne v0, v1, :auto
+    if-ne v2, v3, :yes
+    goto :no
+    :auto
+    if-eq v2, v3, :yes
+    goto :no
+    :hz
+    const-string v2, "e"
+    invoke-static {p0, v2}, Lcom/rrs/dravion/ui/DravionAppList;->getField(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/Object;
+    move-result-object v2
+    check-cast v2, Ljava/lang/Number;
+    invoke-virtual {v2}, Ljava/lang/Number;->intValue()I
+    move-result v2
+    const/4 v1, 0x3
+    if-ne v0, v1, :hz90
+    const/16 v1, 0x3c
+    goto :hz_cmp
+    :hz90
+    const/4 v1, 0x4
+    if-ne v0, v1, :hz120
+    const/16 v1, 0x5a
+    goto :hz_cmp
+    :hz120
+    const/16 v1, 0x78
+    :hz_cmp
+    if-eq v2, v1, :yes
+    goto :no
+    :try_end
+    .catchall {:try_start .. :try_end} :catch
+    :yes
+    const/4 v0, 0x1
+    return v0
+    :catch
+    move-exception v0
+    const/4 v0, 0x1
+    return v0
+    :no
+    const/4 v0, 0x0
+    return v0
+.end method
+
+.method public static sortExtra(Ljava/util/List;)V
+    .registers 4
+    if-eqz p0, :done
+    sget v0, Lcom/rrs/dravion/ui/DravionAppList;->sExtraFilter:I
+    const/4 v1, 0x6
+    if-lt v0, v1, :done
+    :try_start
+    new-instance v1, Lcom/rrs/dravion/ui/DravionAppList$7;
+    const/4 v2, 0x7
+    if-ne v0, v2, :az
+    const/4 v2, 0x1
+    goto :mk
+    :az
+    const/4 v2, 0x0
+    :mk
+    invoke-direct {v1, v2}, Lcom/rrs/dravion/ui/DravionAppList$7;-><init>(Z)V
+    invoke-static {p0, v1}, Ljava/util/Collections;->sort(Ljava/util/List;Ljava/util/Comparator;)V
+    :try_end
+    .catchall {:try_start .. :try_end} :catch
+    goto :done
+    :catch
+    move-exception v0
+    :done
     return-void
 .end method
 

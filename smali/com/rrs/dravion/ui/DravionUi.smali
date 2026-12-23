@@ -2524,6 +2524,179 @@
 
 
 # Fix48: solid sheets, single gentle dim for every sheet/dialog.
+
+# Fix111: single sheet instance + opaque + fully expanded.
+# Dismiss any previous sheet/dialog, remember this one, force
+# BottomSheetBehavior expanded/skipCollapsed/fitToContents via
+# reflection (obfuscated Material class), decor+sheet alpha=1,
+# sheet container background = opaque dr_bottom_sheet_bg, dim.
+.method public static guardSheet(Landroid/app/Dialog;)V
+    .locals 6
+    if-eqz p0, :done
+    :try_prev
+    sget-object v0, Lcom/rrs/dravion/ui/DravionUi;->sBottomDialog:Ljava/lang/ref/WeakReference;
+    if-eqz v0, :prev_done
+    invoke-virtual {v0}, Ljava/lang/ref/WeakReference;->get()Ljava/lang/Object;
+    move-result-object v0
+    check-cast v0, Landroid/app/Dialog;
+    if-eqz v0, :prev_done
+    if-eq v0, p0, :prev_done
+    invoke-virtual {v0}, Landroid/app/Dialog;->isShowing()Z
+    move-result v1
+    if-eqz v1, :prev_done
+    invoke-virtual {v0}, Landroid/app/Dialog;->dismiss()V
+    :prev_done
+    new-instance v0, Ljava/lang/ref/WeakReference;
+    invoke-direct {v0, p0}, Ljava/lang/ref/WeakReference;-><init>(Ljava/lang/Object;)V
+    sput-object v0, Lcom/rrs/dravion/ui/DravionUi;->sBottomDialog:Ljava/lang/ref/WeakReference;
+    :try_end_prev
+    .catchall {:try_prev .. :try_end_prev} :prev_catch
+    goto :behavior
+    :prev_catch
+    move-exception v0
+    :behavior
+    :try_b
+    invoke-virtual {p0}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
+    move-result-object v0
+    const-string v1, "getBehavior"
+    const/4 v2, 0x0
+    new-array v2, v2, [Ljava/lang/Class;
+    invoke-virtual {v0, v1, v2}, Ljava/lang/Class;->getMethod(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;
+    move-result-object v0
+    const/4 v1, 0x0
+    new-array v1, v1, [Ljava/lang/Object;
+    invoke-virtual {v0, p0, v1}, Ljava/lang/reflect/Method;->invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;
+    move-result-object v0
+    if-eqz v0, :b_done
+    invoke-virtual {v0}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
+    move-result-object v1
+    const-string v2, "setSkipCollapsed"
+    const/4 v3, 0x1
+    new-array v3, v3, [Ljava/lang/Class;
+    sget-object v4, Ljava/lang/Boolean;->TYPE:Ljava/lang/Class;
+    const/4 v5, 0x0
+    aput-object v4, v3, v5
+    invoke-virtual {v1, v2, v3}, Ljava/lang/Class;->getMethod(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;
+    move-result-object v2
+    const/4 v3, 0x1
+    new-array v3, v3, [Ljava/lang/Object;
+    sget-object v4, Ljava/lang/Boolean;->TRUE:Ljava/lang/Boolean;
+    aput-object v4, v3, v5
+    invoke-virtual {v2, v0, v3}, Ljava/lang/reflect/Method;->invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;
+    const-string v2, "setFitToContents"
+    const/4 v3, 0x1
+    new-array v3, v3, [Ljava/lang/Class;
+    aput-object v4, v3, v5
+    # v4 now Boolean.TRUE not TYPE; reload TYPE
+    sget-object v4, Ljava/lang/Boolean;->TYPE:Ljava/lang/Class;
+    aput-object v4, v3, v5
+    invoke-virtual {v1, v2, v3}, Ljava/lang/Class;->getMethod(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;
+    move-result-object v2
+    const/4 v3, 0x1
+    new-array v3, v3, [Ljava/lang/Object;
+    sget-object v4, Ljava/lang/Boolean;->TRUE:Ljava/lang/Boolean;
+    aput-object v4, v3, v5
+    invoke-virtual {v2, v0, v3}, Ljava/lang/reflect/Method;->invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;
+    const-string v2, "setState"
+    const/4 v3, 0x1
+    new-array v3, v3, [Ljava/lang/Class;
+    sget-object v4, Ljava/lang/Integer;->TYPE:Ljava/lang/Class;
+    aput-object v4, v3, v5
+    invoke-virtual {v1, v2, v3}, Ljava/lang/Class;->getMethod(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;
+    move-result-object v2
+    const/4 v3, 0x1
+    new-array v3, v3, [Ljava/lang/Object;
+    const/4 v4, 0x3
+    invoke-static {v4}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+    move-result-object v4
+    aput-object v4, v3, v5
+    invoke-virtual {v2, v0, v3}, Ljava/lang/reflect/Method;->invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;
+    # Fix112: drag OFF. BottomSheetBehavior was intercepting row
+    # taps as drag-dismiss (pressed ripple, sheet closed, click
+    # cancelled) so NO filter/rate option ever applied on device.
+    const-string v2, "setDraggable"
+    const/4 v3, 0x1
+    new-array v3, v3, [Ljava/lang/Class;
+    sget-object v4, Ljava/lang/Boolean;->TYPE:Ljava/lang/Class;
+    aput-object v4, v3, v5
+    invoke-virtual {v1, v2, v3}, Ljava/lang/Class;->getMethod(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;
+    move-result-object v2
+    const/4 v3, 0x1
+    new-array v3, v3, [Ljava/lang/Object;
+    sget-object v4, Ljava/lang/Boolean;->FALSE:Ljava/lang/Boolean;
+    aput-object v4, v3, v5
+    invoke-virtual {v2, v0, v3}, Ljava/lang/reflect/Method;->invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;
+    const-string v2, "setHideable"
+    const/4 v3, 0x1
+    new-array v3, v3, [Ljava/lang/Class;
+    sget-object v4, Ljava/lang/Boolean;->TYPE:Ljava/lang/Class;
+    aput-object v4, v3, v5
+    invoke-virtual {v1, v2, v3}, Ljava/lang/Class;->getMethod(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;
+    move-result-object v2
+    const/4 v3, 0x1
+    new-array v3, v3, [Ljava/lang/Object;
+    sget-object v4, Ljava/lang/Boolean;->FALSE:Ljava/lang/Boolean;
+    aput-object v4, v3, v5
+    invoke-virtual {v2, v0, v3}, Ljava/lang/reflect/Method;->invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;
+    :b_done
+    :try_end_b
+    .catchall {:try_b .. :try_end_b} :b_catch
+    goto :opaque
+    :b_catch
+    move-exception v0
+    :opaque
+    :try_o
+    invoke-virtual {p0}, Landroid/app/Dialog;->getWindow()Landroid/view/Window;
+    move-result-object v0
+    if-eqz v0, :o_done
+    # Fix112: truly opaque sheet window, no window alpha animation
+    const/4 v1, 0x0
+    invoke-virtual {v0, v1}, Landroid/view/Window;->setWindowAnimations(I)V
+    invoke-virtual {v0}, Landroid/view/Window;->getDecorView()Landroid/view/View;
+    move-result-object v0
+    const/high16 v1, 0x3f800000
+    invoke-virtual {v0, v1}, Landroid/view/View;->setAlpha(F)V
+    # Fix114: parents must not clip sheet card shadows
+    move-object v5, v0
+    check-cast v5, Landroid/view/ViewGroup;
+    const/4 v1, 0x0
+    invoke-virtual {v5, v1}, Landroid/view/ViewGroup;->setClipChildren(Z)V
+    invoke-virtual {v5, v1}, Landroid/view/ViewGroup;->setClipToPadding(Z)V
+    const v1, 0x7f0900a2
+    invoke-virtual {v0, v1}, Landroid/view/View;->findViewById(I)Landroid/view/View;
+    move-result-object v0
+    if-eqz v0, :o_done
+    const/high16 v1, 0x3f800000
+    invoke-virtual {v0, v1}, Landroid/view/View;->setAlpha(F)V
+    move-object v5, v0
+    check-cast v5, Landroid/view/ViewGroup;
+    const/4 v1, 0x0
+    invoke-virtual {v5, v1}, Landroid/view/ViewGroup;->setClipChildren(Z)V
+    invoke-virtual {v5, v1}, Landroid/view/ViewGroup;->setClipToPadding(Z)V
+    invoke-virtual {p0}, Landroid/app/Dialog;->getContext()Landroid/content/Context;
+    move-result-object v1
+    invoke-virtual {v1}, Landroid/content/Context;->getResources()Landroid/content/res/Resources;
+    move-result-object v2
+    const-string v3, "dr_bottom_sheet_bg"
+    const-string v4, "drawable"
+    invoke-virtual {v1}, Landroid/content/Context;->getPackageName()Ljava/lang/String;
+    move-result-object v5
+    invoke-virtual {v2, v3, v4, v5}, Landroid/content/res/Resources;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
+    move-result v1
+    if-eqz v1, :o_done
+    invoke-virtual {v0, v1}, Landroid/view/View;->setBackgroundResource(I)V
+    :o_done
+    :try_end_o
+    .catchall {:try_o .. :try_end_o} :o_catch
+    goto :dim
+    :o_catch
+    move-exception v0
+    :dim
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->applySheetDim(Landroid/app/Dialog;)V
+    :done
+    return-void
+.end method
+
 .method public static applySheetDim(Landroid/app/Dialog;)V
     .locals 3
     if-eqz p0, :done
@@ -2531,7 +2704,7 @@
     invoke-virtual {p0}, Landroid/app/Dialog;->getWindow()Landroid/view/Window;
     move-result-object v0
     if-eqz v0, :done_try
-    const v1, 0x3e800000    # 0.25f
+    const v1, 0x3ee66666    # 0.45f Fix112
     invoke-virtual {v0, v1}, Landroid/view/Window;->setDimAmount(F)V
     const/4 v1, 0x2    # FLAG_DIM_BEHIND
     invoke-virtual {v0, v1}, Landroid/view/Window;->addFlags(I)V

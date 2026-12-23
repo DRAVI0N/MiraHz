@@ -476,6 +476,16 @@
     :cond_d0
     # Fix94: overlay size/colour sliders (independent of switch row).
     invoke-static {p0, p1}, Lcom/rrs/dravion/ui/DravionSettingsUi;->bindOverlaySliders(Landroid/app/Activity;Landroid/view/View;)V
+    const-string v0, "dr_overlay_engine_row"
+    invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionSettingsUi;->id(Landroid/app/Activity;Ljava/lang/String;)I
+    move-result v0
+    invoke-virtual {p1, v0}, Landroid/view/View;->findViewById(I)Landroid/view/View;
+    move-result-object v0
+    if-eqz v0, :overlay_engine_bind_done
+    new-instance v1, Lcom/rrs/dravion/ui/DravionSettingsUi$22;
+    invoke-direct {v1, p0}, Lcom/rrs/dravion/ui/DravionSettingsUi$22;-><init>(Landroid/app/Activity;)V
+    invoke-virtual {v0, v1}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+    :overlay_engine_bind_done
     const-string v0, "dr_battery_level_row"
 
     invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionSettingsUi;->id(Landroid/app/Activity;Ljava/lang/String;)I
@@ -761,7 +771,7 @@
     const-string v1, "active engine switch usage accessibility detection shizuku permission writes rates battery notification"
     invoke-static {v10, v11, v0, v1, p2}, Lcom/rrs/dravion/ui/DravionSettingsUi;->filterRow(Landroid/app/Activity;Landroid/view/View;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z
     move-result v9
-    const/16 v0, 0xe
+    const/16 v0, 0xf
     new-array v0, v0, [Ljava/lang/String;
     const-string v1, "dr_refresh_mode_row"
     const/16 v2, 0x0
@@ -787,26 +797,29 @@
     const-string v1, "dr_show_rate_row"
     const/16 v2, 0x7
     aput-object v1, v0, v2
+    const-string v1, "dr_overlay_engine_row"
+    const/16 v2, 0x8
+    aput-object v1, v0, v2
     const-string v1, "dr_overlay_size_row"
-    const/16 v2, 0x7
+    const/16 v2, 0x9
     aput-object v1, v0, v2
     const-string v1, "dr_overlay_accent_row"
-    const/16 v2, 0x7
+    const/16 v2, 0xa
     aput-object v1, v0, v2
     const-string v1, "dr_overlay_color_row"
-    const/16 v2, 0x7
+    const/16 v2, 0xb
     aput-object v1, v0, v2
     const-string v1, "dr_row_backup"
-    const/16 v2, 0x7
+    const/16 v2, 0xc
     aput-object v1, v0, v2
     const-string v1, "dr_row_diagnostics"
-    const/16 v2, 0x7
+    const/16 v2, 0xd
     aput-object v1, v0, v2
     const-string v1, "dr_row_reset"
-    const/16 v2, 0x7
+    const/16 v2, 0xe
     aput-object v1, v0, v2
     move-object v7, v0
-    const/16 v0, 0xe
+    const/16 v0, 0xf
     new-array v0, v0, [Ljava/lang/String;
     const-string v1, "refresh method override auto aosp forced engine"
     const/16 v2, 0x0
@@ -832,28 +845,31 @@
     const-string v1, "show refresh rate overlay hz developer options display"
     const/16 v2, 0x7
     aput-object v1, v0, v2
+    const-string v1, "overlay engine panel live estimate auto surfaceflinger latency shizuku hz display"
+    const/16 v2, 0x8
+    aput-object v1, v0, v2
     const-string v1, "overlay size slider text font sp preview display"
-    const/16 v2, 0x7
+    const/16 v2, 0x9
     aput-object v1, v0, v2
     const-string v1, "overlay accent switch use color colour display"
-    const/16 v2, 0x7
+    const/16 v2, 0xa
     aput-object v1, v0, v2
     const-string v1, "overlay colour color slider hue text font sp preview display"
-    const/16 v2, 0x7
+    const/16 v2, 0xb
     aput-object v1, v0, v2
     const-string v1, "backup restore save load file export import settings data about"
-    const/16 v2, 0x7
+    const/16 v2, 0xc
     aput-object v1, v0, v2
     const-string v1, "diagnostics log foreground engine error hz refresh data about"
-    const/16 v2, 0x7
+    const/16 v2, 0xd
     aput-object v1, v0, v2
     const-string v1, "reset values applications categories clear default auto data about"
-    const/16 v2, 0x7
+    const/16 v2, 0xe
     aput-object v1, v0, v2
     move-object v8, v0
     const/4 v5, 0x0
     :loop
-    const/16 v0, 0xe
+    const/16 v0, 0xf
     if-ge v5, v0, :cards
     aget-object v0, v7, v5
     aget-object v1, v8, v5
@@ -1072,6 +1088,9 @@
 
     if-eqz p0, :done
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionEngine;->applyPending(Landroid/content/Context;)Z
+    # Fix115: recheck actual engine on every resume; sync polling/
+    # notification to it (mode-change guarded), then refresh pill.
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionEngine;->sync(Landroid/content/Context;)V
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSettingsUi;->updateDynamic(Landroid/app/Activity;)V
     :done
     return-void
@@ -1194,172 +1213,83 @@
 
 
 .method private static showReset(Landroid/app/Activity;)V
-    .registers 6
-
-    # Fix58: Reset values was unreachable after the toolbar/menu was
-    # removed. Original semantics (TabActivity.onOptionsItemSelected
-    # + k3/k): reset either applications values (user_preferences)
-    # or categories values (categories_preferences), after confirm.
-    # From Settings both choices are offered; nothing else is touched
-    # (settings, permissions, appearance prefs are separate files).
+    .registers 7
+    # Fix106: Reset values uses THE one shared sheet XML via
+    # DravionRatePicker (dr_rate_sheet + dr_rate_option_row),
+    # same style as rate sheet. Checked=-1: no row preselected.
     if-eqz p0, :done
-
     :try_start
-    new-instance v0, Landroid/app/AlertDialog$Builder;
-
-    invoke-direct {v0, p0}, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;)V
-
-    const v1, 0x7f1000c7
-
-    invoke-virtual {p0, v1}, Landroid/app/Activity;->getString(I)Ljava/lang/String;
-
-    move-result-object v1
-
-    invoke-virtual {v0, v1}, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
-
+    const v0, 0x7f1000c7
+    invoke-virtual {p0, v0}, Landroid/app/Activity;->getString(I)Ljava/lang/String;
+    move-result-object v0
     const/4 v1, 0x2
-
     new-array v1, v1, [Ljava/lang/CharSequence;
-
     const v2, 0x7f1000c8
-
     invoke-virtual {p0, v2}, Landroid/app/Activity;->getString(I)Ljava/lang/String;
-
     move-result-object v2
-
     const/4 v3, 0x0
-
     aput-object v2, v1, v3
-
     const v2, 0x7f1000c9
-
     invoke-virtual {p0, v2}, Landroid/app/Activity;->getString(I)Ljava/lang/String;
-
     move-result-object v2
-
     const/4 v3, 0x1
-
     aput-object v2, v1, v3
-
     new-instance v2, Lcom/rrs/dravion/ui/DravionSettingsUi$12;
-
     invoke-direct {v2, p0}, Lcom/rrs/dravion/ui/DravionSettingsUi$12;-><init>(Landroid/app/Activity;)V
-
-    invoke-virtual {v0, v1, v2}, Landroid/app/AlertDialog$Builder;->setItems([Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
-
-    const v1, 0x7f10003e
-
-    invoke-virtual {p0, v1}, Landroid/app/Activity;->getString(I)Ljava/lang/String;
-
-    move-result-object v1
-
-    const/4 v2, 0x0
-
-    invoke-virtual {v0, v1, v2}, Landroid/app/AlertDialog$Builder;->setNegativeButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
-
-    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionUi;->showBottomDialog(Landroid/app/AlertDialog$Builder;)Landroid/app/AlertDialog;
+    const/4 v3, -0x1
+    invoke-static {p0, v0, v1, v3, v2}, Lcom/rrs/dravion/ui/DravionRatePicker;->show(Landroid/app/Activity;Ljava/lang/String;[Ljava/lang/CharSequence;ILandroid/content/DialogInterface$OnClickListener;)V
     :try_end
     .catchall {:try_start .. :try_end} :catch
-
     goto :done
-
     :catch
     move-exception v0
-
     const-string v1, "reset values dialog"
-
     invoke-static {p0, v1, v0}, Lcom/rrs/dravion/ui/DravionDiag;->logError(Landroid/content/Context;Ljava/lang/String;Ljava/lang/Throwable;)V
-
     :done
     return-void
 .end method
+
 
 .method private static confirmReset(Landroid/app/Activity;I)V
-    .registers 7
-
+    .registers 8
+    # Fix106: confirm on THE one shared sheet XML (showConfirm).
     if-eqz p0, :done
-
     :try_start
-    new-instance v0, Landroid/app/AlertDialog$Builder;
-
-    invoke-direct {v0, p0}, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;)V
-
-    const v1, 0x7f1000c7
-
-    invoke-virtual {p0, v1}, Landroid/app/Activity;->getString(I)Ljava/lang/String;
-
-    move-result-object v1
-
-    invoke-virtual {v0, v1}, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
-
+    const v0, 0x7f1000c7
+    invoke-virtual {p0, v0}, Landroid/app/Activity;->getString(I)Ljava/lang/String;
+    move-result-object v0
     const/4 v1, 0x1
-
     new-array v1, v1, [Ljava/lang/Object;
-
     if-nez p1, :categories
-
     const v2, 0x7f1000c8
-
     goto :have_label
-
     :categories
     const v2, 0x7f1000c9
-
     :have_label
     invoke-virtual {p0, v2}, Landroid/app/Activity;->getString(I)Ljava/lang/String;
-
     move-result-object v2
-
     const/4 v3, 0x0
-
     aput-object v2, v1, v3
-
     const v2, 0x7f1000ca
-
     invoke-virtual {p0, v2, v1}, Landroid/app/Activity;->getString(I[Ljava/lang/Object;)Ljava/lang/String;
-
     move-result-object v1
-
-    invoke-virtual {v0, v1}, Landroid/app/AlertDialog$Builder;->setMessage(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
-
-    const v1, 0x7f100055
-
-    invoke-virtual {p0, v1}, Landroid/app/Activity;->getString(I)Ljava/lang/String;
-
-    move-result-object v1
-
-    new-instance v2, Lcom/rrs/dravion/ui/DravionSettingsUi$13;
-
-    invoke-direct {v2, p0, p1}, Lcom/rrs/dravion/ui/DravionSettingsUi$13;-><init>(Landroid/app/Activity;I)V
-
-    invoke-virtual {v0, v1, v2}, Landroid/app/AlertDialog$Builder;->setPositiveButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
-
-    const v1, 0x7f10003e
-
-    invoke-virtual {p0, v1}, Landroid/app/Activity;->getString(I)Ljava/lang/String;
-
-    move-result-object v1
-
-    const/4 v2, 0x0
-
-    invoke-virtual {v0, v1, v2}, Landroid/app/AlertDialog$Builder;->setNegativeButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
-
-    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionUi;->showBottomDialog(Landroid/app/AlertDialog$Builder;)Landroid/app/AlertDialog;
+    const v2, 0x7f100055
+    invoke-virtual {p0, v2}, Landroid/app/Activity;->getString(I)Ljava/lang/String;
+    move-result-object v2
+    new-instance v3, Lcom/rrs/dravion/ui/DravionSettingsUi$13;
+    invoke-direct {v3, p0, p1}, Lcom/rrs/dravion/ui/DravionSettingsUi$13;-><init>(Landroid/app/Activity;I)V
+    invoke-static {p0, v0, v1, v2, v3}, Lcom/rrs/dravion/ui/DravionRateSheet;->showConfirm(Landroid/app/Activity;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Landroid/content/DialogInterface$OnClickListener;)V
     :try_end
     .catchall {:try_start .. :try_end} :catch
-
     goto :done
-
     :catch
     move-exception v0
-
     const-string v1, "reset confirm dialog"
-
     invoke-static {p0, v1, v0}, Lcom/rrs/dravion/ui/DravionDiag;->logError(Landroid/content/Context;Ljava/lang/String;Ljava/lang/Throwable;)V
-
     :done
     return-void
 .end method
+
 
 .method private static doReset(Landroid/app/Activity;I)V
     .registers 5
@@ -1560,6 +1490,17 @@
 
     .line 223
     invoke-static {p0, v1}, Lcom/rrs/dravion/ui/DravionSettingsUi;->updateEngine(Landroid/app/Activity;Landroid/widget/TextView;)V
+    const-string v1, "dr_overlay_engine_value"
+    invoke-static {p0, v1}, Lcom/rrs/dravion/ui/DravionSettingsUi;->id(Landroid/app/Activity;Ljava/lang/String;)I
+    move-result v1
+    invoke-virtual {v0, v1}, Landroid/view/View;->findViewById(I)Landroid/view/View;
+    move-result-object v1
+    if-eqz v1, :overlay_engine_value_done
+    check-cast v1, Landroid/widget/TextView;
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSettingsUi;->overlayEngineLabel(Landroid/content/Context;)Ljava/lang/String;
+    move-result-object v2
+    invoke-virtual {v1, v2}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+    :overlay_engine_value_done
 
     # Fix43: Active Engine pill was decorative; bind existing toggle.
     if-eqz v1, :engine_pill_done
@@ -1889,24 +1830,36 @@
 .end method
 
 .method private static updateEngine(Landroid/app/Activity;Landroid/widget/TextView;)V
-    .registers 2
+    .registers 6
 
-    .line 215
     if-eqz p1, :cond_9
-
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionEngine;->effectiveEngine(Landroid/content/Context;)Ljava/lang/String;
-
-    move-result-object p0
-
-    invoke-virtual {p1, p0}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
-
-    .line 216
+    move-result-object v0
+    invoke-virtual {p1}, Landroid/widget/TextView;->getText()Ljava/lang/CharSequence;
+    move-result-object v1
+    if-eqz v1, :set_text
+    invoke-virtual {v1}, Ljava/lang/Object;->toString()Ljava/lang/String;
+    move-result-object v1
+    invoke-virtual {v0, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v1
+    if-nez v1, :cond_9
+    :set_text
+    invoke-virtual {p1, v0}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+    # Fix116: prompt once on transition into enabled-not-running.
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionEngine;->isAccessibilityStuck(Landroid/content/Context;)Z
+    move-result v1
+    if-eqz v1, :cond_9
+    const-string v1, "dr_engine_stuck_toast"
+    const-string v2, "Accessibility is enabled but not running. Toggle MiraHz Accessibility off and on in Accessibility settings."
+    invoke-static {p0, v1, v2}, Lcom/rrs/dravion/ui/DravionUi;->str(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v1
+    invoke-static {p0, v1}, Lcom/rrs/dravion/ui/DravionUi;->toast(Landroid/content/Context;Ljava/lang/String;)V
     :cond_9
     return-void
 .end method
 
 .method public static requestShowRate(Landroid/app/Activity;Landroid/widget/Switch;I)V
-    .registers 5
+    .registers 6
     # value: 0=off, 1=on, 2=query current SurfaceFlinger state.
     if-eqz p0, :done
     if-eqz p1, :done
@@ -2202,6 +2155,161 @@
 # service tick (theme key includes size+hue) and by the Settings
 # preview below. Shadow is auto: dark shadow behind light text,
 # light shadow behind dark text, so transparent text stays readable.
+# Fix116: overlay engine panel (default) / live / auto, dravion_ui
+# prefs, backup included. Auto label shows active engine written
+# by the overlay service to dr_overlay_active.
+.method public static overlayEngine(Landroid/content/Context;)Ljava/lang/String;
+    .registers 4
+    const-string v0, "panel"
+    if-eqz p0, :done
+    :try_start
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->prefs(Landroid/content/Context;)Landroid/content/SharedPreferences;
+    move-result-object v1
+    const-string v2, "dr_overlay_engine"
+    invoke-interface {v1, v2, v0}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v0
+    :try_end
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :catch
+    goto :validate
+    :catch
+    move-exception v1
+    const-string v0, "panel"
+    :validate
+    const-string v1, "live"
+    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v1
+    if-nez v1, :done
+    const-string v1, "auto"
+    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v1
+    if-nez v1, :done
+    const-string v0, "panel"
+    :done
+    return-object v0
+.end method
+
+.method public static overlayEngineLabel(Landroid/content/Context;)Ljava/lang/String;
+    .registers 5
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSettingsUi;->overlayEngine(Landroid/content/Context;)Ljava/lang/String;
+    move-result-object v0
+    const-string v1, "live"
+    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v1
+    if-eqz v1, :check_auto
+    const-string v0, "Live estimate"
+    return-object v0
+    :check_auto
+    const-string v1, "auto"
+    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v1
+    if-eqz v1, :panel
+    const-string v0, "panel"
+    :try_start
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->prefs(Landroid/content/Context;)Landroid/content/SharedPreferences;
+    move-result-object v1
+    const-string v2, "dr_overlay_active"
+    invoke-interface {v1, v2, v0}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v0
+    :try_end
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :catch
+    goto :auto_label
+    :catch
+    move-exception v1
+    :auto_label
+    const-string v1, "live"
+    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v1
+    if-eqz v1, :auto_panel
+    const-string v0, "Auto (Live estimate)"
+    return-object v0
+    :auto_panel
+    const-string v0, "Auto (Panel mode)"
+    return-object v0
+    :panel
+    const-string v0, "Panel mode"
+    return-object v0
+.end method
+
+.method public static chooseOverlayEngine(Landroid/app/Activity;)V
+    .registers 7
+    if-eqz p0, :done
+    const/4 v0, 0x3
+    new-array v0, v0, [Ljava/lang/CharSequence;
+    const/4 v1, 0x0
+    const-string v2, "Panel mode (Shizuku)"
+    aput-object v2, v0, v1
+    const/4 v1, 0x1
+    const-string v2, "Live estimate (~)"
+    aput-object v2, v0, v1
+    const/4 v1, 0x2
+    const-string v2, "Auto (Panel, fallback Live)"
+    aput-object v2, v0, v1
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSettingsUi;->overlayEngine(Landroid/content/Context;)Ljava/lang/String;
+    move-result-object v1
+    const/4 v2, 0x0
+    const-string v3, "live"
+    invoke-virtual {v3, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v3
+    if-eqz v3, :check_auto
+    const/4 v2, 0x1
+    goto :show
+    :check_auto
+    const-string v3, "auto"
+    invoke-virtual {v3, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v3
+    if-eqz v3, :show
+    const/4 v2, 0x2
+    :show
+    new-instance v3, Lcom/rrs/dravion/ui/DravionSettingsUi$23;
+    invoke-direct {v3, p0}, Lcom/rrs/dravion/ui/DravionSettingsUi$23;-><init>(Landroid/app/Activity;)V
+    const-string v1, "Overlay engine"
+    :try_start
+    invoke-static {p0, v1, v0, v2, v3}, Lcom/rrs/dravion/ui/DravionRatePicker;->show(Landroid/app/Activity;Ljava/lang/String;[Ljava/lang/CharSequence;ILandroid/content/DialogInterface$OnClickListener;)V
+    :try_end
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :catch
+    goto :done
+    :catch
+    move-exception v0
+    const-string v1, "overlay engine sheet"
+    invoke-static {p0, v1, v0}, Lcom/rrs/dravion/ui/DravionDiag;->logError(Landroid/content/Context;Ljava/lang/String;Ljava/lang/Throwable;)V
+    :done
+    return-void
+.end method
+
+.method public static setOverlayEngine(Landroid/app/Activity;I)V
+    .registers 5
+    if-ltz p1, :done
+    const/4 v0, 0x2
+    if-gt p1, v0, :done
+    const-string v0, "panel"
+    if-eqz p1, :save
+    const/4 v1, 0x1
+    if-ne p1, v1, :auto
+    const-string v0, "live"
+    goto :save
+    :auto
+    const-string v0, "auto"
+    :save
+    :try_start
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->prefs(Landroid/content/Context;)Landroid/content/SharedPreferences;
+    move-result-object v1
+    invoke-interface {v1}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+    move-result-object v1
+    const-string v2, "dr_overlay_engine"
+    invoke-interface {v1, v2, v0}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+    move-result-object v1
+    invoke-interface {v1}, Landroid/content/SharedPreferences$Editor;->apply()V
+    :try_end
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :catch
+    goto :update
+    :catch
+    move-exception v0
+    :update
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSettingsUi;->updateDynamic(Landroid/app/Activity;)V
+    :done
+    return-void
+.end method
+
 .method public static overlaySize(Landroid/content/Context;)I
     .registers 4
     const/16 v0, 0xc

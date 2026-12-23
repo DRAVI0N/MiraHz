@@ -25,7 +25,7 @@
 
 # virtual methods
 .method public onClick(Landroid/content/DialogInterface;I)V
-    .registers 3
+    .registers 5
 
     iget-object v0, p0, Lcom/rrs/dravion/ui/DravionSettingsUi$13;->val$a:Landroid/app/Activity;
 
