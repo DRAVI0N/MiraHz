@@ -728,7 +728,7 @@
     const/4 v3, 0x3
     if-ne v5, v3, :subtitle_app_list
     const-string v3, "dr_sub_settings"
-    const-string v4, "Dravion configuration"
+    const-string v4, "MiraHz configuration"
     goto :subtitle_set
     :subtitle_app_list
     const-string v3, "dr_refresh_control"

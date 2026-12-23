@@ -428,7 +428,7 @@
     move-result v2
     if-nez v2, :need_writer
     const-string v2, "dr_perm_need_detection"
-    const-string v3, "Grant Usage Access or turn on Dravion Accessibility (one is enough), plus authorize Shizuku, to continue."
+    const-string v3, "Grant Usage Access or turn on MiraHz Accessibility (one is enough), plus authorize Shizuku, to continue."
     goto :blocked_toast
     :need_writer
     const-string v2, "dr_perm_need_writer"
