@@ -1,0 +1,215 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppbarTheme" parent="@style/ThemeOverlay.AppCompat.ActionBar">
+        <item name="android:background">@color/th_background</item>
+    </style>
+    <style name="CollapsingToolbarTheme" parent="@style/Widget.Design.CollapsingToolbar">
+        <item name="android:textColorPrimary">@color/white</item>
+        <item name="colorControlNormal">@color/white</item>
+        <item name="contentScrim">@color/darkActionBarBackground</item>
+    </style>
+    <style name="TabLayoutTheme" parent="@style/Widget.MaterialComponents.TabLayout">
+        <item name="android:background">@drawable/th_nav_bg</item>
+        <item name="tabIndicator">@drawable/th_tab_indicator</item>
+        <item name="tabIndicatorGravity">stretch</item>
+        <item name="tabIndicatorColor">@color/th_primary</item>
+        <item name="tabIndicatorFullWidth">true</item>
+        <item name="tabSelectedTextColor">@color/th_on_primary</item>
+        <item name="tabTextColor">@color/th_on_surface_variant</item>
+        <item name="tabTextAppearance">@style/ThTabText</item>
+        <item name="tabRippleColor">@android:color/transparent</item>
+        <item name="tabMode">fixed</item>
+        <item name="tabGravity">fill</item>
+    </style>
+    <style name="Theme.AppCompat.DayNight" parent="@style/Theme.AppCompat" />
+    <style name="Theme.AppCompat.DayNight.DarkActionBar" parent="@style/Theme.AppCompat" />
+    <style name="Theme.AppCompat.DayNight.Dialog" parent="@style/Theme.AppCompat.Dialog" />
+    <style name="Theme.AppCompat.DayNight.Dialog.Alert" parent="@style/Theme.AppCompat.Dialog.Alert" />
+    <style name="Theme.AppCompat.DayNight.Dialog.MinWidth" parent="@style/Theme.AppCompat.Dialog.MinWidth" />
+    <style name="Theme.AppCompat.DayNight.DialogWhenLarge" parent="@style/Theme.AppCompat.DialogWhenLarge" />
+    <style name="Theme.AppCompat.DayNight.NoActionBar" parent="@style/Theme.AppCompat.NoActionBar" />
+    <style name="Theme.MaterialComponents.DayNight" parent="@style/Theme.MaterialComponents" />
+    <style name="Theme.MaterialComponents.DayNight.BottomSheetDialog" parent="@style/Theme.MaterialComponents.BottomSheetDialog" />
+    <style name="Theme.MaterialComponents.DayNight.Bridge" parent="@style/Theme.MaterialComponents.Bridge" />
+    <style name="Theme.MaterialComponents.DayNight.DarkActionBar" parent="@style/Theme.MaterialComponents" />
+    <style name="Theme.MaterialComponents.DayNight.DarkActionBar.Bridge" parent="@style/Theme.MaterialComponents.Bridge" />
+    <style name="Theme.MaterialComponents.DayNight.Dialog" parent="@style/Theme.MaterialComponents.Dialog" />
+    <style name="Theme.MaterialComponents.DayNight.Dialog.Alert" parent="@style/Theme.MaterialComponents.Dialog.Alert" />
+    <style name="Theme.MaterialComponents.DayNight.Dialog.Alert.Bridge" parent="@style/Theme.MaterialComponents.Dialog.Alert.Bridge" />
+    <style name="Theme.MaterialComponents.DayNight.Dialog.Bridge" parent="@style/Theme.MaterialComponents.Dialog.Bridge" />
+    <style name="Theme.MaterialComponents.DayNight.Dialog.FixedSize" parent="@style/Theme.MaterialComponents.Dialog.FixedSize" />
+    <style name="Theme.MaterialComponents.DayNight.Dialog.FixedSize.Bridge" parent="@style/Theme.MaterialComponents.Dialog.FixedSize.Bridge" />
+    <style name="Theme.MaterialComponents.DayNight.Dialog.MinWidth" parent="@style/Theme.MaterialComponents.Dialog.MinWidth" />
+    <style name="Theme.MaterialComponents.DayNight.Dialog.MinWidth.Bridge" parent="@style/Theme.MaterialComponents.Dialog.MinWidth.Bridge" />
+    <style name="Theme.MaterialComponents.DayNight.DialogWhenLarge" parent="@style/Theme.MaterialComponents.DialogWhenLarge" />
+    <style name="Theme.MaterialComponents.DayNight.NoActionBar" parent="@style/Theme.MaterialComponents.NoActionBar" />
+    <style name="Theme.MaterialComponents.DayNight.NoActionBar.Bridge" parent="@style/Theme.MaterialComponents.NoActionBar.Bridge" />
+    <style name="Theme.Dravion" parent="@style/Theme.MaterialComponents.DayNight">
+        <item name="android:statusBarColor">@color/th_background</item>
+        <item name="android:navigationBarColor">@color/th_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowBackground">@color/th_background</item>
+        <item name="android:colorBackground">@color/th_background</item>
+        <item name="android:textColor">@color/th_on_surface</item>
+        <item name="appBarLayoutStyle">@style/AppbarTheme</item>
+        <item name="colorOnPrimary">@color/th_on_primary</item>
+        <item name="colorOnSecondary">@color/th_on_secondary</item>
+        <item name="colorPrimary">@color/th_primary</item>
+        <item name="colorPrimaryVariant">@color/th_primary_dark</item>
+        <item name="colorSecondary">@color/th_secondary</item>
+        <item name="colorSecondaryVariant">@color/th_secondary_dark</item>
+        <item name="colorSurface">@color/th_card</item>
+        <item name="colorOnSurface">@color/th_on_surface</item>
+        <item name="colorOnBackground">@color/th_on_surface</item>
+        <item name="shapeAppearanceSmallComponent">@style/ThShape.Small</item>
+        <item name="shapeAppearanceMediumComponent">@style/ThShape.Medium</item>
+        <item name="shapeAppearanceLargeComponent">@style/ThShape.Large</item>
+        <item name="materialButtonStyle">@style/ThButton</item>
+        <item name="tabStyle">@style/TabLayoutTheme</item>
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="drCard">#FF232A1D</item>
+        <item name="drSheet">#FF232A1D</item>
+        <item name="drCardInner">#FF2E3826</item>
+        <item name="drSage">#FF1B2815</item>
+        <item name="drLime">#FFB9D693</item>
+        <item name="drMono">#FFA8B09C</item>
+        <item name="drOutline">#FF6B7A5C</item>
+        <item name="drMuted">#FFBCC7AD</item>
+        <item name="drDock">#FF1E2519</item>
+        <item name="drWindow">@color/th_background</item>
+        <item name="drRim">#1FFFFFFF</item>
+        <!-- Fix23: night theme was missing the dialog/sheet themes and
+             text/control colors the light theme defines, so dialogs in
+             dark mode fell back to default Material gray/low-contrast. -->
+        <item name="android:textColorPrimary">@color/th_on_surface</item>
+        <item name="android:textColorSecondary">#FFA8B09C</item>
+        <item name="android:textColorHint">#FFA8B09C</item>
+        <item name="colorAccent">@color/th_primary</item>
+        <item name="colorControlNormal">#FFA8B09C</item>
+        <item name="colorControlActivated">@color/th_primary</item>
+        <item name="alertDialogTheme">@style/DrAlertDialogTheme</item>
+        <item name="android:alertDialogTheme">@style/DrAlertDialogTheme</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.Dravion.BottomSheetDialog</item>
+        <item name="android:fontFamily">@font/space_grotesk</item>
+        <item name="fontFamily">@font/space_grotesk</item>
+        <item name="android:windowAnimationStyle">@style/Animation.Dravion.Activity</item>
+    </style>
+    <style name="ThemeOverlay.AppCompat.DayNight" parent="@style/ThemeOverlay.AppCompat.Dark" />
+    <style name="ToolbarStyle">
+        <item name="android:textColorPrimary">@color/th_on_surface</item>
+        <item name="android:textColorSecondary">@color/th_on_surface_variant</item>
+        <item name="android:textColor">@color/th_on_surface</item>
+        <item name="android:background">@color/th_background</item>
+        <item name="colorControlNormal">@color/th_on_surface</item>
+    </style>
+    <style name="Widget.MaterialComponents.ActionBar.PrimarySurface" parent="@style/Widget.MaterialComponents.ActionBar.Surface" />
+    <style name="Widget.MaterialComponents.AppBarLayout.PrimarySurface" parent="@style/Widget.MaterialComponents.AppBarLayout.Surface" />
+    <style name="Widget.MaterialComponents.BottomAppBar.PrimarySurface" parent="@style/Widget.MaterialComponents.BottomAppBar" />
+    <style name="Widget.MaterialComponents.BottomNavigationView.PrimarySurface" parent="@style/Widget.MaterialComponents.BottomNavigationView" />
+    <style name="Widget.MaterialComponents.NavigationRailView.PrimarySurface" parent="@style/Widget.MaterialComponents.NavigationRailView" />
+    <style name="Widget.MaterialComponents.TabLayout.PrimarySurface" parent="@style/Widget.MaterialComponents.TabLayout" />
+    <style name="Widget.MaterialComponents.Toolbar.PrimarySurface" parent="@style/Widget.MaterialComponents.Toolbar.Surface" />
+
+    <!-- Fix24: user-selectable accent colors (dark/AMOLED values). -->
+    <style name="ThemeOverlay.Dravion.Accent.Lime" parent="">
+        <item name="colorPrimary">#B9D693</item>
+        <item name="colorPrimaryVariant">#A4C37D</item>
+        <item name="colorPrimaryDark">#A4C37D</item>
+        <item name="colorSecondary">#B9D693</item>
+        <item name="colorSecondaryVariant">#A4C37D</item>
+        <item name="colorAccent">#B9D693</item>
+        <item name="colorOnPrimary">#1B2815</item>
+        <item name="colorOnSecondary">#1B2815</item>
+        <item name="colorControlActivated">#B9D693</item>
+        <item name="drRim">#1FFFFFFF</item>
+        <item name="drSage">#1B2815</item>
+        <item name="drLime">#B9D693</item>
+    </style>
+    <style name="ThemeOverlay.Dravion.Accent.Blue" parent="">
+        <item name="colorPrimary">#90CAF9</item>
+        <item name="colorPrimaryVariant">#64B5F6</item>
+        <item name="colorPrimaryDark">#64B5F6</item>
+        <item name="colorSecondary">#90CAF9</item>
+        <item name="colorSecondaryVariant">#64B5F6</item>
+        <item name="colorAccent">#90CAF9</item>
+        <item name="colorOnPrimary">#0B2138</item>
+        <item name="colorOnSecondary">#0B2138</item>
+        <item name="colorControlActivated">#90CAF9</item>
+        <item name="drRim">#1FFFFFFF</item>
+        <item name="drSage">#12283D</item>
+        <item name="drLime">#90CAF9</item>
+    </style>
+    <style name="ThemeOverlay.Dravion.Accent.Teal" parent="">
+        <item name="colorPrimary">#80CBC4</item>
+        <item name="colorPrimaryVariant">#4DB6AC</item>
+        <item name="colorPrimaryDark">#4DB6AC</item>
+        <item name="colorSecondary">#80CBC4</item>
+        <item name="colorSecondaryVariant">#4DB6AC</item>
+        <item name="colorAccent">#80CBC4</item>
+        <item name="colorOnPrimary">#06231F</item>
+        <item name="colorOnSecondary">#06231F</item>
+        <item name="colorControlActivated">#80CBC4</item>
+        <item name="drRim">#1FFFFFFF</item>
+        <item name="drSage">#0E2A27</item>
+        <item name="drLime">#80CBC4</item>
+    </style>
+    <style name="ThemeOverlay.Dravion.Accent.Purple" parent="">
+        <item name="colorPrimary">#B39DDB</item>
+        <item name="colorPrimaryVariant">#9575CD</item>
+        <item name="colorPrimaryDark">#9575CD</item>
+        <item name="colorSecondary">#B39DDB</item>
+        <item name="colorSecondaryVariant">#9575CD</item>
+        <item name="colorAccent">#B39DDB</item>
+        <item name="colorOnPrimary">#241047</item>
+        <item name="colorOnSecondary">#241047</item>
+        <item name="colorControlActivated">#B39DDB</item>
+        <item name="drRim">#1FFFFFFF</item>
+        <item name="drSage">#241A38</item>
+        <item name="drLime">#B39DDB</item>
+    </style>
+    <style name="ThemeOverlay.Dravion.Accent.Pink" parent="">
+        <item name="colorPrimary">#F48FB1</item>
+        <item name="colorPrimaryVariant">#F06292</item>
+        <item name="colorPrimaryDark">#F06292</item>
+        <item name="colorSecondary">#F48FB1</item>
+        <item name="colorSecondaryVariant">#F06292</item>
+        <item name="colorAccent">#F48FB1</item>
+        <item name="colorOnPrimary">#3D0A1E</item>
+        <item name="colorOnSecondary">#3D0A1E</item>
+        <item name="colorControlActivated">#F48FB1</item>
+        <item name="drRim">#1FFFFFFF</item>
+        <item name="drSage">#381522</item>
+        <item name="drLime">#F48FB1</item>
+    </style>
+    <style name="ThemeOverlay.Dravion.Accent.Orange" parent="">
+        <item name="colorPrimary">#FFB74D</item>
+        <item name="colorPrimaryVariant">#FFA726</item>
+        <item name="colorPrimaryDark">#FFA726</item>
+        <item name="colorSecondary">#FFB74D</item>
+        <item name="colorSecondaryVariant">#FFA726</item>
+        <item name="colorAccent">#FFB74D</item>
+        <item name="colorOnPrimary">#3A2000</item>
+        <item name="colorOnSecondary">#3A2000</item>
+        <item name="colorControlActivated">#FFB74D</item>
+        <item name="drRim">#1FFFFFFF</item>
+        <item name="drSage">#38220E</item>
+        <item name="drLime">#FFB74D</item>
+    </style>
+    <style name="ThemeOverlay.Dravion.Accent.Custom" parent="">
+        <item name="colorPrimary">#B9D693</item>
+        <item name="colorPrimaryVariant">#A4C37D</item>
+        <item name="colorPrimaryDark">#A4C37D</item>
+        <item name="colorSecondary">#B9D693</item>
+        <item name="colorSecondaryVariant">#A4C37D</item>
+        <item name="colorAccent">#B9D693</item>
+        <item name="colorOnPrimary">#1B2815</item>
+        <item name="colorOnSecondary">#1B2815</item>
+        <item name="colorControlActivated">#B9D693</item>
+        <item name="drRim">#1FFFFFFF</item>
+        <item name="drSage">#1B2815</item>
+        <item name="drLime">#B9D693</item>
+    </style>
+
+</resources>

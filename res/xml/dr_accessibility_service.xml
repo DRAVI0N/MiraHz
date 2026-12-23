@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fix87 optional Accessibility engine. Window events only;
+     canRetrieveWindowContent=false means Dravion cannot read screen
+     text or view content. It only receives the foreground package
+     and window class name. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:notificationTimeout="100"
+    android:canRetrieveWindowContent="false"
+    android:description="@string/dr_accessibility_desc" />

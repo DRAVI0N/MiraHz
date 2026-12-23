@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="th_background">#ff10130d</color>
+    <color name="th_card">#ff1b2016</color>
+    <color name="th_nav">#ff232a1d</color>
+    <color name="th_on_surface">#ffe3e3da</color>
+    <color name="th_on_surface_variant">#ffc5c8b8</color>
+    <color name="th_primary">#ffb0d18a</color>
+    <color name="th_primary_dark">#ff8cb66a</color>
+    <color name="th_on_primary">#ff1b3700</color>
+    <color name="th_primary_container">#ff374e1a</color>
+    <color name="th_on_primary_container">#ffcfe8a1</color>
+    <color name="th_secondary">#ffb0d18a</color>
+    <color name="th_secondary_dark">#ff8cb66a</color>
+    <color name="th_on_secondary">#ff1b3700</color>
+    <color name="dr_bg">#FF10130D</color>
+    <color name="dr_card">#FF232A1D</color>
+    <color name="dr_card_inner">#FF2E3826</color>
+    <color name="dr_sage">#FF2A3520</color>
+    <color name="dr_lime">#FFC6E89B</color>
+    <color name="dr_primary">#FFB9D693</color>
+    <color name="dr_primary_dark">#FFA4C37D</color>
+    <color name="dr_on_primary">#FF1B2410</color>
+    <color name="dr_text">#FFE9EFE0</color>
+    <color name="dr_muted">#FFBCC7AD</color>
+    <color name="dr_mono">#FFC2CCB4</color>
+    <color name="dr_outline">#FF6B7A5C</color>
+    <color name="dr_dock">#FF1E2519</color>
+    <color name="dr_segment_on">#FF1B2410</color>
+</resources>

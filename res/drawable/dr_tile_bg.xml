@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fix79: pressed feedback, same Thor surface. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true"><shape android:shape="rectangle"><corners android:radius="24dp" /><solid android:color="?attr/drCardInner" /><stroke android:width="2dp" android:color="?attr/colorPrimary" /></shape></item>
+    <item><shape android:shape="rectangle"><corners android:radius="24dp" /><solid android:color="?attr/drCard" /></shape></item>
+</selector>

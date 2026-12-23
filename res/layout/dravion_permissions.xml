@@ -1,0 +1,447 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView
+    android:id="@+id/dr_permissions_root"
+    android:background="?attr/drWindow"
+    android:layout_width="fill_parent"
+    android:layout_height="fill_parent"
+    android:fillViewport="true"
+    android:scrollbars="none"
+    android:overScrollMode="never"
+    android:clipChildren="true"
+    android:clipToPadding="false"
+    xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <LinearLayout
+        android:id="@+id/dr_permissions_content"
+        android:orientation="vertical"
+        android:layout_width="fill_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="@dimen/dr_content_pad"
+        android:paddingEnd="@dimen/dr_content_pad"
+        android:paddingTop="14.0dip"
+        android:paddingBottom="24.0dip"
+        android:clipChildren="false"
+        android:clipToPadding="false">
+
+        <TextView
+            android:id="@+id/dr_permissions_title"
+            
+            style="@style/DrText.PageTitle"
+            android:visibility="gone"
+            android:layout_width="fill_parent"
+            android:layout_height="wrap_content"
+            android:textSize="32.0sp"
+            android:text="@string/dr_permissions" />
+
+        <TextView
+            android:id="@+id/dr_permissions_intro"
+            
+            style="@style/DrText.Body"
+            android:layout_width="fill_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8.0dip"
+            android:textColor="?attr/drMuted"
+            android:text="@string/dr_permissions_intro" />
+
+        <LinearLayout
+            android:id="@+id/dr_perm_setup_card"
+            android:orientation="vertical"
+            android:layout_width="fill_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12.0dip"
+            android:padding="20.0dip"
+            android:background="@drawable/dr_card_full_bg">
+            <LinearLayout
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:layout_width="fill_parent"
+                android:layout_height="wrap_content">
+                <FrameLayout
+                    android:layout_width="48.0dip"
+                    android:layout_height="48.0dip"
+                    android:background="@drawable/dr_sage_circle_bg">
+                    <ImageView
+                        android:layout_width="22.0dip"
+                        android:layout_height="22.0dip"
+                        android:layout_gravity="center"
+                        android:src="@drawable/dr_ic_shield"
+                        android:tint="?attr/colorPrimary"
+                        android:contentDescription="@null" />
+                </FrameLayout>
+                <LinearLayout
+                    android:orientation="vertical"
+                    android:layout_width="0.0dip"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1.0"
+                    android:layout_marginStart="14.0dip">
+                    <TextView
+                        android:id="@+id/dr_perm_setup_title"
+                        style="@style/DrText.CardTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/dr_setup_title" />
+                    <TextView
+                        android:id="@+id/dr_perm_setup_desc"
+                        style="@style/DrText.Mono"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3.0dip"
+                        android:text="@string/dr_setup_desc" />
+                </LinearLayout>
+            </LinearLayout>
+            <LinearLayout
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:layout_width="fill_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10.0dip">
+                <TextView
+                    android:id="@+id/dr_perm_setup_status"
+                    style="@style/DrText.Mono"
+                    android:layout_width="0.0dip"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1.0"
+                    android:textColor="?attr/colorPrimary"
+                    android:text="@string/dr_perm_setup_missing" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/dr_perm_setup_btn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minWidth="48.0dip"
+                    android:minHeight="48.0dip"
+                    android:text="@string/dr_grant"
+                    android:textAllCaps="false"
+                    android:singleLine="true"
+                    android:maxWidth="170.0dip"
+                    android:ellipsize="end" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/dr_perm_usage_card"
+            android:orientation="vertical"
+            android:layout_width="fill_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10.0dip"
+            android:padding="20.0dip"
+            android:background="@drawable/dr_card_full_bg">
+            <LinearLayout
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:layout_width="fill_parent"
+                android:layout_height="wrap_content">
+                <FrameLayout
+                    android:layout_width="48.0dip"
+                    android:layout_height="48.0dip"
+                    android:background="@drawable/dr_sage_circle_bg">
+                    <ImageView
+                        android:layout_width="22.0dip"
+                        android:layout_height="22.0dip"
+                        android:layout_gravity="center"
+                        android:src="@drawable/dr_ic_phone"
+                        android:tint="?attr/colorPrimary"
+                        android:contentDescription="@null" />
+                </FrameLayout>
+                <LinearLayout
+                    android:orientation="vertical"
+                    android:layout_width="0.0dip"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1.0"
+                    android:layout_marginStart="14.0dip">
+                    <TextView
+                        android:id="@+id/dr_perm_usage_title"
+                        style="@style/DrText.CardTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/dr_usage_title" />
+                    <TextView
+                        android:id="@+id/dr_perm_usage_desc"
+                        style="@style/DrText.Mono"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3.0dip"
+                        android:text="@string/dr_usage_desc" />
+                </LinearLayout>
+            </LinearLayout>
+            <LinearLayout
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:layout_width="fill_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10.0dip">
+                <TextView
+                    android:id="@+id/dr_perm_usage_status"
+                    style="@style/DrText.Mono"
+                    android:layout_width="0.0dip"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1.0"
+                    android:textColor="?attr/colorPrimary"
+                    android:text="@string/dr_perm_not_granted" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/dr_perm_usage_btn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minWidth="48.0dip"
+                    android:minHeight="48.0dip"
+                    android:text="@string/dr_perm_usage_btn"
+                    android:textAllCaps="false"
+                    android:singleLine="true"
+                    android:maxWidth="170.0dip"
+                    android:ellipsize="end" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/dr_perm_shizuku_card"
+            android:orientation="vertical"
+            android:layout_width="fill_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10.0dip"
+            android:padding="20.0dip"
+            android:background="@drawable/dr_card_full_bg">
+            <LinearLayout
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:layout_width="fill_parent"
+                android:layout_height="wrap_content">
+                <FrameLayout
+                    android:layout_width="48.0dip"
+                    android:layout_height="48.0dip"
+                    android:background="@drawable/dr_sage_circle_bg">
+                    <ImageView
+                        android:layout_width="22.0dip"
+                        android:layout_height="22.0dip"
+                        android:layout_gravity="center"
+                        android:src="@drawable/dr_ic_bolt"
+                        android:tint="?attr/colorPrimary"
+                        android:contentDescription="@null" />
+                </FrameLayout>
+                <LinearLayout
+                    android:orientation="vertical"
+                    android:layout_width="0.0dip"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1.0"
+                    android:layout_marginStart="14.0dip">
+                    <TextView
+                        android:id="@+id/dr_perm_shizuku_title"
+                        style="@style/DrText.CardTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/dr_shizuku_title" />
+                    <TextView
+                        android:id="@+id/dr_perm_shizuku_desc"
+                        style="@style/DrText.Mono"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3.0dip"
+                        android:text="@string/dr_perm_shizuku_desc" />
+                </LinearLayout>
+            </LinearLayout>
+            <LinearLayout
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:layout_width="fill_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10.0dip">
+                <TextView
+                    android:id="@+id/dr_perm_shizuku_status"
+                    style="@style/DrText.Mono"
+                    android:layout_width="0.0dip"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1.0"
+                    android:textColor="?attr/colorPrimary"
+                    android:text="@string/dr_perm_not_granted" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/dr_perm_shizuku_btn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minWidth="48.0dip"
+                    android:minHeight="48.0dip"
+                    android:text="@string/dr_grant"
+                    android:textAllCaps="false"
+                    android:singleLine="true"
+                    android:maxWidth="170.0dip"
+                    android:ellipsize="end" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/dr_perm_notification_card"
+            android:orientation="vertical"
+            android:layout_width="fill_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10.0dip"
+            android:padding="20.0dip"
+            android:background="@drawable/dr_card_full_bg">
+            <TextView
+                android:id="@+id/dr_perm_notification_title"
+                style="@style/DrText.CardTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/dr_perm_notification_title" />
+            <TextView
+                android:id="@+id/dr_perm_notification_desc"
+                style="@style/DrText.Body"
+                android:layout_width="fill_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4.0dip"
+                android:textColor="?attr/drMuted"
+                android:text="@string/dr_perm_notification_desc" />
+            <LinearLayout
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:layout_width="fill_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10.0dip">
+                <TextView
+                    android:id="@+id/dr_perm_notification_status"
+                    style="@style/DrText.Mono"
+                    android:layout_width="0.0dip"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1.0"
+                    android:textColor="?attr/colorPrimary"
+                    android:text="@string/dr_perm_not_granted" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/dr_perm_notification_btn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minWidth="48.0dip"
+                    android:minHeight="48.0dip"
+                    android:text="@string/dr_grant"
+                    android:textAllCaps="false"
+                    android:singleLine="true"
+                    android:maxWidth="170.0dip"
+                    android:ellipsize="end" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/dr_perm_battery_card"
+            android:orientation="vertical"
+            android:layout_width="fill_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10.0dip"
+            android:padding="20.0dip"
+            android:background="@drawable/dr_card_full_bg">
+            <TextView
+                android:id="@+id/dr_perm_battery_title"
+                style="@style/DrText.CardTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/dr_perm_battery_title" />
+            <TextView
+                android:id="@+id/dr_perm_battery_desc"
+                style="@style/DrText.Body"
+                android:layout_width="fill_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4.0dip"
+                android:textColor="?attr/drMuted"
+                android:text="@string/dr_perm_battery_desc" />
+            <TextView
+                android:id="@+id/dr_perm_battery_hint"
+                style="@style/DrText.Mono"
+                android:layout_width="fill_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6.0dip"
+                android:textColor="?attr/drMuted"
+                android:text="@string/dr_perm_battery_hint" />
+            <LinearLayout
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:layout_width="fill_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10.0dip">
+                <TextView
+                    android:id="@+id/dr_perm_battery_status"
+                    style="@style/DrText.Mono"
+                    android:layout_width="0.0dip"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1.0"
+                    android:textColor="?attr/colorPrimary"
+                    android:text="@string/dr_perm_not_granted" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/dr_perm_battery_btn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minWidth="48.0dip"
+                    android:minHeight="48.0dip"
+                    android:text="@string/dr_grant"
+                    android:textAllCaps="false"
+                    android:singleLine="true"
+                    android:maxWidth="170.0dip"
+                    android:ellipsize="end" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/dr_perm_accessibility_card"
+            android:orientation="vertical"
+            android:layout_width="fill_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10.0dip"
+            android:padding="20.0dip"
+            android:background="@drawable/dr_card_full_bg">
+            <TextView
+                android:id="@+id/dr_perm_accessibility_title"
+                style="@style/DrText.CardTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/dr_accessibility_title" />
+            <TextView
+                android:id="@+id/dr_perm_accessibility_desc"
+                style="@style/DrText.Body"
+                android:layout_width="fill_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4.0dip"
+                android:textColor="?attr/drMuted"
+                android:text="@string/dr_perm_accessibility_desc" />
+            <TextView
+                android:id="@+id/dr_perm_accessibility_hint"
+                style="@style/DrText.Mono"
+                android:layout_width="fill_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6.0dip"
+                android:textColor="?attr/drMuted"
+                android:text="@string/dr_perm_accessibility_hint" />
+            <LinearLayout
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:layout_width="fill_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10.0dip">
+                <TextView
+                    android:id="@+id/dr_perm_accessibility_status"
+                    style="@style/DrText.Mono"
+                    android:layout_width="0.0dip"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1.0"
+                    android:textColor="?attr/colorPrimary"
+                    android:text="@string/dr_perm_not_granted" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/dr_perm_accessibility_btn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minWidth="48.0dip"
+                    android:minHeight="48.0dip"
+                    android:text="@string/dr_perm_accessibility_btn"
+                    android:textAllCaps="false"
+                    android:singleLine="true"
+                    android:maxWidth="170.0dip"
+                    android:ellipsize="end" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/dr_perm_continue"
+            
+            android:layout_width="fill_parent"
+            android:layout_height="52.0dip"
+            android:layout_marginTop="22.0dip"
+            android:text="@string/dr_continue"
+            android:textSize="15.0sp"
+            android:textStyle="bold"
+            android:textAllCaps="false"
+                    android:singleLine="true"
+                                        android:ellipsize="end" />
+    </LinearLayout>
+</ScrollView>

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout
+    android:layout_width="fill_parent"
+    android:layout_height="fill_parent"
+    android:background="?attr/drWindow"
+    android:clipChildren="true"
+    android:clipToPadding="false"
+    xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Kept for the existing fragment binding. The revamp uses the grid host below. -->
+    <ListView
+        android:id="@+id/applicationsList"
+        android:visibility="gone"
+        android:layout_width="0.0dip"
+        android:layout_height="0.0dip"
+        android:divider="@android:color/transparent"
+        android:dividerHeight="0.0dip" />
+
+    <FrameLayout
+        android:id="@+id/dr_apps_host"
+        android:clipChildren="true"
+        android:clipToPadding="false"
+        android:layout_width="fill_parent"
+        android:layout_height="fill_parent" />
+
+    <TextView
+        android:id="@+id/dr_apps_empty"
+        style="@style/DrText.Mono"
+        android:visibility="gone"
+        android:layout_width="fill_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center"
+        android:padding="32.0dip"
+        android:textSize="15.0sp"
+        android:lineSpacingMultiplier="1.3"
+        android:text="@string/dr_no_apps" />
+
+    <ProgressBar
+        android:id="@+id/dr_apps_loading"
+        android:visibility="gone"
+        android:layout_width="48.0dip"
+        android:layout_height="48.0dip"
+        android:contentDescription="@string/dr_loading_apps"
+        android:layout_gravity="center"
+        android:indeterminate="true" />
+</FrameLayout>

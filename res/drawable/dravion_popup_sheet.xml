@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fix23: was hardcoded #FF292B27 (dark gray in every theme). Use the
+     themed card/surface color so option sheets are opaque and correct in
+     light, dark, AMOLED and dynamic themes. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="?attr/drSheet" />
+    <stroke android:width="1dp" android:color="?attr/drRim" />
+    <corners
+        android:topLeftRadius="28dp"
+        android:topRightRadius="28dp"
+        android:bottomLeftRadius="0dp"
+        android:bottomRightRadius="0dp" />
+</shape>

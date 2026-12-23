@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.coordinatorlayout.widget.CoordinatorLayout
+    android:background="?attr/drWindow"
+    android:fitsSystemWindows="false"
+    android:clipChildren="true"
+    android:clipToPadding="false"
+    android:layout_width="fill_parent"
+    android:layout_height="fill_parent"
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <com.google.android.material.appbar.AppBarLayout
+        android:id="@+id/app_bar"
+        android:background="@android:color/transparent"
+        android:fitsSystemWindows="true"
+        android:layout_width="fill_parent"
+        android:layout_height="150.0dip">
+        <com.google.android.material.appbar.CollapsingToolbarLayout
+            android:theme="@style/CollapsingToolbarTheme"
+            android:id="@+id/toolbar_layout"
+            android:background="@drawable/dr_category_header_rounded"
+            android:clipToOutline="true"
+            android:layout_width="fill_parent"
+            android:layout_height="fill_parent"
+            app:contentScrim="?attr/drWindow"
+            app:layout_scrollFlags="scroll|exitUntilCollapsed"
+            app:toolbarId="@id/toolbar">
+            <ImageView
+                android:id="@+id/bgImage"
+                android:layout_width="190.0dip"
+                android:layout_height="fill_parent"
+                android:layout_gravity="end|center_vertical"
+                android:src="@drawable/dr_ic_apps"
+                android:scaleType="fitCenter"
+                android:paddingTop="30.0dip"
+                android:paddingBottom="18.0dip"
+                android:paddingStart="20.0dip"
+                android:paddingEnd="20.0dip"
+                android:minHeight="100.0dip"
+                android:contentDescription="@null" />
+            <androidx.appcompat.widget.Toolbar
+                android:theme="@style/ToolbarStyle"
+                android:fitsSystemWindows="true"
+                android:background="@android:color/transparent"
+                android:id="@+id/toolbar"
+                android:layout_width="fill_parent"
+                android:layout_height="?actionBarSize"
+                app:layout_collapseMode="pin"
+                app:title="Category" />
+        </com.google.android.material.appbar.CollapsingToolbarLayout>
+    </com.google.android.material.appbar.AppBarLayout>
+    <ListView
+        android:id="@+id/applicationsList"
+        android:background="@android:color/transparent"
+        android:cacheColorHint="@android:color/transparent"
+        android:paddingTop="20.0dip"
+        android:paddingStart="16.0dip"
+        android:paddingEnd="16.0dip"
+        android:paddingBottom="104.0dip"
+        android:clipChildren="true"
+        android:clipToPadding="false"
+        android:fadingEdge="vertical"
+        android:fadingEdgeLength="16.0dip"
+        android:requiresFadingEdge="vertical"
+        android:layout_width="fill_parent"
+        android:layout_height="fill_parent"
+        android:scrollbars="none"
+        android:divider="@android:color/transparent"
+        android:listSelector="@android:color/transparent"
+        android:drawSelectorOnTop="false"
+        android:dividerHeight="10.0dip"
+        android:overScrollMode="never"
+        app:layout_behavior="@string/appbar_scrolling_view_behavior" />
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/fab"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="24.0dip"
+        app:fabSize="mini"
+        app:elevation="2.0dip"
+        android:contentDescription="@string/category_fab_description"
+        android:layout_marginEnd="24.0dip"
+        app:backgroundTint="?attr/colorPrimary"
+        android:layout_gravity="bottom|end"
+        app:shapeAppearanceOverlay="@style/ThShape.Fab"
+        app:srcCompat="@drawable/dr_ic_refresh"
+        app:tint="?attr/colorOnPrimary" />
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fix24 Dravion icon: bold D (refresh-rate identity) inside a refresh
+     arc with arrowhead; Hz pulse waveform across the D counter.
+     Content sits inside the adaptive-icon safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M83.5,74.6 L81.6,77.1 L79.5,79.5 L77.1,81.6 L74.6,83.5 L72.0,85.2 L69.2,86.6 L66.3,87.8 L63.3,88.8 L60.3,89.5 L57.1,89.9 L54.0,90.0 L50.9,89.9 L47.7,89.5 L44.7,88.8 L41.7,87.8 L38.8,86.6 L36.0,85.2 L33.4,83.5 L30.9,81.6 L28.5,79.5 L26.4,77.1 L24.5,74.6 L22.8,72.0 L21.4,69.2 L20.2,66.3 L19.2,63.3 L18.5,60.3 L18.1,57.1 L18.0,54.0 L18.1,50.9 L18.5,47.7 L19.2,44.7 L20.2,41.7 L21.4,38.8 L22.8,36.0 L24.5,33.4 L26.4,30.9 L28.5,28.5 L30.9,26.4 L33.4,24.5 L36.0,22.8 L38.8,21.4 L41.7,20.2 L44.7,19.2 L47.7,18.5 L50.9,18.1 L54.0,18.0 L57.1,18.1 L60.3,18.5 L63.3,19.2 L66.3,20.2 L69.2,21.4 L72.0,22.8 L74.6,24.5 L77.1,26.4 L79.5,28.5 L81.6,30.9 L83.5,33.4 L85.2,36.0 L86.6,38.8 L87.8,41.7 L88.8,44.7 L89.5,47.7 L89.9,50.9 L90.0,54.0 L89.9,57.1 L89.5,60.3 L88.8,63.3 L87.8,66.3 L86.6,69.2 L85.2,72.0 L83.5,74.6 L81.6,77.1 L79.5,79.5 L77.1,81.6 L74.6,83.5 L72.0,85.2 L69.2,86.6 L66.3,87.8 L63.3,88.8 L60.3,89.5 L57.1,89.9 L54.0,90.0 L50.9,89.9 L47.7,89.5 L44.7,88.8 L41.7,87.8 L38.8,86.6 L36.0,85.2 L33.4,83.5 L30.9,81.6 L28.5,79.5 L26.4,77.1 L24.5,74.6 L22.8,72.0 L21.4,69.2 L20.2,66.3 L19.2,63.3 L18.5,60.3 L18.1,57.1 L18.0,54.0 L18.1,50.9 L18.5,47.7 L19.2,44.7 L20.2,41.7 L21.4,38.8 L22.8,36.0 L24.5,33.4 L26.4,30.9 L28.5,28.5 L30.9,26.4 L33.4,24.5 L36.0,22.8 L38.8,21.4 L41.7,20.2 L44.7,19.2 L47.7,18.5 L50.9,18.1 L54.0,18.0 L57.1,18.1 L60.3,18.5 L63.3,19.2 L66.3,20.2 L69.2,21.4 L72.0,22.8" android:strokeColor="#FFB9D693" android:strokeWidth="5" android:strokeLineCap="round" />
+    <path android:pathData="M78.1,26.3 L66.9,25.7 L71.9,17.0 Z" android:fillColor="#FFB9D693" />
+    <path android:pathData="M34,30 L56,30 C69,30 78,40 78,54 C78,68 69,78 56,78 L34,78 Z M46,41 L55,41 C62,41 66,46 66,54 C66,62 62,67 55,67 L46,67 Z" android:fillColor="#FFF4F7F0" android:fillType="evenOdd" />
+    <path android:pathData="M40,54 L49,54 L53,45 L59,63 L63,54 L70,54" android:strokeColor="#FF689F38" android:strokeWidth="4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

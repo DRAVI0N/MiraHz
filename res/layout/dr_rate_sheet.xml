@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fix65: ONE shared rate-sheet layout inflated by BOTH the per-app
+     picker (DravionRatePicker) and the category Refresh sheet (m3/c),
+     so the two sheets are exactly the same. Values are the per-app
+     picker values (the reference screenshot). Do not duplicate this
+     styling in smali; rows come from dr_rate_option_row.xml. -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:layout_width="fill_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/dr_bottom_sheet_bg"
+    android:paddingStart="8.0dip"
+    android:paddingEnd="8.0dip"
+    android:paddingTop="10.0dip"
+    android:paddingBottom="16.0dip"
+    android:clipChildren="false"
+    android:clipToPadding="false">
+    <View
+        android:layout_width="40.0dip"
+        android:layout_height="4.0dip"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginBottom="14.0dip"
+        android:background="@drawable/dr_sheet_handle"
+        android:contentDescription="@null" />
+    <TextView
+        android:id="@+id/dr_rate_title"
+        android:layout_width="fill_parent"
+        android:layout_height="wrap_content"
+        android:paddingBottom="12.0dip"
+        android:textSize="20.0sp"
+        android:textStyle="bold"
+        android:textColor="?attr/colorOnBackground"
+        android:text="@string/refresh_mode" />
+    <ScrollView
+        android:layout_width="fill_parent"
+        android:layout_height="wrap_content"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:fadingEdge="vertical"
+        android:fadingEdgeLength="24.0dip"
+        android:requiresFadingEdge="vertical"
+        android:scrollbars="none">
+        <LinearLayout
+            android:id="@+id/dr_rate_options"
+            android:orientation="vertical"
+            android:layout_width="fill_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="16.0dip"
+            android:paddingEnd="16.0dip"
+            android:paddingTop="8.0dip"
+            android:paddingBottom="8.0dip"
+            android:clipChildren="false"
+            android:clipToPadding="false" />
+    </ScrollView>
+    <TextView
+        android:id="@id/cancel_button"
+        android:layout_width="fill_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="8.0dip"
+        android:paddingEnd="8.0dip"
+        android:minHeight="48.0dip"
+        android:paddingTop="14.0dip"
+        android:paddingBottom="14.0dip"
+        android:gravity="end|center_vertical"
+        android:textSize="16.0sp"
+        android:textStyle="bold"
+        android:textColor="?attr/colorControlActivated"
+        android:clickable="true"
+        android:focusable="true"
+        android:text="@string/dr_cancel" />
+</LinearLayout>

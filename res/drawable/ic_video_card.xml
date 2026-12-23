@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fix33: themed glyph (evenOdd cutouts, tinted at bind); card-sized crop of ic_video_big. The big artwork is a 600x300 banner
+     with the icon on the right; in a small square ImageView it shrank to a
+     thin strip. This variant keeps the same paths, shifted so the icon
+     fills the viewport, and drops the banner background rect. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="54dp"
+    android:height="60dp"
+    android:viewportWidth="270"
+    android:viewportHeight="300">
+    <group android:translateX="-330">
+    <path android:fillColor="?attr/colorPrimary" android:fillAlpha="0.10" android:pathData="M360,8a145,145 0,1 0,290 0a145,145 0,1 0,-290 0"/>
+    <path android:fillColor="?attr/colorPrimary" android:fillAlpha="0.18" android:fillType="evenOdd" android:pathData="M400,65h190v150h-190zM420,82h12v116h-12zM558,82h12v116h-12z"/>
+    <path android:fillColor="?attr/colorPrimary" android:pathData="M465,103l78,37 -78,37z"/>
+    <path android:fillColor="?attr/colorPrimary" android:fillAlpha="0.7" android:pathData="M365,105h18v18h-18zM365,137h18v18h-18zM365,169h18v18h-18z"/>
+    </group>
+</vector>

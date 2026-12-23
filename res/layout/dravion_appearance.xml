@@ -1,0 +1,571 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView
+    android:id="@+id/dr_appearance_root"
+    android:background="@android:color/transparent"
+    android:layout_width="fill_parent"
+    android:layout_height="fill_parent"
+    android:fillViewport="true"
+    android:scrollbars="none"
+    android:overScrollMode="never"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <LinearLayout
+        android:orientation="vertical"
+        android:layout_width="fill_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="@dimen/dr_content_pad"
+        android:paddingEnd="@dimen/dr_content_pad"
+        android:paddingTop="20.0dip"
+        android:paddingBottom="32.0dip"
+        android:clipChildren="false"
+        android:clipToPadding="false">
+
+        <LinearLayout
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:layout_width="fill_parent"
+            android:layout_height="wrap_content"
+            >
+            <ImageView
+                android:id="@+id/dr_back"
+                android:layout_width="48.0dip"
+                android:layout_height="48.0dip"
+                android:padding="10.0dip"
+                android:background="@drawable/dr_icon_button_bg"
+                android:src="@drawable/dr_ic_back"
+                android:tint="?attr/colorOnBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:contentDescription="@string/dr_back" />
+            <TextView
+                style="@style/DrText.PageTitle"
+                android:layout_width="0.0dip"
+                android:layout_height="wrap_content"
+                android:layout_weight="1.0"
+                android:layout_marginStart="12.0dip"
+                android:text="@string/dr_appearance" />
+        </LinearLayout>
+
+        <!-- Theme -->
+        <LinearLayout
+            android:orientation="vertical"
+            android:layout_width="fill_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20.0dip"
+            android:padding="20.0dip"
+            android:background="@drawable/dr_card_full_bg">
+            <TextView
+                style="@style/DrText.Section"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/dr_theme" />
+            <TextView
+                style="@style/DrText.Mono"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3.0dip"
+                android:text="@string/dr_theme_sub" />
+            <LinearLayout
+                android:orientation="horizontal"
+                android:layout_width="fill_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16.0dip"
+                android:padding="4.0dip"
+                android:background="@drawable/dr_segment_track_bg"
+                android:clipChildren="false"
+                android:clipToPadding="false">
+                <TextView
+                    android:id="@+id/dr_theme_light"
+                    style="@style/DrSegment"
+                    android:text="@string/dr_haptic_light_label" />
+                <TextView
+                    android:id="@+id/dr_theme_dark"
+                    style="@style/DrSegment"
+                    android:text="@string/dr_dark" />
+                <TextView
+                    android:id="@+id/dr_theme_system"
+                    style="@style/DrSegment"
+                    android:text="@string/dr_theme_system" />
+            </LinearLayout>
+        </LinearLayout>
+
+
+
+        <!-- Accent color (Fix24) -->
+        <LinearLayout
+            android:orientation="vertical"
+            android:layout_width="fill_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16.0dip"
+            android:padding="20.0dip"
+            android:background="@drawable/dr_card_full_bg">
+            <TextView
+                style="@style/DrText.Section"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/dr_accent_color" />
+            <TextView
+                style="@style/DrText.Mono"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3.0dip"
+                android:text="@string/dr_accent_sub" />
+            <!-- Fix80: 48x48dp swatches wrap 4+3 so they fit narrow screens -->
+            <LinearLayout
+                android:gravity="center"
+                android:orientation="vertical"
+                android:layout_width="fill_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16.0dip">
+            <LinearLayout
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content">
+                <TextView
+                    android:id="@+id/dr_accent_lime"
+                    android:gravity="center"
+                    android:layout_width="48.0dip"
+                    android:layout_height="48.0dip"
+                    android:background="@drawable/dr_accent_lime"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="20.0sp"
+                    android:textStyle="bold"
+                    android:contentDescription="Lime accent" />
+                <TextView
+                    android:id="@+id/dr_accent_blue"
+                    android:gravity="center"
+                    android:layout_width="48.0dip"
+                    android:layout_height="48.0dip" android:layout_marginStart="8.0dip"
+                    android:background="@drawable/dr_accent_blue"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="20.0sp"
+                    android:textStyle="bold"
+                    android:contentDescription="Blue accent" />
+                <TextView
+                    android:id="@+id/dr_accent_teal"
+                    android:gravity="center"
+                    android:layout_width="48.0dip"
+                    android:layout_height="48.0dip" android:layout_marginStart="8.0dip"
+                    android:background="@drawable/dr_accent_teal"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="20.0sp"
+                    android:textStyle="bold"
+                    android:contentDescription="Teal accent" />
+                <TextView
+                    android:id="@+id/dr_accent_purple"
+                    android:gravity="center"
+                    android:layout_width="48.0dip"
+                    android:layout_height="48.0dip" android:layout_marginStart="8.0dip"
+                    android:background="@drawable/dr_accent_purple"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="20.0sp"
+                    android:textStyle="bold"
+                    android:contentDescription="Purple accent" />
+            </LinearLayout>
+            <LinearLayout
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8.0dip">
+                <TextView
+                    android:id="@+id/dr_accent_pink"
+                    android:gravity="center"
+                    android:layout_width="48.0dip"
+                    android:layout_height="48.0dip"
+                    android:background="@drawable/dr_accent_pink"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="20.0sp"
+                    android:textStyle="bold"
+                    android:contentDescription="Pink accent" />
+                <TextView
+                    android:id="@+id/dr_accent_orange"
+                    android:gravity="center"
+                    android:layout_width="48.0dip"
+                    android:layout_height="48.0dip"
+                    android:background="@drawable/dr_accent_orange"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="20.0sp"
+                    android:textStyle="bold"
+                    android:contentDescription="Orange accent" />
+                <TextView
+                    android:id="@+id/dr_accent_custom"
+                    android:gravity="center"
+                    android:layout_width="48.0dip"
+                    android:layout_height="48.0dip" android:layout_marginStart="8.0dip"
+                    android:background="@drawable/dr_accent_custom"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:text="+"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="20.0sp"
+                    android:textStyle="bold"
+                    android:contentDescription="Custom accent color" />
+            </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Grid density -->
+        <LinearLayout
+            android:orientation="vertical"
+            android:layout_width="fill_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16.0dip"
+            android:padding="20.0dip"
+            android:background="@drawable/dr_card_full_bg">
+            <TextView
+                style="@style/DrText.Section"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/dr_grid_density" />
+            <TextView
+                style="@style/DrText.Mono"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3.0dip"
+                android:text="@string/dr_grid_sub" />
+            <LinearLayout
+                android:orientation="horizontal"
+                android:layout_width="fill_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16.0dip"
+                android:padding="4.0dip"
+                android:background="@drawable/dr_segment_track_bg"
+                android:clipChildren="false"
+                android:clipToPadding="false">
+                <TextView
+                    android:id="@+id/dr_grid_compact"
+                    style="@style/DrSegment"
+                    android:text="@string/dr_compact" />
+                <TextView
+                    android:id="@+id/dr_grid_default"
+                    style="@style/DrSegment"
+                    android:text="@string/dr_default" />
+                <TextView
+                    android:id="@+id/dr_grid_large"
+                    style="@style/DrSegment"
+                    android:text="@string/dr_large" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Animation -->
+        <LinearLayout
+            android:orientation="vertical"
+            android:layout_width="fill_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16.0dip"
+            android:padding="20.0dip"
+            android:background="@drawable/dr_card_full_bg">
+            <TextView
+                style="@style/DrText.Section"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/dr_animation_intensity" />
+            <TextView
+                style="@style/DrText.Mono"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3.0dip"
+                android:text="@string/dr_animation_sub" />
+            <LinearLayout
+                android:orientation="horizontal"
+                android:layout_width="fill_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16.0dip"
+                android:padding="4.0dip"
+                android:background="@drawable/dr_segment_track_bg"
+                android:clipChildren="false"
+                android:clipToPadding="false">
+                <TextView
+                    android:id="@+id/dr_anim_low"
+                    style="@style/DrSegment"
+                    android:text="@string/dr_low" />
+                <TextView
+                    android:id="@+id/dr_anim_medium"
+                    style="@style/DrSegment"
+                    android:text="@string/dr_medium" />
+                <TextView
+                    android:id="@+id/dr_anim_high"
+                    style="@style/DrSegment"
+                    android:text="@string/dr_high" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Motion effects (Fix49) -->
+        <LinearLayout
+            android:id="@+id/dr_motion_row"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:layout_width="fill_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16.0dip"
+            android:padding="20.0dip"
+            android:clickable="true"
+            android:focusable="true"
+            android:background="@drawable/dr_card_full_bg">
+            <LinearLayout
+                android:orientation="vertical"
+                android:layout_width="0.0dip"
+                android:layout_height="wrap_content"
+                android:layout_weight="1.0">
+                <TextView
+                    style="@style/DrText.Section"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/dr_motion_fx" />
+                <TextView
+                    style="@style/DrText.Mono"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3.0dip"
+                    android:text="@string/dr_motion_fx_sub" />
+            </LinearLayout>
+            <Switch
+                android:id="@+id/dr_motion_switch"
+                android:contentDescription="@string/dr_motion_fx"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="48.0dip"
+                android:track="@drawable/dr_switch_track"
+                android:thumb="@drawable/dr_switch_thumb"
+                android:showText="false" />
+        </LinearLayout>
+
+
+        <!-- Fix51: shadow intensity -->
+        <LinearLayout
+            android:orientation="vertical"
+            android:layout_width="fill_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16.0dip"
+            android:padding="20.0dip"
+            android:background="@drawable/dr_card_full_bg">
+            <TextView style="@style/DrText.Section" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/dr_shadow_intensity" />
+            <TextView style="@style/DrText.Mono" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3.0dip" android:text="@string/dr_shadow_sub" />
+            <LinearLayout android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="16.0dip" android:padding="4.0dip" android:background="@drawable/dr_segment_track_bg"
+                android:clipChildren="false"
+                android:clipToPadding="false">
+                    <TextView
+                        android:id="@+id/dr_shadow_off"
+                        style="@style/DrSegment"
+                        android:text="@string/dr_off" />
+                    <TextView
+                        android:id="@+id/dr_shadow_subtle"
+                        style="@style/DrSegment"
+                        android:text="@string/dr_subtle" />
+                    <TextView
+                        android:id="@+id/dr_shadow_strong"
+                        style="@style/DrSegment"
+                        android:text="@string/dr_strong" />
+                    <TextView
+                        android:id="@+id/dr_shadow_glow"
+                        style="@style/DrSegment"
+                        android:text="@string/dr_glow" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Fix51: ripple switch -->
+        <LinearLayout
+            android:id="@+id/dr_ripple_row"
+            android:gravity="center_vertical" android:orientation="horizontal"
+            android:layout_width="fill_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="16.0dip" android:padding="20.0dip"
+            android:clickable="true" android:focusable="true"
+            android:background="@drawable/dr_card_full_bg">
+            <LinearLayout android:orientation="vertical" android:layout_width="0.0dip" android:layout_height="wrap_content" android:layout_weight="1.0">
+                <TextView style="@style/DrText.Section" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/dr_ripple_fx" />
+                <TextView style="@style/DrText.Mono" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3.0dip" android:text="@string/dr_ripple_sub" />
+            </LinearLayout>
+            <Switch android:id="@+id/dr_ripple_switch"
+                android:contentDescription="@string/dr_ripple_fx" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48.0dip" android:track="@drawable/dr_switch_track" android:thumb="@drawable/dr_switch_thumb" android:showText="false" />
+        </LinearLayout>
+
+        <!-- Fix51: haptics switch -->
+        <LinearLayout
+            android:id="@+id/dr_haptic_row"
+            android:gravity="center_vertical" android:orientation="horizontal"
+            android:layout_width="fill_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="16.0dip" android:padding="20.0dip"
+            android:clickable="true" android:focusable="true"
+            android:background="@drawable/dr_card_full_bg">
+            <LinearLayout android:orientation="vertical" android:layout_width="0.0dip" android:layout_height="wrap_content" android:layout_weight="1.0">
+                <TextView style="@style/DrText.Section" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/dr_haptic_fx" />
+                <TextView style="@style/DrText.Mono" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3.0dip" android:text="@string/dr_haptic_sub" />
+            </LinearLayout>
+            <Switch android:id="@+id/dr_haptic_switch"
+                android:contentDescription="@string/dr_haptic_fx" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48.0dip" android:track="@drawable/dr_switch_track" android:thumb="@drawable/dr_switch_thumb" android:showText="false" />
+        </LinearLayout>
+
+        <!-- Fix51: vibration strength -->
+        <LinearLayout
+            android:orientation="vertical"
+            android:layout_width="fill_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="16.0dip" android:padding="20.0dip"
+            android:background="@drawable/dr_card_full_bg">
+            <TextView style="@style/DrText.Section" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/dr_haptic_strength" />
+            <LinearLayout android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="16.0dip" android:padding="4.0dip" android:background="@drawable/dr_segment_track_bg"
+                android:clipChildren="false"
+                android:clipToPadding="false">
+                    <TextView
+                        android:id="@+id/dr_haptic_light"
+                        style="@style/DrSegment"
+                        android:text="@string/dr_haptic_light_label" />
+                    <TextView
+                        android:id="@+id/dr_haptic_medium"
+                        style="@style/DrSegment"
+                        android:text="@string/dr_haptic_medium" />
+                    <TextView
+                        android:id="@+id/dr_haptic_strong"
+                        style="@style/DrSegment"
+                        android:text="@string/dr_haptic_strong" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- AMOLED -->
+        <LinearLayout
+            android:id="@+id/dr_amoled_row"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:layout_width="fill_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16.0dip"
+            android:padding="20.0dip"
+            android:background="@drawable/dr_card_full_bg">
+            <LinearLayout
+                android:orientation="vertical"
+                android:layout_width="0.0dip"
+                android:layout_height="wrap_content"
+                android:layout_weight="1.0">
+                <TextView
+                    style="@style/DrText.Section"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/dr_amoled_mode" />
+                <TextView
+                    android:id="@+id/dr_amoled_sub"
+                    style="@style/DrText.Mono"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3.0dip"
+                    android:text="@string/dr_amoled_sub" />
+            </LinearLayout>
+            <Switch
+                android:id="@+id/dr_amoled_switch"
+                android:contentDescription="@string/dr_amoled_mode"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="48.0dip"
+                android:track="@drawable/dr_switch_track"
+                android:thumb="@drawable/dr_switch_thumb"
+                android:showText="false" />
+        </LinearLayout>
+
+        <!-- Dynamic colors -->
+        <LinearLayout
+            android:id="@+id/dr_dynamic_row"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?android:attr/selectableItemBackground"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:layout_width="fill_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16.0dip"
+            android:padding="20.0dip"
+            android:background="@drawable/dr_card_full_bg">
+            <LinearLayout
+                android:orientation="vertical"
+                android:layout_width="0.0dip"
+                android:layout_height="wrap_content"
+                android:layout_weight="1.0">
+                <TextView
+                    style="@style/DrText.Section"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/dr_dynamic_colors" />
+                <TextView
+                    style="@style/DrText.Mono"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3.0dip"
+                    android:text="@string/dr_dynamic_sub" />
+            </LinearLayout>
+            <Switch
+                android:id="@+id/dr_dynamic_switch"
+                android:contentDescription="@string/dr_dynamic_colors"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="48.0dip"
+                android:track="@drawable/dr_switch_track"
+                android:thumb="@drawable/dr_switch_thumb"
+                android:showText="false" />
+        </LinearLayout>
+
+        <!-- Language -->
+        <LinearLayout
+            android:id="@+id/dr_language_row"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:layout_width="fill_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16.0dip"
+            android:padding="20.0dip"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?android:attr/selectableItemBackground"
+            android:background="@drawable/dr_card_full_bg">
+            <FrameLayout
+                android:layout_width="46.0dip"
+                android:layout_height="48.0dip"
+                android:background="@drawable/dr_sage_circle_bg">
+                <ImageView
+                    android:layout_width="22.0dip"
+                    android:layout_height="22.0dip"
+                    android:layout_gravity="center"
+                    android:src="@drawable/dr_ic_language"
+                    android:tint="?attr/colorPrimary"
+                    android:contentDescription="@null" />
+            </FrameLayout>
+            <LinearLayout
+                android:orientation="vertical"
+                android:layout_width="0.0dip"
+                android:layout_height="wrap_content"
+                android:layout_weight="1.0"
+                android:layout_marginStart="14.0dip">
+                <TextView
+                    style="@style/DrText.Section"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/dr_app_language" />
+                <TextView
+                    android:id="@+id/dr_language_value"
+                    style="@style/DrText.Mono"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3.0dip"
+                    android:text="@string/dr_system_default" />
+            </LinearLayout>
+            <ImageView
+                android:layout_width="22.0dip"
+                android:layout_height="22.0dip"
+                android:src="@drawable/dr_ic_chevron"
+                android:tint="?attr/drMuted"
+                android:contentDescription="@null" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

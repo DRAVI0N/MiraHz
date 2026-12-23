@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fix23: checked thumb was ?attr/drLime on a ?attr/colorPrimary track:
+     pale-on-pale (invisible) in dark/AMOLED. colorOnPrimary pairs with
+     the track in every theme. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true">
+        <inset android:insetLeft="4dp" android:insetTop="4dp" android:insetRight="4dp" android:insetBottom="4dp">
+            <shape android:shape="oval"><size android:width="24dp" android:height="24dp" /><solid android:color="?attr/colorOnPrimary" /></shape>
+        </inset>
+    </item>
+    <item>
+        <inset android:insetLeft="4dp" android:insetTop="4dp" android:insetRight="4dp" android:insetBottom="4dp">
+            <shape android:shape="oval"><size android:width="24dp" android:height="24dp" /><solid android:color="#FFF7F8F2" /></shape>
+        </inset>
+    </item>
+</selector>

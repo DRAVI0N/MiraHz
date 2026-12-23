@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fix65: segmented track is theme-matched sage (was drCardInner
+     near-white, looked like a white container on the theme card).
+     drSage has light/dark/AMOLED values via overlays. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="100dp" />
+    <solid android:color="?attr/drSage" />
+</shape>

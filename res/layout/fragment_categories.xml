@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout
+    android:layout_width="fill_parent"
+    android:layout_height="fill_parent"
+    android:background="?attr/drWindow"
+    android:clipChildren="true"
+    android:clipToPadding="false"
+    xmlns:android="http://schemas.android.com/apk/res/android">
+    <GridView
+        android:id="@+id/gridView"
+        android:background="?attr/drWindow"
+        android:cacheColorHint="@android:color/transparent"
+        android:listSelector="@android:color/transparent"
+        android:drawSelectorOnTop="false"
+        android:paddingStart="16.0dip"
+        android:paddingEnd="16.0dip"
+        android:paddingTop="12.0dip"
+        android:paddingBottom="24.0dip"
+        android:scrollbars="none"
+        android:clipChildren="true"
+        android:clipToPadding="false"
+        android:fadingEdge="vertical"
+        android:fadingEdgeLength="16.0dip"
+        android:requiresFadingEdge="vertical"
+        android:layout_width="fill_parent"
+        android:layout_height="fill_parent"
+        android:horizontalSpacing="14.0dip"
+        android:verticalSpacing="14.0dip"
+        android:numColumns="@integer/dr_category_columns"
+        android:stretchMode="columnWidth" />
+</FrameLayout>
