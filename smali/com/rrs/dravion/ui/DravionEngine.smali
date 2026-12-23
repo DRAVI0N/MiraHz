@@ -853,7 +853,7 @@
 
     const-string v1, "dr_engine_need_accessibility"
 
-    const-string v2, "Engine not switched: turn on Dravion Accessibility in Accessibility settings first, then return here. Shizuku must also be authorized."
+    const-string v2, "Engine not switched: turn on MiraHz Accessibility in Accessibility settings first, then return here. Shizuku must also be authorized."
 
     invoke-static {p0, v1, v2}, Lcom/rrs/dravion/ui/DravionUi;->str(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 
@@ -941,7 +941,7 @@
 
     const-string v1, "dr_engine_need_shizuku_start"
 
-    const-string v2, "Start Shizuku first, then grant access to Dravion."
+    const-string v2, "Start Shizuku first, then grant access to MiraHz."
 
     invoke-static {p0, v1, v2}, Lcom/rrs/dravion/ui/DravionUi;->str(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 
@@ -999,7 +999,7 @@
 
     const-string v1, "dr_engine_request_shizuku"
 
-    const-string v2, "Approve Dravion in Shizuku, then return here."
+    const-string v2, "Approve MiraHz in Shizuku, then return here."
 
     invoke-static {p0, v1, v2}, Lcom/rrs/dravion/ui/DravionUi;->str(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 

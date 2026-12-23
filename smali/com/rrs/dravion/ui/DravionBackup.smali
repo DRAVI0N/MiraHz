@@ -608,7 +608,7 @@
     new-instance v1, Lorg/json/JSONObject;
     invoke-direct {v1}, Lorg/json/JSONObject;-><init>()V
     const-string v2, "app"
-    const-string v3, "Dravion"
+    const-string v3, "MiraHz"
     invoke-virtual {v1, v2, v3}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
     const-string v2, "version"
     const/4 v3, 0x1
@@ -813,10 +813,16 @@
     move-result-object v2
     instance-of v3, v2, Ljava/lang/String;
     if-eqz v3, :bad
+    # Fix103 MiraHz rename: accept new "MiraHz" and legacy "Dravion" backups.
+    const-string v3, "MiraHz"
+    invoke-virtual {v3, v2}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v3
+    if-nez v3, :app_ok
     const-string v3, "Dravion"
     invoke-virtual {v3, v2}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
     move-result v2
     if-eqz v2, :bad
+    :app_ok
     const-string v2, "version"
     invoke-virtual {v1, v2}, Lorg/json/JSONObject;->opt(Ljava/lang/String;)Ljava/lang/Object;
     move-result-object v2
