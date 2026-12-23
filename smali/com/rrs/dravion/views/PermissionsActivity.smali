@@ -566,7 +566,7 @@
 
     const-string v0, "dr_perm_need_detection"
 
-    const-string v1, "Grant Usage Access or turn on Dravion Accessibility (one is enough), plus authorize Shizuku, to continue."
+    const-string v1, "Grant Usage Access or turn on MiraHz Accessibility (one is enough), plus authorize Shizuku, to continue."
 
     goto :blocked_toast
 

@@ -325,7 +325,7 @@
     invoke-direct {p0, v3}, Lcom/rrs/dravion/views/DiagnosticsActivity;->isMode(Ljava/lang/String;)Z
     move-result v3
     if-eqz v3, :sub_rules
-    const-string v1, "Save or restore your Dravion settings"
+    const-string v1, "Save or restore your MiraHz settings"
     goto :sub_done
     :sub_rules
     const-string v3, "rules"
@@ -1201,7 +1201,7 @@
     move-result-object v1
     check-cast v1, Landroid/content/ClipboardManager;
     if-eqz v1, :no_clip
-    const-string v2, "Dravion log"
+    const-string v2, "MiraHz log"
     invoke-static {v2, v0}, Landroid/content/ClipData;->newPlainText(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Landroid/content/ClipData;
     move-result-object v2
     invoke-virtual {v1, v2}, Landroid/content/ClipboardManager;->setPrimaryClip(Landroid/content/ClipData;)V
@@ -1244,7 +1244,7 @@
     const-string v1, "text/plain"
     invoke-virtual {v0, v1}, Landroid/content/Intent;->setType(Ljava/lang/String;)Landroid/content/Intent;
     const-string v1, "android.intent.extra.TITLE"
-    const-string v2, "dravion-log.txt"
+    const-string v2, "mirahz-log.txt"
     invoke-virtual {v0, v1, v2}, Landroid/content/Intent;->putExtra(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;
     const/16 v1, 0x43
     invoke-virtual {v0, v1}, Landroid/content/Intent;->addFlags(I)Landroid/content/Intent;
@@ -1344,7 +1344,7 @@
     const-string v1, "application/json"
     invoke-virtual {v0, v1}, Landroid/content/Intent;->setType(Ljava/lang/String;)Landroid/content/Intent;
     const-string v1, "android.intent.extra.TITLE"
-    const-string v2, "dravion-backup.json"
+    const-string v2, "mirahz-backup.json"
     invoke-virtual {v0, v1, v2}, Landroid/content/Intent;->putExtra(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;
     const/16 v1, 0x43
     invoke-virtual {v0, v1}, Landroid/content/Intent;->addFlags(I)Landroid/content/Intent;
@@ -1368,7 +1368,7 @@
     const-string v1, "*/*"
     invoke-virtual {v0, v1}, Landroid/content/Intent;->setType(Ljava/lang/String;)Landroid/content/Intent;
     const-string v1, "android.intent.extra.TITLE"
-    const-string v2, "dravion-backup.json"
+    const-string v2, "mirahz-backup.json"
     invoke-virtual {v0, v1, v2}, Landroid/content/Intent;->putExtra(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;
     const/16 v1, 0x43
     invoke-virtual {v0, v1}, Landroid/content/Intent;->addFlags(I)Landroid/content/Intent;
@@ -1493,7 +1493,7 @@
     invoke-static {v0}, Lcom/rrs/dravion/ui/DravionUi;->showBottomDialog(Landroid/app/AlertDialog$Builder;)Landroid/app/AlertDialog;
     goto :done
     :invalid
-    const-string v0, "Not a valid Dravion backup file"
+    const-string v0, "Not a valid MiraHz backup file"
     invoke-direct {p0, v0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->toast(Ljava/lang/String;)V
     const-string v0, "invalid backup file rejected"
     invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionEventLog;->error(Landroid/content/Context;Ljava/lang/String;)V
