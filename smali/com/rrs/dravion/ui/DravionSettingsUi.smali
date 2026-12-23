@@ -250,7 +250,7 @@
 
     const-string v4, "dr_config_engine"
 
-    const-string v5, "Dravion Configuration"
+    const-string v5, "MiraHz Configuration"
 
     invoke-static {p0, v4, v5}, Lcom/rrs/dravion/ui/DravionUi;->str(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 
@@ -1503,14 +1503,14 @@
 
     const-string v1, "dr_engine_need_accessibility"
 
-    const-string v2, "Engine not switched: turn on Dravion Accessibility in Accessibility settings first, then return here. Shizuku must also be authorized."
+    const-string v2, "Engine not switched: turn on MiraHz Accessibility in Accessibility settings first, then return here. Shizuku must also be authorized."
 
     goto :show_toast
 
     :shizuku_toast
     const-string v1, "dr_engine_need_shizuku"
 
-    const-string v2, "Start Shizuku and authorize Dravion. Shizuku permission writes the refresh rate."
+    const-string v2, "Start Shizuku and authorize MiraHz. Shizuku permission writes the refresh rate."
 
     :show_toast
     invoke-static {p0, v1, v2}, Lcom/rrs/dravion/ui/DravionUi;->str(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
@@ -2124,7 +2124,7 @@
     move-result v0
     if-eqz v0, :need_permission
     const/4 v2, 0x1
-    const-string v3, "SurfaceFlinger denied; using Dravion overlay"
+    const-string v3, "SurfaceFlinger denied; using MiraHz overlay"
     const/4 v4, 0x1
     goto :post
     :need_permission
@@ -2154,7 +2154,7 @@
     move-exception v0
     :guide_done
     const/4 v2, 0x0
-    const-string v3, "Allow Dravion to display over other apps, then turn Show refresh rate on again"
+    const-string v3, "Allow MiraHz to display over other apps, then turn Show refresh rate on again"
     # persist=0: a denied/unavailable overlay must never overwrite the
     # saved choice with OFF; the switch reverts, the preference stays.
     const/4 v4, 0x0
