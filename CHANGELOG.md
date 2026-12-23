@@ -1,3 +1,7 @@
+## Fix103 - MiraHz rename, version 0.9.53
+
+- App display name Dravion -> MiraHz everywhere user-visible: launcher/App info/QS tile (app_name, all locales), header title, Accessibility label "MiraHz Accessibility", notification title/channel name, toasts and Shizuku/Permissions guidance, backup/log export filenames (mirahz-backup.json, mirahz-log.txt). Backup validation accepts both new app:"MiraHz" and legacy app:"Dravion" so old backups still restore (old builds cannot restore new backups). Package com.rrs.dravion, class/component names, pref keys, theme names, log tags and channel ID unchanged so settings/permissions/Accessibility state survive. versionCode stays max, testkey v1+v2+v3, no INTERNET. See FIX103_MIRAHZ_RENAME_REPORT.md. Not device tested yet.
+
 ## Fix102 - Diagnostics/Backup/Schedules split + crash fix, version 0.9.52
 
 - Settings Backup/Schedules/Diagnostics rows all opened one page showing every card; now each opens only its own page via dr_page_mode: Diagnostics (info + Refresh/Clear + event log with Copy log and Export log SAF txt), Backup and restore (title fixed, only backup card), Schedules and power saver (only schedule/power rules). Card shadow fixed (4dp elevation, clip off). Empty log copy/export toasts, no file. Buttons 48dp. URGENT: Fix101 NoSuchMethodError String.equalsIgnoreCase(Object) in DravionRefreshMethod (2 sites) corrected to (String); whole-tree grep zero wrong, other String descriptors audited valid. See FIX102_DIAGNOSTICS_BACKUP_SPLIT_REPORT.md. Not device tested yet.
