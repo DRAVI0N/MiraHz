@@ -110,7 +110,7 @@
     new-instance v4, Landroid/widget/TextView;
     invoke-direct {v4, p0}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
     const-string v5, "dr_shizuku_desc"
-    const-string v6, "Check whether Shizuku is running and Dravion is authorized. Start Shizuku first if it is not running."
+    const-string v6, "Check whether Shizuku is running and MiraHz is authorized. Start Shizuku first if it is not running."
     invoke-static {p0, v5, v6}, Lcom/rrs/dravion/ui/DravionUi;->str(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
     move-result-object v5
     invoke-virtual {v4, v5}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V

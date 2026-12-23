@@ -21,7 +21,7 @@
     :try_start_0
     iget-object v0, p0, Lcom/rrs/dravion/shizuku/ShizukuStatusListener;->activity:Landroid/app/Activity;
     const-string v1, "dr_shizuku_checking"
-    const-string v2, "Shizuku Binder connected. Checking Dravion authorization..."
+    const-string v2, "Shizuku Binder connected. Checking MiraHz authorization..."
     invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionUi;->str(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
     move-result-object v1
     iget-object v0, p0, Lcom/rrs/dravion/shizuku/ShizukuStatusListener;->status:Landroid/widget/TextView;
@@ -33,7 +33,7 @@
     move-result v1
     iget-object v0, p0, Lcom/rrs/dravion/shizuku/ShizukuStatusListener;->activity:Landroid/app/Activity;
     const-string v2, "dr_shizuku_connected_uid"
-    const-string v3, "Shizuku connected and Dravion is authorized. Shizuku UID: "
+    const-string v3, "Shizuku connected and MiraHz is authorized. Shizuku UID: "
     invoke-static {v0, v2, v3}, Lcom/rrs/dravion/ui/DravionUi;->str(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
     move-result-object v0
     new-instance v2, Ljava/lang/StringBuilder;
@@ -49,7 +49,7 @@
   :not_granted
     iget-object v0, p0, Lcom/rrs/dravion/shizuku/ShizukuStatusListener;->activity:Landroid/app/Activity;
     const-string v1, "dr_shizuku_not_authorized"
-    const-string v2, "Shizuku connected, but Dravion is not authorized. Tap Check Shizuku to request permission."
+    const-string v2, "Shizuku connected, but MiraHz is not authorized. Tap Check Shizuku to request permission."
     invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionUi;->str(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
     move-result-object v1
     iget-object v0, p0, Lcom/rrs/dravion/shizuku/ShizukuStatusListener;->status:Landroid/widget/TextView;
@@ -95,7 +95,7 @@
     goto :show
   :denied
     const-string v2, "dr_shizuku_denied"
-    const-string v3, "Shizuku permission was denied. Approve Dravion in Shizuku Manager."
+    const-string v3, "Shizuku permission was denied. Approve MiraHz in Shizuku Manager."
     invoke-static {v0, v2, v3}, Lcom/rrs/dravion/ui/DravionUi;->str(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
     move-result-object v2
   :show

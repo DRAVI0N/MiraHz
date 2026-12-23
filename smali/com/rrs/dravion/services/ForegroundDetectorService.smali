@@ -892,7 +892,7 @@
     # of the shade with no status-bar icon/sound.
     const-string v2, "dravion_monitor_min"
 
-    const-string v3, "Dravion monitoring"
+    const-string v3, "MiraHz monitoring"
 
     const/4 v4, 0x1
 
@@ -944,7 +944,7 @@
 
     invoke-virtual {v1, v2}, Landroid/app/Notification$Builder;->setSmallIcon(I)Landroid/app/Notification$Builder;
 
-    const-string v2, "Dravion"
+    const-string v2, "MiraHz"
 
     invoke-virtual {v1, v2}, Landroid/app/Notification$Builder;->setContentTitle(Ljava/lang/CharSequence;)Landroid/app/Notification$Builder;
 

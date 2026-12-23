@@ -23,7 +23,7 @@
     if-nez v0, :binder_ready
 
     const-string v1, "dr_shizuku_not_connected_yet"
-    const-string v2, "Shizuku Binder is not connected yet. Keep this screen open and make sure Shizuku is started; Dravion will update when the Binder arrives."
+    const-string v2, "Shizuku Binder is not connected yet. Keep this screen open and make sure Shizuku is started; MiraHz will update when the Binder arrives."
     invoke-static {v4, v1, v2}, Lcom/rrs/dravion/ui/DravionUi;->str(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
     move-result-object v1
     invoke-virtual {v5, v1}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
@@ -37,7 +37,7 @@
     invoke-static {}, Lcom/rrs/dravion/shizuku/ShizukuAccess;->getShizukuUid()I
     move-result v1
     const-string v2, "dr_shizuku_connected_uid"
-    const-string v3, "Shizuku connected and Dravion is authorized. Shizuku UID: "
+    const-string v3, "Shizuku connected and MiraHz is authorized. Shizuku UID: "
     invoke-static {v4, v2, v3}, Lcom/rrs/dravion/ui/DravionUi;->str(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
     move-result-object v0
     new-instance v2, Ljava/lang/StringBuilder;
@@ -53,7 +53,7 @@
     sget v0, Lcom/rrs/dravion/shizuku/ShizukuAccess;->REQUEST_CODE:I
     invoke-static {v0}, Lcom/rrs/dravion/shizuku/ShizukuAccess;->requestPermission(I)V
     const-string v1, "dr_shizuku_request_sent"
-    const-string v2, "Shizuku permission request sent. Approve Dravion in Shizuku, then tap Grant again."
+    const-string v2, "Shizuku permission request sent. Approve MiraHz in Shizuku, then tap Grant again."
     invoke-static {v4, v1, v2}, Lcom/rrs/dravion/ui/DravionUi;->str(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
     move-result-object v1
     invoke-virtual {v5, v1}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
