@@ -32,9 +32,9 @@
  If you do not want to grant this permission you can only exit the application."</string>
     <string name="usage_access_explanation">" The application needs "<b>Usage Access</b>": 
 
- It is used to detect the current application and set the screen's refresh rate accordingly. "<b>Dravion does not save or collect any data.</b>" "</string>
+ It is used to detect the current application and set the screen's refresh rate accordingly. "<b>MiraHz does not save or collect any data.</b>" "</string>
     <string name="usage_access_grant_button">Open Usage Access settings</string>
-    <string name="usage_access_grant_description">Press the button below, then allow usage access for Dravion to continue</string>
+    <string name="usage_access_grant_description">Press the button below, then allow usage access for MiraHz to continue</string>
     <string name="adapted_old_refresh_key">adaptedOldRefresh</string>
     <string name="adb_explanation">In order to grant the permission to change the display refresh rate you need a computer. <b>Open the page below to read the guide.</b></string>
     <string name="adb_explanation_after">"After granting the permissions just open the application again and we are good to go!
@@ -42,7 +42,7 @@
 The application "<b>will ask for Usage Access</b> by itself <b>after granting the permissions.</b></string>
     <string name="advanced_category_title">Advanced</string>
     <string name="androidx_startup">androidx.startup</string>
-    <string name="app_name">Dravion</string>
+    <string name="app_name">MiraHz</string>
     <string name="appbar_scrolling_view_behavior">com.google.android.material.appbar.AppBarLayout$ScrollingViewBehavior</string>
     <string name="auto_launch_button">Open settings</string>
     <string name="auto_launch_description">We need to enable auto launch for this app in order to work properly</string>
@@ -94,7 +94,7 @@ The application "<b>will ask for Usage Access</b> by itself <b>after granting th
     <string name="fab_transformation_sheet_behavior">com.google.android.material.transformation.FabTransformationSheetBehavior</string>
     <string name="failed_open_browser">Failed to open browser.</string>
     <string name="failed_open_settings">Failed to open specific setting. Try adding auto-launch manually.</string>
-    <string name="foreground_detector_service">Dravion</string>
+    <string name="foreground_detector_service">MiraHz</string>
     <string name="foreground_detector_service_description">This service detects the current application (Usage Access) and changes the refresh rate accordingly</string>
     <string name="hide_bottom_view_on_scroll_behavior">com.google.android.material.behavior.HideBottomViewOnScrollBehavior</string>
     <string name="high_refresh_rate">High refresh rate</string>
@@ -207,7 +207,7 @@ The application "<b>will ask for Usage Access</b> by itself <b>after granting th
     <string name="tutorial_first_description">"Thank you for using the application! 
 
 Let's begin with small tutorial to get to know the app."</string>
-    <string name="tutorial_first_title">Welcome to Dravion!</string>
+    <string name="tutorial_first_title">Welcome to MiraHz!</string>
     <string name="tutorial_fourth_description">" In settings you can find this awesome features!
 
  • "<b>Battery threshold:</b> If enabled, refresh rate will go to 60Hz automatically when battery is below the threshold level.<br/>"
@@ -235,7 +235,7 @@ Setting the refresh rate here will "<b>override category values.</b>" "</string>
     <string name="appearance_settings_title">Appearance</string>
 
     <string name="dr_settings_title">Settings</string>
-    <string name="dr_config_engine">Dravion Configuration</string>
+    <string name="dr_config_engine">MiraHz Configuration</string>
     <string name="dr_active_engine">Active Engine</string>
     <string name="dr_active_engine_sub">Usage Access or Accessibility detection. Shizuku permission still writes rates.</string>
     <string name="dr_appearance">Appearance</string>
@@ -267,14 +267,14 @@ Setting the refresh rate here will "<b>override category values.</b>" "</string>
     <string name="dr_refresh_control">Refresh control</string>
     <string name="dr_sub_categories">Refresh profiles</string>
     <string name="dr_sub_permissions">Access setup</string>
-    <string name="dr_sub_settings">Dravion configuration</string>
+    <string name="dr_sub_settings">MiraHz configuration</string>
     <string name="dr_all">All</string>
     <string name="dr_system">System</string>
     <string name="dr_sideloaded">Sideloaded</string>
     <string name="dr_access">Access</string>
     <string name="dr_no_apps">No apps found.\nTry a different search, or tap All to clear the filter.</string>
     <string name="dr_loading_apps">Loading apps</string>
-    <string name="dr_welcome">Welcome to Dravion</string>
+    <string name="dr_welcome">Welcome to MiraHz</string>
     <string name="dr_category">Category</string>
     <string name="dr_app_name">App name</string>
     <string name="dr_overridden">Overridden by user</string>
@@ -306,7 +306,7 @@ Setting the refresh rate here will "<b>override category values.</b>" "</string>
     <string name="dr_app_language">App Language</string>
     <string name="dr_system_default">System Default</string>
     <string name="dr_language_title">App Language</string>
-    <string name="dr_engine_unavailable">Shizuku is not running or Dravion is not authorized. Open Permissions and check Shizuku.</string>
+    <string name="dr_engine_unavailable">Shizuku is not running or MiraHz is not authorized. Open Permissions and check Shizuku.</string>
     <string name="dr_home_fail">Could not open Home.</string>
     <string name="dr_open_fail">Could not open screen: </string>
     <string name="dr_rate_picker_fail">Could not open refresh-rate picker.</string>
@@ -315,39 +315,39 @@ Setting the refresh rate here will "<b>override category values.</b>" "</string>
     <string name="dr_battery_limit_on">Battery limit on</string>
     <string name="dr_battery_limit_off">Battery limit off</string>
     <string name="dr_shizuku_title">Shizuku access</string>
-    <string name="dr_shizuku_desc">Check whether Shizuku is running and Dravion is authorized. Start Shizuku first if it is not running.</string>
+    <string name="dr_shizuku_desc">Check whether Shizuku is running and MiraHz is authorized. Start Shizuku first if it is not running.</string>
     <string name="dr_check_shizuku">Check Shizuku</string>
     <string name="dr_continue">Continue</string>
     <string name="dr_shizuku_waiting">Waiting for Shizuku Binder. Start Shizuku, then return to this screen.</string>
     <string name="dr_shizuku_granted">Shizuku permission granted. Tap Continue to open the main screen.</string>
-    <string name="dr_shizuku_denied">Shizuku permission was denied. Approve Dravion in Shizuku Manager.</string>
+    <string name="dr_shizuku_denied">Shizuku permission was denied. Approve MiraHz in Shizuku Manager.</string>
     <string name="dr_back">Back</string>
-    <string name="dr_shizuku_checking">Shizuku Binder connected. Checking Dravion authorization...</string>
-    <string name="dr_shizuku_connected_uid">Shizuku connected and Dravion is authorized. Shizuku UID: </string>
-    <string name="dr_shizuku_not_authorized">Shizuku connected, but Dravion is not authorized. Tap Check Shizuku to request permission.</string>
+    <string name="dr_shizuku_checking">Shizuku Binder connected. Checking MiraHz authorization...</string>
+    <string name="dr_shizuku_connected_uid">Shizuku connected and MiraHz is authorized. Shizuku UID: </string>
+    <string name="dr_shizuku_not_authorized">Shizuku connected, but MiraHz is not authorized. Tap Check Shizuku to request permission.</string>
     <string name="dr_shizuku_check_failed">Shizuku status check failed. Restart Shizuku and tap Check Shizuku.</string>
     <string name="dr_shizuku_disconnected">Shizuku Binder disconnected. Restart Shizuku and check again.</string>
-    <string name="dr_shizuku_not_connected_yet">Shizuku Binder is not connected yet. Keep this screen open and make sure Shizuku is started; Dravion will update when the Binder arrives.</string>
-    <string name="dr_shizuku_request_sent">Shizuku permission request sent. Approve Dravion in Shizuku, then tap Check Shizuku again.</string>
+    <string name="dr_shizuku_not_connected_yet">Shizuku Binder is not connected yet. Keep this screen open and make sure Shizuku is started; MiraHz will update when the Binder arrives.</string>
+    <string name="dr_shizuku_request_sent">Shizuku permission request sent. Approve MiraHz in Shizuku, then tap Check Shizuku again.</string>
     <string name="dr_shizuku_check_failed_safe">Shizuku check failed safely: </string>
     <string name="dr_active_engine_toast">Active engine: </string>
     <string name="dr_engine_usage">Active engine: Usage Access</string>
     <string name="dr_engine_usage_label">Usage Access</string>
     <string name="dr_engine_need_usage">Engine not switched: grant Usage Access in Permissions/settings first. Shizuku permission still writes rates.</string>
-    <string name="dr_engine_need_shizuku">Start Shizuku and authorize Dravion. Shizuku permission writes the refresh rate.</string>
-    <string name="dr_engine_need_shizuku_start">Start Shizuku first, then grant access to Dravion.</string>
+    <string name="dr_engine_need_shizuku">Start Shizuku and authorize MiraHz. Shizuku permission writes the refresh rate.</string>
+    <string name="dr_engine_need_shizuku_start">Start Shizuku first, then grant access to MiraHz.</string>
     <string name="dr_engine_shizuku_ready">Shizuku access is already granted.</string>
-    <string name="dr_engine_request_shizuku">Approve Dravion in Shizuku, then return here.</string>
+    <string name="dr_engine_request_shizuku">Approve MiraHz in Shizuku, then return here.</string>
     <string name="dr_engine_accessibility_label">Accessibility</string>
-    <string name="dr_engine_need_accessibility">Engine not switched: turn on Dravion Accessibility in Accessibility settings first, then return here. Shizuku must also be authorized.</string>
-    <string name="dr_accessibility_title">Dravion Accessibility</string>
-    <string name="dr_accessibility_desc">Optional battery-saving engine. Dravion only receives the foreground app and window name so it can apply your refresh rate. It cannot read screen text. Shizuku still applies the rate.</string>
+    <string name="dr_engine_need_accessibility">Engine not switched: turn on MiraHz Accessibility in Accessibility settings first, then return here. Shizuku must also be authorized.</string>
+    <string name="dr_accessibility_title">MiraHz Accessibility</string>
+    <string name="dr_accessibility_desc">Optional battery-saving engine. MiraHz only receives the foreground app and window name so it can apply your refresh rate. It cannot read screen text. Shizuku still applies the rate.</string>
     <string name="dr_perm_accessibility_desc">Optional. Instant app detection with no polling and no monitor notification. Only the foreground app/window name is received; screen text cannot be read. Select Accessibility as the Active Engine in Settings after turning this on.</string>
-    <string name="dr_perm_accessibility_hint">After a reboot, ColorOS may turn this off. If monitoring stops, turn Dravion back on here and allow auto-launch/background activity in App battery management.</string>
+    <string name="dr_perm_accessibility_hint">After a reboot, ColorOS may turn this off. If monitoring stops, turn MiraHz back on here and allow auto-launch/background activity in App battery management.</string>
     <string name="dr_perm_accessibility_btn">Open Accessibility settings</string>
     <string name="dr_permissions_intro">Grant Usage Access or Accessibility for detection (one is enough), plus Shizuku permission to write refresh rates, then continue.</string>
     <string name="dr_setup_title">Setup</string>
-    <string name="dr_setup_desc">Write access lets Dravion apply refresh rates.</string>
+    <string name="dr_setup_desc">Write access lets MiraHz apply refresh rates.</string>
     <string name="dr_usage_title">Usage Access</string>
     <string name="dr_usage_desc">Detects the foreground app using Android usage events.</string>
     <string name="dr_perm_shizuku_desc">Provides shell access for refresh-rate changes.</string>
@@ -357,7 +357,7 @@ Setting the refresh rate here will "<b>override category values.</b>" "</string>
     <string name="dr_perm_not_granted">Not granted</string>
     <string name="dr_perm_start_shizuku">Start Shizuku</string>
     <string name="dr_perm_notification_title">Notifications</string>
-    <string name="dr_perm_notification_desc">Allow Dravion to show its monitoring notification. Required for either engine.</string>
+    <string name="dr_perm_notification_desc">Allow MiraHz to show its monitoring notification. Required for either engine.</string>
     <string name="dr_perm_notification_status">Notification access status</string>
     <string name="dr_perm_battery_title">Battery unrestricted</string>
     <string name="dr_perm_battery_desc">Allow background monitoring without battery optimization restrictions.</string>
@@ -366,7 +366,7 @@ Setting the refresh rate here will "<b>override category values.</b>" "</string>
     <string name="dr_perm_setup_ready">Ready</string>
     <string name="dr_perm_setup_missing">Not configured</string>
     <string name="dr_perm_setup_ready_toast">Setup is already ready.</string>
-    <string name="dr_perm_need_detection">Grant Usage Access or turn on Dravion Accessibility (one is enough), plus authorize Shizuku, to continue.</string>
+    <string name="dr_perm_need_detection">Grant Usage Access or turn on MiraHz Accessibility (one is enough), plus authorize Shizuku, to continue.</string>
     <string name="dr_perm_need_writer">Authorize Shizuku to continue. Shizuku permission writes the refresh rate.</string>
     <string name="dr_perm_granting">Granting access via Shizuku…</string>
     <string name="dr_shell_error">Could not apply refresh-rate settings. Check Shizuku authorization and try again.</string>

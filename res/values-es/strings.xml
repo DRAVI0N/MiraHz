@@ -30,15 +30,15 @@
    <string name="usage_access_accept">Entiendo y acepto el uso del acceso de uso</string>
    <string name="usage_access_cannot_continue">"La aplicación necesita el acceso de uso para detectar la aplicación actual y cambiar la tasa de refresco.
  Si no deseas otorgar este permiso, solo puedes salir de la aplicación."</string>
-   <string name="usage_access_explanation">La aplicación necesita <b>acceso de uso</b> para detectar la aplicación actual y cambiar la tasa de refresco. <b>Dravion no guarda ni recopila datos.</b></string>
+   <string name="usage_access_explanation">La aplicación necesita <b>acceso de uso</b> para detectar la aplicación actual y cambiar la tasa de refresco. <b>MiraHz no guarda ni recopila datos.</b></string>
    <string name="usage_access_grant_button">Abrir ajustes de acceso de uso</string>
-   <string name="usage_access_grant_description">Presiona el botón debajo y permite el acceso de uso para Dravion.</string>
+   <string name="usage_access_grant_description">Presiona el botón debajo y permite el acceso de uso para MiraHz.</string>
     <string name="adb_explanation">Para otorgar estos permisos necesitarás un computador. <b>Abre la página debajo para leer la guía.</b></string>
     <string name="adb_explanation_after">"Luego de otorgar los permisos, vuelve a abrir la aplicación y ya estaremos listos!
 
 La aplicación "<b>activará el servicio de accessibilidad luego de otorgarle los permisos.</b></string>
     <string name="advanced_category_title">Avanzado</string>
-    <string name="app_name">Dravion</string>
+    <string name="app_name">MiraHz</string>
     <string name="auto_launch_button">Abrir ajustes</string>
     <string name="auto_launch_description">Necesitamos activar el inicio automático de la aplicación.</string>
     <string name="auto_refresh_rate">Automática</string>
@@ -168,7 +168,7 @@ La aplicación "<b>activará el servicio de accessibilidad luego de otorgarle lo
     <string name="title_activity_settings">Ajustes</string>
     <string name="tutorial_fifth_title">Permiso de accesibilidad</string>
     <string name="tutorial_first_description">¡Gracias por usar la aplicación!</string>
-    <string name="tutorial_first_title">Bienvenido a Dravion!</string>
+    <string name="tutorial_first_title">Bienvenido a MiraHz!</string>
     <string name="tutorial_fourth_description">" En los ajustes puedes encontrar estas funcionalidades!
 
  • "<b>Límite de batería:</b> La tasa de refresco será de 60Hz cuando la batería se encuentre por debajo del límite.<br/>"

@@ -19,7 +19,7 @@
         android:visibility="gone"
         android:layout_width="0.0dip"
         android:layout_height="0.0dip"
-        app:title="Dravion"
+        app:title="MiraHz"
         app:titleTextAppearance="@style/ThTitle" />
 
     <com.google.android.material.tabs.TabLayout

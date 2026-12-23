@@ -28,19 +28,19 @@
     <string name="abc_shareactionprovider_share_with_application">Mit %s teilen</string>
     <string name="abc_toolbar_collapse_description">Minimieren</string>
    <string name="usage_access_accept">Ich verstehe und akzeptiere die Verwendung des Nutzungszugriffs</string>
-   <string name="usage_access_cannot_continue">"Dravion kann ohne den Nutzungszugriff nicht funktionieren, da dieser für grundlegende Funktionen erforderlich ist.
+   <string name="usage_access_cannot_continue">"MiraHz kann ohne den Nutzungszugriff nicht funktionieren, da dieser für grundlegende Funktionen erforderlich ist.
 Ohne diese Berechtigung kannst du die Anwendung nur beenden."</string>
-   <string name="usage_access_explanation">" Dravion benötigt den "<b>Nutzungszugriff</b>": 
+   <string name="usage_access_explanation">" MiraHz benötigt den "<b>Nutzungszugriff</b>": 
 
  Dieser Dienst wird dazu verwendet, die laufende App zu ermitteln und die Bildwiederholfrequenz entsprechend anzupassen. "<b>Der Dienst wird weder Daten sammeln noch abspeichern.</b>" "</string>
     <string name="usage_access_grant_button">Nutzungszugriff-Einstellungen öffnen</string>
-    <string name="usage_access_grant_description">Tippe unten auf die Schaltfläche und erlaube Dravion den Nutzungszugriff.</string>
+    <string name="usage_access_grant_description">Tippe unten auf die Schaltfläche und erlaube MiraHz den Nutzungszugriff.</string>
     <string name="adb_explanation">Um die Rechte zu setzen, die Bildwiederholfrequenz zu ändern, benötigst Du einen Computer. <b>Öffne die Seite, die Du unten siehst, um die Anleitung zu lesen.</b></string>
-    <string name="adb_explanation_after">"Nachdem Du die Rechte gesetzt hast, öffne Dravion einfach wieder und los geht's!
+    <string name="adb_explanation_after">"Nachdem Du die Rechte gesetzt hast, öffne MiraHz einfach wieder und los geht's!
 
-Dravion "<b>wird den Dienst für Bedienungshilfen selbstständig einschalten, nachdem die Rechte gesetzt wurden.</b></string>
+MiraHz "<b>wird den Dienst für Bedienungshilfen selbstständig einschalten, nachdem die Rechte gesetzt wurden.</b></string>
     <string name="advanced_category_title">Fortschrittlich</string>
-    <string name="app_name">Dravion</string>
+    <string name="app_name">MiraHz</string>
     <string name="auto_launch_button">Einstellungen öffnen</string>
     <string name="auto_launch_description">Wir müssen den automatischen Start für diese App aktivieren, damit sie ordnungsgemäß funktioniert</string>
     <string name="auto_refresh_rate">Automatisch</string>
@@ -77,7 +77,7 @@ Dravion "<b>wird den Dienst für Bedienungshilfen selbstständig einschalten, na
     <string name="done">Fertig</string>
     <string name="download_button">Download</string>
     <string name="error_icon_content_description">Fehler</string>
-    <string name="exit_app">Beende Dravion</string>
+    <string name="exit_app">Beende MiraHz</string>
     <string name="expand_button_title">Erweitert</string>
     <string name="exposed_dropdown_menu_content_description">Drop-down-Menü anzeigen</string>
     <string name="failed_open_browser">Browser konnte nicht geöffnet werden.</string>
@@ -156,8 +156,8 @@ Dravion "<b>wird den Dienst für Bedienungshilfen selbstständig einschalten, na
     <string name="reset_values_categories">Kategorien</string>
     <string name="reset_values_description">Willst Du %1s-Werte zurücksetzen?</string>
     <string name="root_confirm">Setze Vollzugriff!</string>
-    <string name="root_permissions">Dein Gerät ist gerootet. Du kannst Dravion nun den <b>Vollzugriff gewähren</b> und die App kümmert sich dann um den Rest!</string>
-    <string name="root_permissions_after">Wenn Du willst, kannst Du Dravion den Vollzugriff auch später wieder entziehen.</string>
+    <string name="root_permissions">Dein Gerät ist gerootet. Du kannst MiraHz nun den <b>Vollzugriff gewähren</b> und die App kümmert sich dann um den Rest!</string>
+    <string name="root_permissions_after">Wenn Du willst, kannst Du MiraHz den Vollzugriff auch später wieder entziehen.</string>
     <string name="samsung_adaptative_description">Wenn der Wert aus ist, wird Adaptiv nur bei Auto aktiviert.</string>
     <string name="samsung_adaptative_settings_title">Samsung-Einstellungen</string>
     <string name="samsung_adaptative_title">Verwenden Sie immer die adaptive Aktualisierungsrate</string>
@@ -169,23 +169,23 @@ Dravion "<b>wird den Dienst für Bedienungshilfen selbstständig einschalten, na
     <string name="tab_categories_test">Kategorien</string>
     <string name="title_activity_settings">Einstellungen</string>
     <string name="tutorial_fifth_title">Erlaubnis zur Verwendung der Bedienungshilfen</string>
-    <string name="tutorial_first_description">"Vielen Dank, dass Du Dravion benutzt!
+    <string name="tutorial_first_description">"Vielen Dank, dass Du MiraHz benutzt!
 
 Lass uns mit einer kleinen Einführung beginnen, um die App kennenzulernen."</string>
-    <string name="tutorial_first_title">Willkommen bei Dravion!</string>
+    <string name="tutorial_first_title">Willkommen bei MiraHz!</string>
     <string name="tutorial_fourth_description">" In den Einstellungen findest Du die folgenden großartigen Funktionen!
 
  • "<b>Akku-Schwellenwert:</b> Wenn diese Option aktiviert ist, wird die Bildwiederholfrequenz automatisch auf 60 Hz gedrosselt, wenn die Batterieleistung unter den eingestellten Schwellenwert fällt.<br/>"
  • "<b>Sperrbildschirm:</b> Stelle das Display auf 60 Hz ein, wenn Dein Telefon gesperrt ist. Wenn Du das Display entsperrst, wird es wieder auf normal eingestellt.<br/>"
  • "<b>Sperrbildschirm im Ambient Mode:</b> Stelle das Display auf 60 Hz im Ambient Mode. Nutzt Du ein <b>Always-On Display im Ambient Mode</b>, ist diese Funktion perfekt für Dich!<br/>" "</string>
     <string name="tutorial_fourth_title">Akkufreundlich</string>
-    <string name="tutorial_second_description">Dravion wird <b>die Kategorien</b> Deiner installierten Apps <b>automatisch ermitteln</b>. Weise einfach einen Wert den Kategorien zu und scher Dich nicht darum, Werten jeder App zuweisen zu müssen, die Du neu installierst.</string>
+    <string name="tutorial_second_description">MiraHz wird <b>die Kategorien</b> Deiner installierten Apps <b>automatisch ermitteln</b>. Weise einfach einen Wert den Kategorien zu und scher Dich nicht darum, Werten jeder App zuweisen zu müssen, die Du neu installierst.</string>
     <string name="tutorial_second_title">Einführung in die Kategorien</string>
     <string name="tutorial_third_description">Der Apps-Abschnitt hat die <b>höchste Priorität</b>" bei der Bestimmung der Bildwiederholfrequenz, sei daher vorsichtig!
 
 Die Einstellung hier wird "<b>die Kategoriewerte überschreiben</b>"! "</string>
     <string name="tutorial_third_title">Apps</string>
-    <string name="unsupported_description">"Dravion läuft nur auf OxygenOS oder in einem Custom ROM auf einem gerooteten Gerät.
+    <string name="unsupported_description">"MiraHz läuft nur auf OxygenOS oder in einem Custom ROM auf einem gerooteten Gerät.
 Du kannst jedoch eine "<b>unterstützte Version auf der folgenden Seite herunterladen.</b>"
 
 Du musst die aktuelle Version deinstallieren, bevor Du die neue Version installierst."</string>
