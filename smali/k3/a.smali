@@ -195,7 +195,13 @@
     invoke-static {p1, p2}, Ljava/util/Objects;->requireNonNull(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/Object;
 
     check-cast p1, Ld3/b;
-
+    invoke-virtual {p0}, Lw0/f;->g()Lw0/i;
+    move-result-object p3
+    invoke-static {p3, p1}, Lcom/rrs/dravion/ui/DravionSmooth;->openCategory(Landroid/app/Activity;Ljava/lang/Object;)Z
+    move-result p2
+    if-eqz p2, :cat209_fallback
+    return-void
+    :cat209_fallback
     new-instance p2, Landroid/content/Intent;
 
     invoke-virtual {p0}, Lw0/f;->g()Lw0/i;

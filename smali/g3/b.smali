@@ -5,6 +5,22 @@
 # Cached package icons to avoid reloading every launcher icon for each category.
 .field public static final c:Ljava/util/HashMap;
 
+# Fix172: packages already emitted by the current load. The
+# launcher query returns one row per launcher ACTIVITY, so an
+# app with two launcher activities appeared twice (duplicates
+# after every refresh). a() is synchronized, so one shared
+# set cleared at load start is safe; first row per package wins.
+.field public static final d:Ljava/util/HashSet;
+
+# Fix179: cached app labels by package. loadLabel() re-parses
+# every app's resources.arsc on every load; ColorOS Settings.apk
+# arsc logs "Unknown chunk type '200'" x5 each parse, so every
+# resume/category open repeated the warning. Labels are cached
+# once per process (icons already were, field c); a() is
+# synchronized so the shared map is safe. Empty labels are not
+# cached, so a failed load can still recover next time.
+.field public static final e:Ljava/util/HashMap;
+
 
 
 .method static constructor <clinit>()V
@@ -15,6 +31,18 @@
     invoke-direct {v0}, Ljava/util/HashMap;-><init>()V
 
     sput-object v0, Lg3/b;->c:Ljava/util/HashMap;
+
+    new-instance v0, Ljava/util/HashSet;
+
+    invoke-direct {v0}, Ljava/util/HashSet;-><init>()V
+
+    sput-object v0, Lg3/b;->d:Ljava/util/HashSet;
+
+    new-instance v0, Ljava/util/HashMap;
+
+    invoke-direct {v0}, Ljava/util/HashMap;-><init>()V
+
+    sput-object v0, Lg3/b;->e:Ljava/util/HashMap;
 
     return-void
 .end method
@@ -32,6 +60,10 @@
             ">;"
         }
     .end annotation
+
+    sget-object v0, Lg3/b;->d:Ljava/util/HashSet;
+
+    invoke-virtual {v0}, Ljava/util/HashSet;->clear()V
 
     invoke-virtual {p0}, Landroid/content/Context;->getResources()Landroid/content/res/Resources;
 
@@ -169,8 +201,37 @@
 
     check-cast v5, Landroid/content/pm/ApplicationInfo;
 
+    # Fix172: one row per package, replace not append
+    sget-object v6, Lg3/b;->d:Ljava/util/HashSet;
+
+    iget-object v7, v5, Landroid/content/pm/ApplicationInfo;->packageName:Ljava/lang/String;
+
+    invoke-virtual {v6, v7}, Ljava/util/HashSet;->add(Ljava/lang/Object;)Z
+
+    move-result v6
+
+    if-eqz v6, :goto_1
+
     new-instance v13, Ld3/a;
 
+    # Fix179: label cache hit skips loadLabel() (and its
+    # resources.arsc re-parse) entirely. v14 = package name,
+    # kept for the cache put after a miss; v6 = label.
+    sget-object v6, Lg3/b;->e:Ljava/util/HashMap;
+
+    iget-object v14, v5, Landroid/content/pm/ApplicationInfo;->packageName:Ljava/lang/String;
+
+    invoke-virtual {v6, v14}, Ljava/util/HashMap;->get(Ljava/lang/Object;)Ljava/lang/Object;
+
+    move-result-object v6
+
+    if-eqz v6, :label_cache_miss
+
+    check-cast v6, Ljava/lang/String;
+
+    goto :goto_2
+
+    :label_cache_miss
     .line 3
     :try_start_0
     invoke-virtual {p0}, Landroid/content/Context;->getPackageManager()Landroid/content/pm/PackageManager;
@@ -191,6 +252,18 @@
     const-string v6, ""
 
     :goto_2
+    # Fix179: cache non-empty labels only (v14 = package).
+    invoke-virtual {v6}, Ljava/lang/String;->length()I
+
+    move-result v10
+
+    if-eqz v10, :label_cache_done
+
+    sget-object v10, Lg3/b;->e:Ljava/util/HashMap;
+
+    invoke-virtual {v10, v14, v6}, Ljava/util/HashMap;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+
+    :label_cache_done
     move-object v7, v6
 
     .line 4
@@ -281,6 +354,9 @@
     new-instance p0, Ljava/util/ArrayList;
 
     invoke-direct {p0}, Ljava/util/ArrayList;-><init>()V
+    # Fix174: final local dedupe pass (one row per package)
+    new-instance v5, Ljava/util/HashSet;
+    invoke-direct {v5}, Ljava/util/HashSet;-><init>()V
 
     invoke-virtual {v4}, Ljava/util/ArrayList;->iterator()Ljava/util/Iterator;
 
@@ -304,6 +380,9 @@
 
     .line 7
     iget-object v2, v2, Ld3/a;->b:Ljava/lang/String;
+    invoke-virtual {v5, v2}, Ljava/util/HashSet;->add(Ljava/lang/Object;)Z
+    move-result v3
+    if-eqz v3, :cond_3
 
     const-string v3, "com.android.vending"
 

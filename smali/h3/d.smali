@@ -153,6 +153,15 @@
 .method public static final a(Lh3/d;I)V
     .locals 7
 
+    # Fix127: Service OFF hard gate at the writer itself. Every
+    # rate-apply path (Accessibility, Usage poller, QS tile, Smart
+    # idle/session, schedules) funnels through here; OFF = no write.
+    iget-object v0, p0, Lh3/d;->a:Landroid/content/Context;
+    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionSmart;->serviceOn(Landroid/content/Context;)Z
+    move-result v0
+    if-nez v0, :svc_on_a
+    return-void
+    :svc_on_a
     invoke-static {p0}, Ljava/util/Objects;->requireNonNull(Ljava/lang/Object;)Ljava/lang/Object;
 
     invoke-direct {p0}, Lh3/d;->captureOriginals()Z
@@ -311,6 +320,16 @@
 
 .method public static final e(Lh3/d;I)V
     .locals 9
+
+    # Fix127: Service OFF hard gate at the writer itself. Every
+    # rate-apply path (Accessibility, Usage poller, QS tile, Smart
+    # idle/session, schedules) funnels through here; OFF = no write.
+    iget-object v0, p0, Lh3/d;->a:Landroid/content/Context;
+    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionSmart;->serviceOn(Landroid/content/Context;)Z
+    move-result v0
+    if-nez v0, :svc_on_e
+    return-void
+    :svc_on_e
 
     # Fix116: OnePlus global enum alone cannot tell 90 from 120
     # (both >=65 -> 0). Keep the enum exactly as before (0/auto->2,
@@ -491,8 +510,17 @@
 .end method
 
 .method public static final f(Lh3/d;I)V
-    .locals 7
+    .locals 8
 
+    # Fix127: Service OFF hard gate at the writer itself. Every
+    # rate-apply path (Accessibility, Usage poller, QS tile, Smart
+    # idle/session, schedules) funnels through here; OFF = no write.
+    iget-object v0, p0, Lh3/d;->a:Landroid/content/Context;
+    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionSmart;->serviceOn(Landroid/content/Context;)Z
+    move-result v0
+    if-nez v0, :svc_on_f
+    return-void
+    :svc_on_f
     invoke-static {p0}, Ljava/util/Objects;->requireNonNull(Ljava/lang/Object;)Ljava/lang/Object;
 
     invoke-direct {p0}, Lh3/d;->captureOriginals()Z
@@ -541,7 +569,12 @@
     move v1, p1
 
     :cond_0
-    const/4 v2, 0x2
+    # Fix186: also write user_refresh_rate. A stale user=60 left by
+    # restoreOriginal capped the panel at 60 even with peak/min=1/1
+    # (direct-write test: Free Fire stayed 60, no error shown).
+    move v7, v1
+
+    const/4 v2, 0x3
 
     new-array v2, v2, [Ljava/lang/String;
 
@@ -589,6 +622,30 @@
 
     aput-object p1, v2, v3
 
+    new-instance v1, Ljava/lang/StringBuilder;
+
+    invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v0, "settings put system "
+
+    invoke-virtual {v1, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    iget-object v0, p0, Lh3/d;->d:Ljava/lang/String;
+
+    invoke-virtual {v1, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v1, v6}, Ljava/lang/StringBuilder;->append(C)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v1, v7}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v1
+
+    const/4 v3, 0x2
+
+    aput-object v1, v2, v3
+
     # Dravion: Shizuku-first shell execution (falls back to the original su path)
     invoke-static {v2}, Lcom/rrs/dravion/shizuku/ShizukuShell;->run([Ljava/lang/String;)I
     :try_end_0
@@ -621,8 +678,17 @@
 .end method
 
 .method public static final g(Lh3/d;I)V
-    .locals 9
+    .locals 10
 
+    # Fix127: Service OFF hard gate at the writer itself. Every
+    # rate-apply path (Accessibility, Usage poller, QS tile, Smart
+    # idle/session, schedules) funnels through here; OFF = no write.
+    iget-object v0, p0, Lh3/d;->a:Landroid/content/Context;
+    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionSmart;->serviceOn(Landroid/content/Context;)Z
+    move-result v0
+    if-nez v0, :svc_on_g
+    return-void
+    :svc_on_g
     invoke-static {p0}, Ljava/util/Objects;->requireNonNull(Ljava/lang/Object;)Ljava/lang/Object;
 
     invoke-direct {p0}, Lh3/d;->captureOriginals()Z
@@ -696,7 +762,10 @@
     move p1, v6
 
     :goto_2
-    const/4 v4, 0x3
+    # Fix186: user_refresh_rate too (stale user=60 cap, see f()).
+    move v9, v1
+
+    const/4 v4, 0x4
 
     new-array v4, v4, [Ljava/lang/String;
 
@@ -763,6 +832,30 @@
     move-result-object p1
 
     aput-object p1, v4, v5
+
+    new-instance v0, Ljava/lang/StringBuilder;
+
+    invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v1, "settings put system "
+
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    iget-object v1, p0, Lh3/d;->d:Ljava/lang/String;
+
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v0, v8}, Ljava/lang/StringBuilder;->append(C)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v0, v9}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v0
+
+    const/4 v5, 0x3
+
+    aput-object v0, v4, v5
 
     # Dravion: Shizuku-first shell execution (falls back to the original su path)
     invoke-static {v4}, Lcom/rrs/dravion/shizuku/ShizukuShell;->run([Ljava/lang/String;)I
@@ -1547,6 +1640,116 @@
     invoke-static {v1, v2, v0}, Landroid/util/Log;->e(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
 
     :done
+    return-void
+.end method
+
+
+.method public final restoreToAuto()V
+    .locals 8
+
+    # Fix127: Service OFF restore. Delete every settings key MiraHz
+    # ever writes (system peak/user/min, global OnePlus enum, secure
+    # refresh_rate_mode) so the display returns to system AUTO.
+    # Captured-original restore could put back a forced value if the
+    # capture happened while a rate was already forced; the user
+    # asked for AUTO. Logs each key's value before deletion; a
+    # delayed verify in DravionSmart logs the readback.
+    :try_start_0
+    iget-object v0, p0, Lh3/d;->a:Landroid/content/Context;
+    invoke-virtual {v0}, Landroid/content/Context;->getContentResolver()Landroid/content/ContentResolver;
+    move-result-object v1
+    iget-object v2, p0, Lh3/d;->c:Ljava/lang/String;
+    invoke-static {v1, v2}, Landroid/provider/Settings$System;->getString(Landroid/content/ContentResolver;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v2
+    new-instance v3, Ljava/lang/StringBuilder;
+    invoke-direct {v3}, Ljava/lang/StringBuilder;-><init>()V
+    const-string v4, "Service OFF restore to AUTO: peak="
+    invoke-virtual {v3, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v3
+    invoke-virtual {v3, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v3
+    const-string v4, " user="
+    invoke-virtual {v3, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v3
+    iget-object v2, p0, Lh3/d;->d:Ljava/lang/String;
+    invoke-static {v1, v2}, Landroid/provider/Settings$System;->getString(Landroid/content/ContentResolver;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v2
+    invoke-virtual {v3, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v3
+    const-string v4, " min="
+    invoke-virtual {v3, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v3
+    iget-object v2, p0, Lh3/d;->b:Ljava/lang/String;
+    invoke-static {v1, v2}, Landroid/provider/Settings$System;->getString(Landroid/content/ContentResolver;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v2
+    invoke-virtual {v3, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v3
+    const-string v4, " global="
+    invoke-virtual {v3, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v3
+    iget-object v2, p0, Lh3/d;->e:Ljava/lang/String;
+    invoke-static {v1, v2}, Landroid/provider/Settings$Global;->getString(Landroid/content/ContentResolver;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v2
+    invoke-virtual {v3, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v3
+    const-string v4, " secure="
+    invoke-virtual {v3, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v3
+    iget-object v2, p0, Lh3/d;->f:Ljava/lang/String;
+    invoke-static {v1, v2}, Landroid/provider/Settings$Secure;->getString(Landroid/content/ContentResolver;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v2
+    invoke-virtual {v3, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v3
+    const-string v4, " -> deleting all (AUTO)"
+    invoke-virtual {v3, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v3
+    invoke-virtual {v3}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v3
+    invoke-static {v0, v3}, Lcom/rrs/dravion/ui/DravionEventLog;->log(Landroid/content/Context;Ljava/lang/String;)V
+    # Clear captured-originals flag: next apply recaptures the
+    # AUTO state instead of restoring a stale forced value.
+    invoke-static {v0}, Landroidx/preference/e;->a(Landroid/content/Context;)Landroid/content/SharedPreferences;
+    move-result-object v1
+    invoke-interface {v1}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+    move-result-object v1
+    const-string v2, "dravion_refresh_originals_saved"
+    const/4 v3, 0x0
+    invoke-interface {v1, v2, v3}, Landroid/content/SharedPreferences$Editor;->putBoolean(Ljava/lang/String;Z)Landroid/content/SharedPreferences$Editor;
+    move-result-object v1
+    invoke-interface {v1}, Landroid/content/SharedPreferences$Editor;->commit()Z
+    const/4 v1, 0x5
+    new-array v1, v1, [Ljava/lang/String;
+    const/4 v2, 0x0
+    const-string v3, "settings delete system peak_refresh_rate"
+    aput-object v3, v1, v2
+    const/4 v2, 0x1
+    const-string v3, "settings delete system user_refresh_rate"
+    aput-object v3, v1, v2
+    const/4 v2, 0x2
+    const-string v3, "settings delete system min_refresh_rate"
+    aput-object v3, v1, v2
+    const/4 v2, 0x3
+    const-string v3, "settings delete global oneplus_screen_refresh_rate"
+    aput-object v3, v1, v2
+    const/4 v2, 0x4
+    const-string v3, "settings delete secure refresh_rate_mode"
+    aput-object v3, v1, v2
+    iget v7, p0, Lh3/d;->restoreSeq:I
+    add-int/lit8 v7, v7, 0x1
+    iput v7, p0, Lh3/d;->restoreSeq:I
+    const/4 v2, 0x1
+    iput-boolean v2, p0, Lh3/d;->restored:Z
+    new-instance v2, Lh3/d$RestoreTask;
+    invoke-direct {v2, p0, v1, v7}, Lh3/d$RestoreTask;-><init>(Lh3/d;[Ljava/lang/String;I)V
+    invoke-static {v2}, Lcom/rrs/dravion/shizuku/ShizukuShell;->runTask(Ljava/lang/Runnable;)V
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catch_0
+    return-void
+    :catch_0
+    move-exception v0
+    const-string v1, "REFRESH_SWITCHER"
+    const-string v2, "Could not restore AUTO refresh settings"
+    invoke-static {v1, v2, v0}, Landroid/util/Log;->e(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
     return-void
 .end method
 

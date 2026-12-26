@@ -155,7 +155,7 @@
 .end method
 
 .method public final d()V
-    .locals 8
+    .locals 11
 
     iget-object v0, p0, Li3/a;->g:Lz0/k;
 
@@ -227,6 +227,34 @@
     goto :goto_0
 
     :cond_3
+    # Fix175: dedupe by package at ViewModel layer, fresh list.
+    # Dedicated registers v8/v9/v10 only: v4 holds const 0 and
+    # v5 holds const 1, both still used below (new-array length
+    # and size thresholds). Fix174 put the HashSet in v4 and
+    # clobbered v5, so the verifier rejected the class
+    # (HashSet where Integer expected) on every resume.
+    new-instance v8, Ljava/util/ArrayList;
+    invoke-direct {v8}, Ljava/util/ArrayList;-><init>()V
+    new-instance v9, Ljava/util/HashSet;
+    invoke-direct {v9}, Ljava/util/HashSet;-><init>()V
+    invoke-virtual {v2}, Ljava/util/ArrayList;->iterator()Ljava/util/Iterator;
+    move-result-object v1
+    :fix175_dedupe_loop
+    invoke-interface {v1}, Ljava/util/Iterator;->hasNext()Z
+    move-result v10
+    if-eqz v10, :fix175_dedupe_done
+    invoke-interface {v1}, Ljava/util/Iterator;->next()Ljava/lang/Object;
+    move-result-object v10
+    move-object v6, v10
+    check-cast v6, Ld3/a;
+    iget-object v6, v6, Ld3/a;->b:Ljava/lang/String;
+    invoke-virtual {v9, v6}, Ljava/util/HashSet;->add(Ljava/lang/Object;)Z
+    move-result v6
+    if-eqz v6, :fix175_dedupe_loop
+    invoke-virtual {v8, v10}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z
+    goto :fix175_dedupe_loop
+    :fix175_dedupe_done
+    move-object v2, v8
     new-instance p0, Li3/a$a;
 
     invoke-direct {p0}, Li3/a$a;-><init>()V
