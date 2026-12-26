@@ -36,12 +36,15 @@
 
 # virtual methods
 .method public run()V
-    .registers 7
+    .registers 9
 
     .line 291
     new-instance v0, Ljava/util/ArrayList;
 
     invoke-direct {v0}, Ljava/util/ArrayList;-><init>()V
+    # Fix173: final adapter guard, one row per package
+    new-instance v6, Ljava/util/HashSet;
+    invoke-direct {v6}, Ljava/util/HashSet;-><init>()V
 
     .line 292
     iget-object v1, p0, Lcom/rrs/dravion/ui/DravionAppList$4;->this$0:Lcom/rrs/dravion/ui/DravionAppList;
@@ -94,6 +97,8 @@
     invoke-static {v4}, Ljava/lang/String;->valueOf(Ljava/lang/Object;)Ljava/lang/String;
 
     move-result-object v4
+
+    move-object v7, v4
 
     .line 296
     # getter for: Lcom/rrs/dravion/ui/DravionAppList;->sQuery:Ljava/lang/String;
@@ -180,6 +185,9 @@
     if-nez v3, :fix109_add
     goto :goto_f
     :fix109_add
+    invoke-virtual {v6, v7}, Ljava/util/HashSet;->add(Ljava/lang/Object;)Z
+    move-result v3
+    if-eqz v3, :goto_f
     invoke-interface {v0, v2}, Ljava/util/List;->add(Ljava/lang/Object;)Z
     :try_end_71
     .catchall {:try_start_19 .. :try_end_71} :catchall_72
@@ -205,6 +213,13 @@
     .line 305
     :cond_7b
     invoke-static {v0}, Lcom/rrs/dravion/ui/DravionAppList;->sortExtra(Ljava/util/List;)V
+    # Fix163: diagnostics result-count proof (deduped inside).
+    iget-object v1, p0, Lcom/rrs/dravion/ui/DravionAppList$4;->this$0:Lcom/rrs/dravion/ui/DravionAppList;
+    invoke-static {v1}, Lcom/rrs/dravion/ui/DravionAppList;->access$1300(Lcom/rrs/dravion/ui/DravionAppList;)Landroid/app/Activity;
+    move-result-object v1
+    invoke-interface {v0}, Ljava/util/List;->size()I
+    move-result v2
+    invoke-static {v1, v2}, Lcom/rrs/dravion/ui/DravionAppList;->logFilterResult(Landroid/content/Context;I)V
     iget-object v1, p0, Lcom/rrs/dravion/ui/DravionAppList$4;->this$0:Lcom/rrs/dravion/ui/DravionAppList;
 
     # getter for: Lcom/rrs/dravion/ui/DravionAppList;->adapter:Lcom/rrs/dravion/ui/DravionAppList$TileAdapter;

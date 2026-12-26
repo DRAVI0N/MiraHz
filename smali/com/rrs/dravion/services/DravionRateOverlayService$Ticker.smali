@@ -20,7 +20,7 @@
     if-eqz v1, :done
     iget-object v1, v0, Lcom/rrs/dravion/services/DravionRateOverlayService;->handler:Landroid/os/Handler;
     if-eqz v1, :done
-    const-wide/16 v2, 0xfa
+    const-wide/16 v2, 0x64
     invoke-virtual {v1, p0, v2, v3}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
     :done
     return-void

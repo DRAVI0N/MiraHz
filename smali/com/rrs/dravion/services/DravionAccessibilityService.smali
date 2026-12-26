@@ -44,6 +44,12 @@
 
 .field private lastContentTry:J
 
+.field private lastErrorKey:Ljava/lang/String;
+
+.field private lastEventAt:J
+
+.field public static volatile lastEventAtMs:J
+
 .field private lastOverride:I
 
 .field private lastPkg:Ljava/lang/String;
@@ -55,6 +61,16 @@
 .field private switcher:Lh3/d;
 
 .field private userPrefs:Landroid/content/SharedPreferences;
+
+.field private watchdogCount:I
+
+.field private lastDispatchAt:J
+
+.field private switchDirty:Z
+
+.field private seenPkg:Ljava/lang/String;
+
+.field private seenCls:Ljava/lang/String;
 
 
 # direct methods
@@ -70,6 +86,106 @@
     return-void
 .end method
 
+.method public logError(Ljava/lang/String;Ljava/lang/Throwable;)V
+    .locals 6
+
+    # Fix117: record a swallowed service failure in Diagnostics
+    # (DravionEventLog error + log line), deduped by where+class+
+    # message so a repeating event failure cannot spam the log.
+    # This method itself never throws.
+    :try_start
+    if-eqz p2, :done
+
+    if-nez p1, :have_where
+
+    const-string p1, "unknown"
+
+    :have_where
+    invoke-virtual {p2}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
+
+    move-result-object v0
+
+    invoke-virtual {v0}, Ljava/lang/Class;->getName()Ljava/lang/String;
+
+    move-result-object v0
+
+    invoke-virtual {p2}, Ljava/lang/Throwable;->getMessage()Ljava/lang/String;
+
+    move-result-object v1
+
+    if-nez v1, :have_msg
+
+    const-string v1, ""
+
+    :have_msg
+    new-instance v2, Ljava/lang/StringBuilder;
+
+    invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v3, "Accessibility "
+
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v2
+
+    invoke-virtual {v2, p1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v2
+
+    const-string v3, " failed: "
+
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v2
+
+    invoke-virtual {v2, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v2
+
+    const-string v3, ": "
+
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v2
+
+    invoke-virtual {v2, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v2
+
+    invoke-virtual {v2}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v2
+
+    iget-object v3, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->lastErrorKey:Ljava/lang/String;
+
+    if-eqz v3, :record
+
+    invoke-virtual {v2, v3}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v3
+
+    if-nez v3, :done
+
+    :record
+    iput-object v2, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->lastErrorKey:Ljava/lang/String;
+
+    const-string v3, "DravionAccessibility"
+
+    invoke-static {v3, v2, p2}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+
+    invoke-static {p0, v2}, Lcom/rrs/dravion/ui/DravionEventLog;->error(Landroid/content/Context;Ljava/lang/String;)V
+    :try_end
+    .catchall {:try_start .. :try_end} :catch
+
+    goto :done
+
+    :catch
+    move-exception v0
+
+    :done
+    return-void
+.end method
+
 .method private clearApplied()V
     .locals 1
 
@@ -79,21 +195,38 @@
 
     iput-object v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->appliedCls:Ljava/lang/String;
 
+    const/4 v0, 0x1
+
+    iput-boolean v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->switchDirty:Z
+
     return-void
 .end method
 
 .method private engineSelected()Z
     .locals 3
 
+    # Fix117: never throw into a service entry point.
+    const/4 v0, 0x0
+
+    :try_start
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionEngine;->preference(Landroid/content/Context;)Ljava/lang/String;
 
-    move-result-object v0
+    move-result-object v1
 
-    const-string v1, "accessibility"
+    const-string v2, "accessibility"
 
-    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    invoke-virtual {v2, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
 
     move-result v0
+    :try_end
+    .catchall {:try_start .. :try_end} :catch
+
+    return v0
+
+    :catch
+    move-exception v1
+
+    const/4 v0, 0x0
 
     return v0
 .end method
@@ -107,15 +240,27 @@
     # Shizuku is authorized to write rates; otherwise dispatching
     # would reach ShizukuShell's su fallback unauthorised, or double
     # dispatch alongside the polling fallback.
+    const/4 v0, 0x0
+
+    :try_start
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionEngine;->detectorMode(Landroid/content/Context;)Ljava/lang/String;
 
-    move-result-object v0
+    move-result-object v1
 
-    const-string v1, "accessibility"
+    const-string v2, "accessibility"
 
-    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    invoke-virtual {v2, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
 
     move-result v0
+    :try_end
+    .catchall {:try_start .. :try_end} :catch
+
+    return v0
+
+    :catch
+    move-exception v1
+
+    const/4 v0, 0x0
 
     return v0
 .end method
@@ -442,6 +587,7 @@
     move-result-object v5
 
     :no_override
+    invoke-static {p0, p1, v0}, Lcom/rrs/dravion/ui/DravionSmart;->noteDispatch(Landroid/content/Context;Ljava/lang/String;I)V
     if-gtz v0, :rate_configured
 
     const-string v1, "per-app/category auto"
@@ -472,7 +618,7 @@
 .end method
 
 .method private handleForeground(Ljava/lang/String;Ljava/lang/String;)V
-    .locals 5
+    .locals 9
 
     if-eqz p1, :done
 
@@ -496,7 +642,38 @@
 
     move-result v0
 
-    if-nez v0, :done
+    if-eqz v0, :check_hold
+
+    # Fix146: same pkg/cls dedupe must NOT be permanent. Returning
+    # to Free Fire after home/other app (whose event was transient,
+    # held, missed or failed dispatch, so appliedPkg still says
+    # Free Fire) was deduped forever and the rate stayed 60Hz.
+    # Re-dispatch when another package was seen since (switchDirty)
+    # or the last dispatch is 10s+ old (external rate change).
+    iget-boolean v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->switchDirty:Z
+
+    if-eqz v0, :check_stale
+
+    const-string v5, "Accessibility: switch back detected, re-applying rate"
+
+    invoke-static {p0, v5}, Lcom/rrs/dravion/ui/DravionEventLog;->log(Landroid/content/Context;Ljava/lang/String;)V
+
+    goto :check_hold
+
+    :check_stale
+    invoke-static {}, Landroid/os/SystemClock;->elapsedRealtime()J
+
+    move-result-wide v5
+
+    iget-wide v7, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->lastDispatchAt:J
+
+    sub-long v5, v5, v7
+
+    const-wide/16 v7, 0x2710
+
+    cmp-long v5, v5, v7
+
+    if-ltz v5, :done
 
     :check_hold
     iget-object v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->heldPkg:Ljava/lang/String;
@@ -550,7 +727,26 @@
 
     move-result v0
 
-    if-eqz v0, :done
+    if-nez v0, :dispatch_ok
+
+    # Failed/blocked dispatch: stay dirty so the next event or the
+    # periodic tick retries instead of dedupe swallowing the switch.
+    const/4 v0, 0x1
+
+    iput-boolean v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->switchDirty:Z
+
+    goto :done
+
+    :dispatch_ok
+    invoke-static {}, Landroid/os/SystemClock;->elapsedRealtime()J
+
+    move-result-wide v5
+
+    iput-wide v5, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->lastDispatchAt:J
+
+    const/4 v0, 0x0
+
+    iput-boolean v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->switchDirty:Z
 
     iput-object p1, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->appliedPkg:Ljava/lang/String;
 
@@ -857,80 +1053,198 @@
 .end method
 
 .method private initState()V
-    .locals 5
+    .locals 6
 
-    const/4 v0, 0x0
+    # Fix117: every step independently guarded and retry-safe
+    # (only fills fields that are still null), handler FIRST so the
+    # periodic tick can always be scheduled and can self-heal the
+    # rest. Before, one failure (e.g. switcher construction) left
+    # handler/receiver null forever: service looked connected but
+    # never ticked, never heard battery/screen broadcasts.
+    iget-object v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->handler:Landroid/os/Handler;
 
+    if-nez v0, :handler_done
+
+    :try_handler
+    invoke-static {}, Landroid/os/Looper;->getMainLooper()Landroid/os/Looper;
+
+    move-result-object v0
+
+    new-instance v1, Landroid/os/Handler;
+
+    invoke-direct {v1, v0}, Landroid/os/Handler;-><init>(Landroid/os/Looper;)V
+
+    iput-object v1, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->handler:Landroid/os/Handler;
+    :try_handler_end
+    .catchall {:try_handler .. :try_handler_end} :catch_handler
+
+    goto :handler_done
+
+    :catch_handler
+    move-exception v0
+
+    const-string v1, "initState handler"
+
+    invoke-virtual {p0, v1, v0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->logError(Ljava/lang/String;Ljava/lang/Throwable;)V
+
+    :handler_done
+    iget-object v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->userPrefs:Landroid/content/SharedPreferences;
+
+    if-nez v0, :user_prefs_done
+
+    :try_user_prefs
     const-string v1, "user_preferences"
 
-    invoke-virtual {p0, v1, v0}, Landroid/accessibilityservice/AccessibilityService;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
+    const/4 v2, 0x0
+
+    invoke-virtual {p0, v1, v2}, Landroid/accessibilityservice/AccessibilityService;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
 
     move-result-object v1
 
     iput-object v1, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->userPrefs:Landroid/content/SharedPreferences;
+    :try_user_prefs_end
+    .catchall {:try_user_prefs .. :try_user_prefs_end} :catch_user_prefs
 
+    goto :user_prefs_done
+
+    :catch_user_prefs
+    move-exception v0
+
+    const-string v1, "initState user prefs"
+
+    invoke-virtual {p0, v1, v0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->logError(Ljava/lang/String;Ljava/lang/Throwable;)V
+
+    :user_prefs_done
+    iget-object v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->catPrefs:Landroid/content/SharedPreferences;
+
+    if-nez v0, :cat_prefs_done
+
+    :try_cat_prefs
     const-string v1, "categories_preferences"
 
-    invoke-virtual {p0, v1, v0}, Landroid/accessibilityservice/AccessibilityService;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
+    const/4 v2, 0x0
+
+    invoke-virtual {p0, v1, v2}, Landroid/accessibilityservice/AccessibilityService;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
 
     move-result-object v1
 
     iput-object v1, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->catPrefs:Landroid/content/SharedPreferences;
+    :try_cat_prefs_end
+    .catchall {:try_cat_prefs .. :try_cat_prefs_end} :catch_cat_prefs
 
+    goto :cat_prefs_done
+
+    :catch_cat_prefs
+    move-exception v0
+
+    const-string v1, "initState category prefs"
+
+    invoke-virtual {p0, v1, v0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->logError(Ljava/lang/String;Ljava/lang/Throwable;)V
+
+    :cat_prefs_done
+    iget-object v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->defaultPrefs:Landroid/content/SharedPreferences;
+
+    if-nez v0, :default_prefs_done
+
+    :try_default_prefs
     const-string v1, "com.rrs.dravion_preferences"
 
-    invoke-virtual {p0, v1, v0}, Landroid/accessibilityservice/AccessibilityService;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
+    const/4 v2, 0x0
+
+    invoke-virtual {p0, v1, v2}, Landroid/accessibilityservice/AccessibilityService;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
 
     move-result-object v1
 
     iput-object v1, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->defaultPrefs:Landroid/content/SharedPreferences;
+    :try_default_prefs_end
+    .catchall {:try_default_prefs .. :try_default_prefs_end} :catch_default_prefs
 
+    goto :default_prefs_done
+
+    :catch_default_prefs
+    move-exception v0
+
+    const-string v1, "initState default prefs"
+
+    invoke-virtual {p0, v1, v0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->logError(Ljava/lang/String;Ljava/lang/Throwable;)V
+
+    :default_prefs_done
+    iget-object v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->switcher:Lh3/d;
+
+    if-nez v0, :switcher_done
+
+    :try_switcher
     new-instance v1, Lh3/d;
 
     invoke-direct {v1, p0}, Lh3/d;-><init>(Landroid/content/Context;)V
 
     iput-object v1, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->switcher:Lh3/d;
+    :try_switcher_end
+    .catchall {:try_switcher .. :try_switcher_end} :catch_switcher
 
-    const-string v1, ""
+    goto :switcher_done
 
-    iput-object v1, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->launcherPkg:Ljava/lang/String;
+    :catch_switcher
+    move-exception v0
 
-    :try_start
+    const-string v1, "initState switcher"
+
+    invoke-virtual {p0, v1, v0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->logError(Ljava/lang/String;Ljava/lang/Throwable;)V
+
+    :switcher_done
+    iget-object v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->launcherPkg:Ljava/lang/String;
+
+    if-eqz v0, :resolve_launcher
+
+    invoke-virtual {v0}, Ljava/lang/String;->isEmpty()Z
+
+    move-result v0
+
+    if-eqz v0, :launcher_done
+
+    :resolve_launcher
+    const-string v0, ""
+
+    iput-object v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->launcherPkg:Ljava/lang/String;
+
+    :try_launcher
     invoke-static {p0}, Lg3/b;->b(Landroid/content/Context;)Landroid/content/pm/ApplicationInfo;
 
-    move-result-object v1
+    move-result-object v0
 
-    if-eqz v1, :launcher_done
+    if-eqz v0, :launcher_done
 
-    iget-object v1, v1, Landroid/content/pm/ApplicationInfo;->packageName:Ljava/lang/String;
+    iget-object v0, v0, Landroid/content/pm/ApplicationInfo;->packageName:Ljava/lang/String;
 
-    if-eqz v1, :launcher_done
+    if-eqz v0, :launcher_done
 
-    iput-object v1, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->launcherPkg:Ljava/lang/String;
-    :try_end
-    .catchall {:try_start .. :try_end} :catch_launcher
+    iput-object v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->launcherPkg:Ljava/lang/String;
+    :try_launcher_end
+    .catchall {:try_launcher .. :try_launcher_end} :catch_launcher
 
     goto :launcher_done
 
     :catch_launcher
-    move-exception v1
+    move-exception v0
+
+    const-string v1, "initState launcher"
+
+    invoke-virtual {p0, v1, v0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->logError(Ljava/lang/String;Ljava/lang/Throwable;)V
 
     :launcher_done
-    invoke-static {}, Landroid/os/Looper;->getMainLooper()Landroid/os/Looper;
+    iget-object v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->receiver:Landroid/content/BroadcastReceiver;
 
-    move-result-object v1
+    if-nez v0, :done
 
-    new-instance v2, Landroid/os/Handler;
-
-    invoke-direct {v2, v1}, Landroid/os/Handler;-><init>(Landroid/os/Looper;)V
-
-    iput-object v2, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->handler:Landroid/os/Handler;
-
+    # Battery/screen/user-present are system broadcasts, exempt from
+    # the targetSdk 34+ RECEIVER_EXPORTED flag requirement, so the
+    # two-arg registerReceiver stays correct. Field is stored only
+    # after registration succeeds, so a failure retries next tick
+    # instead of leaving a dead, never-registered receiver behind.
+    :try_receiver
     new-instance v1, Lcom/rrs/dravion/services/DravionAccessibilityService$Receiver;
 
     invoke-direct {v1, p0}, Lcom/rrs/dravion/services/DravionAccessibilityService$Receiver;-><init>(Lcom/rrs/dravion/services/DravionAccessibilityService;)V
-
-    iput-object v1, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->receiver:Landroid/content/BroadcastReceiver;
 
     new-instance v2, Landroid/content/IntentFilter;
 
@@ -948,33 +1262,36 @@
 
     invoke-virtual {v2, v3}, Landroid/content/IntentFilter;->addAction(Ljava/lang/String;)V
 
-    :try_start_reg
     invoke-virtual {p0, v1, v2}, Landroid/accessibilityservice/AccessibilityService;->registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;)Landroid/content/Intent;
 
     move-result-object v3
 
+    iput-object v1, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->receiver:Landroid/content/BroadcastReceiver;
+
     invoke-direct {p0, v3}, Lcom/rrs/dravion/services/DravionAccessibilityService;->batteryChanged(Landroid/content/Intent;)V
-    :try_end_reg
-    .catchall {:try_start_reg .. :try_end_reg} :catch_reg
+    :try_receiver_end
+    .catchall {:try_receiver .. :try_receiver_end} :catch_receiver
 
     goto :done
 
-    :catch_reg
-    move-exception v1
+    :catch_receiver
+    move-exception v0
 
-    const-string v2, "DravionAccessibility"
+    const-string v1, "initState receiver"
 
-    const-string v3, "receiver registration failed"
-
-    invoke-static {v2, v3, v1}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+    invoke-virtual {p0, v1, v0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->logError(Ljava/lang/String;Ljava/lang/Throwable;)V
 
     :done
     return-void
 .end method
 
 .method private cleanup()V
-    .locals 4
+    .locals 5
 
+    # Fix117: every step guarded; flags cleared first so the app
+    # immediately sees not-running and falls back to Usage polling.
+    # Before, restoreOriginal/sync throwing here crashed the process
+    # during onUnbind/onDestroy (system: "Not working").
     iget-boolean v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->connected:Z
 
     if-eqz v0, :done
@@ -985,59 +1302,109 @@
 
     sput-boolean v0, Lcom/rrs/dravion/services/DravionAccessibilityService;->running:Z
 
+    :try_disc_log
+    const-string v0, "Accessibility disconnected (unbind/destroy) - toggle off/on if it stays dead"
+    invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionEventLog;->log(Landroid/content/Context;Ljava/lang/String;)V
+    :try_disc_log_end
+    .catchall {:try_disc_log .. :try_disc_log_end} :catch_disc_log
+    goto :disc_log_done
+    :catch_disc_log
+    move-exception v0
+    :disc_log_done
+    :try_handler
     iget-object v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->handler:Landroid/os/Handler;
 
     if-eqz v0, :handler_done
 
     invoke-virtual {v0, p0}, Landroid/os/Handler;->removeCallbacks(Ljava/lang/Runnable;)V
+    :try_handler_end
+    .catchall {:try_handler .. :try_handler_end} :catch_handler
+
+    goto :handler_done
+
+    :catch_handler
+    move-exception v0
+
+    const-string v1, "cleanup handler"
+
+    invoke-virtual {p0, v1, v0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->logError(Ljava/lang/String;Ljava/lang/Throwable;)V
 
     :handler_done
+    :try_receiver
     iget-object v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->receiver:Landroid/content/BroadcastReceiver;
 
     if-eqz v0, :receiver_done
 
-    :try_start
     invoke-virtual {p0, v0}, Landroid/accessibilityservice/AccessibilityService;->unregisterReceiver(Landroid/content/BroadcastReceiver;)V
-    :try_end
-    .catchall {:try_start .. :try_end} :catch_unreg
+    :try_receiver_end
+    .catchall {:try_receiver .. :try_receiver_end} :catch_receiver
 
     goto :receiver_done
 
-    :catch_unreg
+    :catch_receiver
     move-exception v0
+
+    const-string v1, "cleanup receiver"
+
+    invoke-virtual {p0, v1, v0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->logError(Ljava/lang/String;Ljava/lang/Throwable;)V
 
     :receiver_done
     const/4 v0, 0x0
 
     iput-object v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->receiver:Landroid/content/BroadcastReceiver;
 
+    :try_restore
     invoke-direct {p0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->engineSelected()Z
 
     move-result v0
 
-    if-eqz v0, :sync_fallback
+    if-eqz v0, :restore_done
 
     # Round 2: restore-originals on disconnect only through an
-    # authorized Shizuku; never the su fallback. (detectorMode
+    # a ready writer (Modify or Shizuku); never su. (detectorMode
     # cannot be used here: running is already false in cleanup.)
-    invoke-static {}, Lcom/rrs/dravion/ui/DravionEngine;->isShizukuAuthorized()Z
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionDirectWrite;->writerReady(Landroid/content/Context;)Z
 
     move-result v0
 
-    if-eqz v0, :sync_fallback
+    if-eqz v0, :restore_done
 
     iget-object v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->switcher:Lh3/d;
 
-    if-eqz v0, :sync_fallback
+    if-eqz v0, :restore_done
 
     invoke-virtual {v0}, Lh3/d;->restoreOriginal()V
 
     const-string v0, "Accessibility engine disconnected - falling back to polling if available"
 
     invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionEventLog;->log(Landroid/content/Context;Ljava/lang/String;)V
+    :try_restore_end
+    .catchall {:try_restore .. :try_restore_end} :catch_restore
 
-    :sync_fallback
+    goto :restore_done
+
+    :catch_restore
+    move-exception v0
+
+    const-string v1, "cleanup restore"
+
+    invoke-virtual {p0, v1, v0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->logError(Ljava/lang/String;Ljava/lang/Throwable;)V
+
+    :restore_done
+    # Fix183: immediate sync on connect (no polling wait)
+    :try_sync
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionEngine;->sync(Landroid/content/Context;)V
+    :try_sync_end
+    .catchall {:try_sync .. :try_sync_end} :catch_sync
+
+    goto :done
+
+    :catch_sync
+    move-exception v0
+
+    const-string v1, "cleanup sync"
+
+    invoke-virtual {p0, v1, v0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->logError(Ljava/lang/String;Ljava/lang/Throwable;)V
 
     :done
     return-void
@@ -1046,64 +1413,151 @@
 
 # virtual methods
 .method public onServiceConnected()V
-    .locals 4
+    .locals 5
 
     invoke-super {p0}, Landroid/accessibilityservice/AccessibilityService;->onServiceConnected()V
 
+    # Fix117: running=true FIRST, then every step independently
+    # guarded. Before, DravionEngine.init/sync/engineActive/log and
+    # postDelayed were unwrapped: any throw crashed the process and
+    # Android showed "MiraHz Accessibility - Not working".
     const/4 v0, 0x1
 
     iput-boolean v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->connected:Z
 
     sput-boolean v0, Lcom/rrs/dravion/services/DravionAccessibilityService;->running:Z
 
+    invoke-direct {p0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->clearApplied()V
+
+    :try_connect_log
+    const-string v0, "Accessibility connected"
+    invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionEventLog;->log(Landroid/content/Context;Ljava/lang/String;)V
+    :try_connect_log_end
+    .catchall {:try_connect_log .. :try_connect_log_end} :catch_connect_log
+    goto :connect_log_done
+    :catch_connect_log
+    move-exception v0
+    :connect_log_done
+    const/4 v0, 0x0
+
+    iput-object v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->lastErrorKey:Ljava/lang/String;
+
+    :try_engine_init
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionEngine;->init(Landroid/content/Context;)V
+    :try_engine_init_end
+    .catchall {:try_engine_init .. :try_engine_init_end} :catch_engine_init
 
-    :try_start
-    invoke-direct {p0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->initState()V
-    :try_end
-    .catchall {:try_start .. :try_end} :catch_init
+    goto :engine_init_done
 
-    goto :init_done
-
-    :catch_init
+    :catch_engine_init
     move-exception v0
 
-    const-string v1, "DravionAccessibility"
+    const-string v1, "onServiceConnected engine init"
 
-    const-string v2, "init failed"
+    invoke-virtual {p0, v1, v0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->logError(Ljava/lang/String;Ljava/lang/Throwable;)V
 
-    invoke-static {v1, v2, v0}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+    :engine_init_done
+    :try_init_state
+    invoke-direct {p0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->initState()V
+    :try_init_state_end
+    .catchall {:try_init_state .. :try_init_state_end} :catch_init_state
 
-    :init_done
+    goto :init_state_done
+
+    :catch_init_state
+    move-exception v0
+
+    const-string v1, "onServiceConnected initState"
+
+    invoke-virtual {p0, v1, v0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->logError(Ljava/lang/String;Ljava/lang/Throwable;)V
+
+    :init_state_done
+    :try_sync
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionEngine;->sync(Landroid/content/Context;)V
+    :try_sync_end
+    .catchall {:try_sync .. :try_sync_end} :catch_sync
 
+    goto :sync_done
+
+    :catch_sync
+    move-exception v0
+
+    const-string v1, "onServiceConnected sync"
+
+    invoke-virtual {p0, v1, v0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->logError(Ljava/lang/String;Ljava/lang/Throwable;)V
+
+    :sync_done
+    :try_active
     invoke-direct {p0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->engineActive()Z
 
     move-result v0
 
-    if-eqz v0, :schedule
+    if-eqz v0, :active_done
 
     const-string v0, "Accessibility engine connected - polling stopped, no monitor notification"
 
     invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionEventLog;->log(Landroid/content/Context;Ljava/lang/String;)V
+    :try_active_end
+    .catchall {:try_active .. :try_active_end} :catch_active
 
-    :schedule
+    goto :active_done
+
+    :catch_active
+    move-exception v0
+
+    const-string v1, "onServiceConnected engine check"
+
+    invoke-virtual {p0, v1, v0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->logError(Ljava/lang/String;Ljava/lang/Throwable;)V
+
+    :active_done
+    :try_schedule
     iget-object v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->handler:Landroid/os/Handler;
 
-    if-eqz v0, :done
+    if-nez v0, :have_handler
+
+    invoke-static {}, Landroid/os/Looper;->getMainLooper()Landroid/os/Looper;
+
+    move-result-object v0
+
+    new-instance v1, Landroid/os/Handler;
+
+    invoke-direct {v1, v0}, Landroid/os/Handler;-><init>(Landroid/os/Looper;)V
+
+    iput-object v1, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->handler:Landroid/os/Handler;
+
+    move-object v0, v1
+
+    :have_handler
+    invoke-virtual {v0, p0}, Landroid/os/Handler;->removeCallbacks(Ljava/lang/Runnable;)V
 
     const-wide/16 v1, 0x7530
 
     invoke-virtual {v0, p0, v1, v2}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
+    :try_schedule_end
+    .catchall {:try_schedule .. :try_schedule_end} :catch_schedule
+
+    goto :done
+
+    :catch_schedule
+    move-exception v0
+
+    const-string v1, "onServiceConnected schedule"
+
+    invoke-virtual {p0, v1, v0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->logError(Ljava/lang/String;Ljava/lang/Throwable;)V
 
     :done
     return-void
 .end method
 
 .method public onAccessibilityEvent(Landroid/view/accessibility/AccessibilityEvent;)V
-    .locals 10
+    .locals 12
 
     if-eqz p1, :done
+
+    # Fix191: easy wireless pairing auto code capture. Inert unless
+    # the user started pairing (3-minute window, Settings only,
+    # code never logged). Runs even if another engine is selected.
+    invoke-static {p0, p1}, Lcom/rrs/dravion/wireless/DravionWireless;->onAccessibilityEvent(Landroid/content/Context;Landroid/view/accessibility/AccessibilityEvent;)V
 
     :try_start
     invoke-direct {p0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->engineSelected()Z
@@ -1125,6 +1579,16 @@
     if-ne v0, v1, :done
 
     :have_type
+    # Fix128: last-event stamp for watchdog/Diagnostics (cheap).
+    invoke-static {}, Landroid/os/SystemClock;->elapsedRealtime()J
+    move-result-wide v10
+    iput-wide v10, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->lastEventAt:J
+    sput-wide v10, Lcom/rrs/dravion/services/DravionAccessibilityService;->lastEventAtMs:J
+    const/4 v10, 0x0
+    iput v10, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->watchdogCount:I
+    # Fix122: any window/content event counts as activity for
+    # Touch Adaptive (throttled inside noteActivity).
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSmart;->noteActivity(Landroid/content/Context;)V
     invoke-virtual {p1}, Landroid/view/accessibility/AccessibilityEvent;->getPackageName()Ljava/lang/CharSequence;
 
     move-result-object v2
@@ -1135,6 +1599,21 @@
 
     move-result-object v2
 
+    iget-object v4, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->appliedPkg:Ljava/lang/String;
+
+    if-eqz v4, :dirty_done
+
+    invoke-virtual {v2, v4}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v4
+
+    if-nez v4, :dirty_done
+
+    const/4 v4, 0x1
+
+    iput-boolean v4, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->switchDirty:Z
+
+    :dirty_done
     invoke-virtual {p1}, Landroid/view/accessibility/AccessibilityEvent;->getClassName()Ljava/lang/CharSequence;
 
     move-result-object v3
@@ -1145,6 +1624,15 @@
 
     move-result-object v3
 
+    const/16 v1, 0x20
+
+    if-ne v0, v1, :seen_done
+
+    iput-object v2, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->seenPkg:Ljava/lang/String;
+
+    iput-object v3, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->seenCls:Ljava/lang/String;
+
+    :seen_done
     const/16 v1, 0x800
 
     if-ne v0, v1, :window_state
@@ -1159,7 +1647,11 @@
 
     move-result v4
 
-    if-nez v4, :done
+    if-eqz v4, :content_try
+
+    iget-boolean v4, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->switchDirty:Z
+
+    if-eqz v4, :done
 
     :content_try
     invoke-static {}, Landroid/os/SystemClock;->elapsedRealtime()J
@@ -1188,11 +1680,9 @@
     :catch_event
     move-exception v0
 
-    const-string v1, "DravionAccessibility"
+    const-string v1, "event"
 
-    const-string v2, "event handling failed"
-
-    invoke-static {v1, v2, v0}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+    invoke-virtual {p0, v1, v0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->logError(Ljava/lang/String;Ljava/lang/Throwable;)V
 
     :done
     return-void
@@ -1201,30 +1691,89 @@
 .method public onInterrupt()V
     .locals 2
 
+    :try_start
     const-string v0, "DravionAccessibility"
 
     const-string v1, "onInterrupt"
 
     invoke-static {v0, v1}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
 
+    const-string v1, "Accessibility interrupted by system"
+    invoke-static {p0, v1}, Lcom/rrs/dravion/ui/DravionEventLog;->log(Landroid/content/Context;Ljava/lang/String;)V
+    :try_end
+    .catchall {:try_start .. :try_end} :catch
+
+    goto :done
+
+    :catch
+    move-exception v0
+
+    :done
     return-void
 .end method
 
 .method public onUnbind(Landroid/content/Intent;)Z
-    .locals 1
+    .locals 5
 
+    :try_start
     invoke-direct {p0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->cleanup()V
+    # Fix183: schedule debounced (1s) keep-alive on disconnect.
+    # Debounce flag prevents duplicates; engine pref, Service
+    # ON and enabled-list (toggle) checks run in the bypass.
+    sget-boolean v0, Lcom/rrs/dravion/ui/DravionEngine;->unbindKeepAlivePending:Z
+    if-nez v0, :unbind_done
+    const/4 v0, 0x1
+    sput-boolean v0, Lcom/rrs/dravion/ui/DravionEngine;->unbindKeepAlivePending:Z
+    const-string v0, "Accessibility disconnected: keep-alive scheduled in 1s (Fix183)"
+    invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionEventLog;->log(Landroid/content/Context;Ljava/lang/String;)V
+    invoke-static {}, Landroid/os/Looper;->getMainLooper()Landroid/os/Looper;
+    move-result-object v0
+    new-instance v1, Landroid/os/Handler;
+    invoke-direct {v1, v0}, Landroid/os/Handler;-><init>(Landroid/os/Looper;)V
+    new-instance v0, Lcom/rrs/dravion/ui/DravionEngine$KeepAlive;
+    const-string v2, "bypass"
+    invoke-direct {v0, p0, v2}, Lcom/rrs/dravion/ui/DravionEngine$KeepAlive;-><init>(Landroid/content/Context;Ljava/lang/String;)V
+    const-wide/16 v2, 0x3e8
+    invoke-virtual {v1, v0, v2, v3}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
+    :unbind_done
+    :try_end
+    .catchall {:try_start .. :try_end} :catch
 
+    goto :done
+
+    :catch
+    move-exception v0
+
+    const/4 v1, 0x0
+    sput-boolean v1, Lcom/rrs/dravion/ui/DravionEngine;->unbindKeepAlivePending:Z
+    const-string v1, "onUnbind"
+
+    invoke-virtual {p0, v1, v0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->logError(Ljava/lang/String;Ljava/lang/Throwable;)V
+
+    :done
     const/4 v0, 0x0
 
     return v0
 .end method
 
 .method public onDestroy()V
-    .locals 0
+    .locals 2
 
+    :try_start
     invoke-direct {p0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->cleanup()V
+    :try_end
+    .catchall {:try_start .. :try_end} :catch
 
+    goto :super_call
+
+    :catch
+    move-exception v0
+
+    const-string v1, "onDestroy"
+
+    invoke-virtual {p0, v1, v0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->logError(Ljava/lang/String;Ljava/lang/Throwable;)V
+
+    :super_call
     invoke-super {p0}, Landroid/accessibilityservice/AccessibilityService;->onDestroy()V
 
     return-void
@@ -1297,11 +1846,9 @@
     :catch_broadcast
     move-exception v0
 
-    const-string v1, "DravionAccessibility"
+    const-string v1, "broadcast"
 
-    const-string v2, "broadcast handling failed"
-
-    invoke-static {v1, v2, v0}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+    invoke-virtual {p0, v1, v0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->logError(Ljava/lang/String;Ljava/lang/Throwable;)V
 
     :done
     return-void
@@ -1315,6 +1862,26 @@
     if-eqz v0, :done
 
     :try_start
+    # Fix117 self-heal: if initState partly failed at connect time,
+    # retry the missing pieces every tick (initState only fills
+    # null fields, each step guarded) instead of staying dead
+    # until the user toggles Accessibility off/on.
+    iget-object v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->switcher:Lh3/d;
+
+    if-eqz v0, :heal
+
+    iget-object v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->userPrefs:Landroid/content/SharedPreferences;
+
+    if-eqz v0, :heal
+
+    iget-object v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->receiver:Landroid/content/BroadcastReceiver;
+
+    if-nez v0, :healed
+
+    :heal
+    invoke-direct {p0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->initState()V
+
+    :healed
     # Round 2: periodic engine sync. Shizuku grant/revoke, engine
     # switches and service state changes have no broadcast here, so
     # re-sync every tick: stops the polling FGS (and notification)
@@ -1346,9 +1913,76 @@
 
     invoke-direct {p0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->checkOverride()V
 
+    # Fix146: a switch whose dispatch failed/was held stays dirty;
+    # retry the last seen window here (30s tick) so recovery does
+    # not wait for the 90s watchdog or a manual toggle.
+    iget-boolean v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->switchDirty:Z
+
+    if-eqz v0, :dirty_retry_done
+
+    iget-object v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->seenPkg:Ljava/lang/String;
+
+    if-eqz v0, :dirty_retry_done
+
+    iget-object v1, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->seenCls:Ljava/lang/String;
+
+    if-eqz v1, :dirty_retry_done
+
+    invoke-direct {p0, v0, v1}, Lcom/rrs/dravion/services/DravionAccessibilityService;->handleForeground(Ljava/lang/String;Ljava/lang/String;)V
+
+    :dirty_retry_done
     iget-object v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->appliedPkg:Ljava/lang/String;
 
-    if-nez v0, :reschedule
+    if-eqz v0, :watchdog_done
+
+    # Fix128 watchdog: toggle ON but no events for 90s = bound-but-
+    # dead or dedupe stuck. Clear dedupe and re-dispatch last app
+    # so it recovers without toggle off/on. Fix129 gates below:
+    # screen must be on, max 3 tries until a real event arrives.
+    invoke-static {}, Landroid/os/SystemClock;->elapsedRealtime()J
+    move-result-wide v2
+    iget-wide v4, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->lastEventAt:J
+    sub-long v4, v2, v4
+    const-wide/32 v2, 0x15f90
+    cmp-long v2, v4, v2
+    if-ltz v2, :reschedule
+    iget-object v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->lastPkg:Ljava/lang/String;
+    if-eqz v0, :reschedule
+    iget-object v1, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->lastCls:Ljava/lang/String;
+    if-eqz v1, :reschedule
+    # Fix129: no idle spam. Screen off = no events expected, skip
+    # without touching the stamp. Cap 3 recoveries with no real
+    # event in between (count resets on any real event); a static
+    # screen then stays quiet instead of re-dispatch+log forever.
+    iget v2, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->watchdogCount:I
+    const/4 v3, 0x1
+    if-ge v2, v3, :reschedule
+    const-string v2, "power"
+    invoke-virtual {p0, v2}, Landroid/accessibilityservice/AccessibilityService;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
+    move-result-object v2
+    instance-of v3, v2, Landroid/os/PowerManager;
+    if-eqz v3, :watchdog_fire
+    check-cast v2, Landroid/os/PowerManager;
+    invoke-virtual {v2}, Landroid/os/PowerManager;->isInteractive()Z
+    move-result v2
+    if-eqz v2, :reschedule
+    :watchdog_fire
+    iget v2, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->watchdogCount:I
+    add-int/lit8 v2, v2, 0x1
+    iput v2, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->watchdogCount:I
+    const/4 v2, 0x0
+    iput-object v2, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->appliedPkg:Ljava/lang/String;
+    iput-object v2, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->appliedCls:Ljava/lang/String;
+    iput-object v2, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->heldPkg:Ljava/lang/String;
+    iput-object v2, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->heldCls:Ljava/lang/String;
+    invoke-static {}, Landroid/os/SystemClock;->elapsedRealtime()J
+    move-result-wide v2
+    iput-wide v2, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->lastEventAt:J
+    const-string v2, "Accessibility watchdog: no events 90s+ (fullscreen app may send none), re-applying last app once"
+    invoke-static {p0, v2}, Lcom/rrs/dravion/ui/DravionEventLog;->log(Landroid/content/Context;Ljava/lang/String;)V
+    invoke-direct {p0, v0, v1}, Lcom/rrs/dravion/services/DravionAccessibilityService;->handleForeground(Ljava/lang/String;Ljava/lang/String;)V
+    goto :reschedule
+    :watchdog_done
 
     iget-object v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->lastPkg:Ljava/lang/String;
 
@@ -1367,26 +2001,51 @@
     :catch_run
     move-exception v0
 
-    const-string v1, "DravionAccessibility"
+    const-string v1, "periodic check"
 
-    const-string v2, "periodic check failed"
-
-    invoke-static {v1, v2, v0}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+    invoke-virtual {p0, v1, v0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->logError(Ljava/lang/String;Ljava/lang/Throwable;)V
 
     :reschedule
+    # Fix117: reschedule itself guarded; a throw here used to kill
+    # the tick chain silently.
+    :try_reschedule
     iget-boolean v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->connected:Z
 
     if-eqz v0, :done
 
     iget-object v0, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->handler:Landroid/os/Handler;
 
-    if-eqz v0, :done
+    if-nez v0, :have_handler
 
+    invoke-static {}, Landroid/os/Looper;->getMainLooper()Landroid/os/Looper;
+
+    move-result-object v0
+
+    new-instance v3, Landroid/os/Handler;
+
+    invoke-direct {v3, v0}, Landroid/os/Handler;-><init>(Landroid/os/Looper;)V
+
+    iput-object v3, p0, Lcom/rrs/dravion/services/DravionAccessibilityService;->handler:Landroid/os/Handler;
+
+    move-object v0, v3
+
+    :have_handler
     invoke-virtual {v0, p0}, Landroid/os/Handler;->removeCallbacks(Ljava/lang/Runnable;)V
 
     const-wide/16 v1, 0x7530
 
     invoke-virtual {v0, p0, v1, v2}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
+    :try_reschedule_end
+    .catchall {:try_reschedule .. :try_reschedule_end} :catch_reschedule
+
+    goto :done
+
+    :catch_reschedule
+    move-exception v0
+
+    const-string v1, "reschedule"
+
+    invoke-virtual {p0, v1, v0}, Lcom/rrs/dravion/services/DravionAccessibilityService;->logError(Ljava/lang/String;Ljava/lang/Throwable;)V
 
     :done
     return-void

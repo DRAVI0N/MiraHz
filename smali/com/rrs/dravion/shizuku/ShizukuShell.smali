@@ -12,6 +12,14 @@
 # static fields
 .field private static final executor:Ljava/util/concurrent/ExecutorService;
 
+# Fix204: overlay panel/dump probes run on their own worker so a
+# slow shell write (or wireless connect) can never queue-delay
+# the overlay, and overlay dumpsys never delays rate writes.
+.field private static final overlayExecutor:Ljava/util/concurrent/ExecutorService;
+
+# Fix184: failure toast at most once a minute.
+.field private static lastFailureToast:J
+
 
 # direct methods
 .method static constructor <clinit>()V
@@ -22,6 +30,12 @@
     move-result-object v0
 
     sput-object v0, Lcom/rrs/dravion/shizuku/ShizukuShell;->executor:Ljava/util/concurrent/ExecutorService;
+
+    invoke-static {}, Ljava/util/concurrent/Executors;->newSingleThreadExecutor()Ljava/util/concurrent/ExecutorService;
+
+    move-result-object v0
+
+    sput-object v0, Lcom/rrs/dravion/shizuku/ShizukuShell;->overlayExecutor:Ljava/util/concurrent/ExecutorService;
 
     return-void
 .end method
@@ -314,8 +328,56 @@
     return-void
 .end method
 
+.method public static runOverlayTask(Ljava/lang/Runnable;)V
+    .locals 1
+
+    # Fix204: dedicated overlay worker (see overlayExecutor).
+    sget-object v0, Lcom/rrs/dravion/shizuku/ShizukuShell;->overlayExecutor:Ljava/util/concurrent/ExecutorService;
+
+    invoke-interface {v0, p0}, Ljava/util/concurrent/Executor;->execute(Ljava/lang/Runnable;)V
+
+    return-void
+.end method
+
 .method public static runNow([Ljava/lang/String;)I
     .locals 6
+
+    # Fix202 ANR guard: shell/connect/mDNS/grant waits must never
+    # run on the main thread. Queue on the worker like run().
+    invoke-static {}, Landroid/os/Looper;->myLooper()Landroid/os/Looper;
+    move-result-object v0
+    invoke-static {}, Landroid/os/Looper;->getMainLooper()Landroid/os/Looper;
+    move-result-object v1
+    if-ne v0, v1, :anr202_runnow_bg
+    const-string v0, "ShizukuShell"
+    const-string v1, "runNow on main thread queued in background (ANR guard)"
+    invoke-static {v0, v1}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;)I
+    invoke-static {p0}, Lcom/rrs/dravion/shizuku/ShizukuShell;->run([Ljava/lang/String;)I
+    move-result v0
+    return v0
+    :anr202_runnow_bg
+
+    # Fix197: chosen Wireless writer first; fallback below truthful.
+    invoke-static {}, Lcom/rrs/dravion/ui/DravionWriterChoice;->isWirelessChoice()Z
+    move-result v0
+    if-eqz v0, :writer_normal
+    invoke-static {p0}, Lcom/rrs/dravion/wireless/DravionWireless;->runCommands([Ljava/lang/String;)I
+    move-result v0
+    if-nez v0, :writer_wireless_fallback
+    return v0
+    :writer_wireless_fallback
+    const-string v1, "Rate writer: chosen Wireless failed, falling back to other ready writer"
+    invoke-static {v1}, Lcom/rrs/dravion/ui/DravionWriterChoice;->logFallback(Ljava/lang/String;)V
+    :writer_normal
+    # Fix184: whitelisted refresh-rate batches write directly
+    # when Modify system settings is on (no Shizuku needed).
+    # Anything else returns NOT_HANDLED and keeps this path.
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionDirectWrite;->tryDirect([Ljava/lang/String;)I
+    move-result v0
+    const/16 v1, -0x3e7
+    if-eq v0, v1, :direct_not_handled
+    return v0
+    :direct_not_handled
 
     invoke-static {}, Lcom/rrs/dravion/shizuku/ShizukuAccess;->hasPermission()Z
 
@@ -360,6 +422,18 @@
     return v4
 
     :fallback
+    # Fix191: Shizuku unavailable -> Wireless debugging writer.
+    # NOT_HANDLED (-999) when not paired, then original su path.
+    invoke-static {p0}, Lcom/rrs/dravion/wireless/DravionWireless;->runCommands([Ljava/lang/String;)I
+    move-result v0
+    const/16 v1, -0x3e7
+    if-eq v0, v1, :wireless_not_handled
+    if-nez v0, :wireless_failed
+    return v0
+    :wireless_failed
+    invoke-static {}, Lcom/rrs/dravion/shizuku/ShizukuShell;->notifyFailure()V
+    return v0
+    :wireless_not_handled
     sget-object v0, Lp3/c$o;->d:Lp3/c$p;
 
     invoke-virtual {v0, p0}, Lp3/c$p;->a(Ljava/lang/Object;)I
@@ -377,15 +451,72 @@
 .end method
 
 .method public static captureShizukuOnly(Ljava/lang/String;)Ljava/lang/String;
+    .locals 2
+    const/4 v0, 0x1
+    const/16 v1, 0x8
+    invoke-static {p0, v0, v1}, Lcom/rrs/dravion/shizuku/ShizukuShell;->captureInternal(Ljava/lang/String;ZI)Ljava/lang/String;
+    move-result-object v0
+    return-object v0
+.end method
+
+.method public static captureOverlayFast(Ljava/lang/String;)Ljava/lang/String;
+    .locals 2
+    # Fix204: overlay probe capture. Shizuku-authorized only, 2s
+    # cap, and NEVER triggers a Wireless connect: chosen-Wireless
+    # capture ran full connect/auto-enable rounds (tens of
+    # seconds, phone log overlay panel error raw=-1) while the
+    # overlay label stayed stale. No Shizuku = null immediately,
+    # Auto overlay falls back to Live at once.
+    const/4 v0, 0x0
+    const/4 v1, 0x2
+    invoke-static {p0, v0, v1}, Lcom/rrs/dravion/shizuku/ShizukuShell;->captureInternal(Ljava/lang/String;ZI)Ljava/lang/String;
+    move-result-object v0
+    return-object v0
+.end method
+
+.method private static captureInternal(Ljava/lang/String;ZI)Ljava/lang/String;
     .locals 8
 
+    # Fix202 ANR guard: capture waits up to 8s per shell process
+    # (and wireless connect far longer). Refuse on main thread;
+    # callers fall back instead of freezing input.
+    invoke-static {}, Landroid/os/Looper;->myLooper()Landroid/os/Looper;
+    move-result-object v0
+    invoke-static {}, Landroid/os/Looper;->getMainLooper()Landroid/os/Looper;
+    move-result-object v1
+    if-ne v0, v1, :anr202_capture_bg
+    const-string v0, "ShizukuShell"
+    const-string v1, "capture on main thread refused (ANR guard)"
+    invoke-static {v0, v1}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;)I
+    const/4 v0, 0x0
+    return-object v0
+    :anr202_capture_bg
+
+    # Fix197: chosen Wireless writer serves capture first.
+    # Fix204: overlay fast capture (p1=0) skips Wireless entirely.
+    if-eqz p1, :capture_normal
+    invoke-static {}, Lcom/rrs/dravion/ui/DravionWriterChoice;->isWirelessChoice()Z
+    move-result v0
+    if-eqz v0, :capture_normal
+    invoke-static {p0}, Lcom/rrs/dravion/wireless/DravionWireless;->capture(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v0
+    if-eqz v0, :capture_normal
+    return-object v0
+    :capture_normal
     # Fix89: Shizuku-authorized-only capture for the refresh-rate
     # overlay toggle. Never falls back to su. Returns
     # "rc\nstdout\nstderr", or null when Shizuku is not authorized.
     invoke-static {}, Lcom/rrs/dravion/shizuku/ShizukuAccess;->hasPermission()Z
     move-result v0
     if-nez v0, :authorized
+    if-nez p1, :capture_wireless_fallback
     const/4 v0, 0x0
+    return-object v0
+    :capture_wireless_fallback
+    # Fix191: paired Wireless debugging serves capture too (same
+    # shell identity, never su). Null when not paired.
+    invoke-static {p0}, Lcom/rrs/dravion/wireless/DravionWireless;->capture(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v0
     return-object v0
     :authorized
     const/4 v0, -0x1
@@ -406,7 +537,7 @@
     invoke-static {v3, v4, v4}, Lrikka/shizuku/Shizuku;->newProcess([Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;)Lrikka/shizuku/ShizukuRemoteProcess;
     move-result-object v3
     sget-object v4, Ljava/util/concurrent/TimeUnit;->SECONDS:Ljava/util/concurrent/TimeUnit;
-    const-wide/16 v5, 0x8
+    int-to-long v5, p2
     invoke-virtual {v3, v5, v6, v4}, Lrikka/shizuku/ShizukuRemoteProcess;->waitForTimeout(JLjava/util/concurrent/TimeUnit;)Z
     move-result v4
     if-nez v4, :capture_done
@@ -463,7 +594,19 @@
 .end method
 
 .method private static notifyFailure()V
-    .locals 3
+    .locals 6
+
+    # Fix184: dedupe - one failure toast per minute, not per dispatch.
+    invoke-static {}, Ljava/lang/System;->currentTimeMillis()J
+    move-result-wide v0
+    sget-wide v2, Lcom/rrs/dravion/shizuku/ShizukuShell;->lastFailureToast:J
+    sub-long v2, v0, v2
+    const-wide/32 v4, 0xea60
+    cmp-long v2, v2, v4
+    if-gez v2, :toast_ok
+    return-void
+    :toast_ok
+    sput-wide v0, Lcom/rrs/dravion/shizuku/ShizukuShell;->lastFailureToast:J
 
     new-instance v0, Landroid/os/Handler;
 

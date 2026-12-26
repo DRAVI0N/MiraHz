@@ -17,7 +17,7 @@
     # Worker thread (ShizukuShell executor). Read-only dumpsys probe,
     # Shizuku-authorized only, never su. Result parsed in service.
     const-string v0, "dumpsys display | grep -iE 'mActiveRenderFrameRate|activeRenderFrameRate|mRenderFrameRate|mCurrentRefreshRate|currentRefreshRate|renderFrameRate|mRefreshRate' | head -8"
-    invoke-static {v0}, Lcom/rrs/dravion/shizuku/ShizukuShell;->captureShizukuOnly(Ljava/lang/String;)Ljava/lang/String;
+    invoke-static {v0}, Lcom/rrs/dravion/shizuku/ShizukuShell;->captureOverlayFast(Ljava/lang/String;)Ljava/lang/String;
     move-result-object v0
     iget-object v1, p0, Lcom/rrs/dravion/services/DravionRateOverlayService$Dump;->this$0:Lcom/rrs/dravion/services/DravionRateOverlayService;
     invoke-virtual {v1, v0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->dumpResult(Ljava/lang/String;)V

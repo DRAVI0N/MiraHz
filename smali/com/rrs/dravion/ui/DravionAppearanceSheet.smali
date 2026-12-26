@@ -113,7 +113,7 @@
 
     sput-object v0, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->ANIMS:[Ljava/lang/String;
 
-    const-string v0, "lime"
+    const-string v0, "lime"    # Fix192 quick pick #ABFF19 (saves custom)
     const-string v1, "blue"
     const-string v2, "teal"
     const-string v3, "purple"
@@ -156,6 +156,46 @@
     const-string v0, "Dravion"
     const-string v1, "Appearance sheet show"
     invoke-static {v0, v1}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+    :try_state_start
+    new-instance v0, Ljava/lang/StringBuilder;
+    invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
+    const-string v1, "Appearance opened accent="
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->accent(Landroid/content/Context;)Ljava/lang/String;
+    move-result-object v1
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    const-string v1, " dynamic="
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->dynamic(Landroid/content/Context;)Z
+    move-result v1
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;
+    move-result-object v0
+    const-string v1, " theme="
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->theme(Landroid/content/Context;)Ljava/lang/String;
+    move-result-object v1
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    const-string v1, " dark="
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->effectiveDark(Landroid/content/Context;)Z
+    move-result v1
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;
+    move-result-object v0
+    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v0
+    invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionEventLog;->log(Landroid/content/Context;Ljava/lang/String;)V
+    :try_state_end
+    .catchall {:try_state_start .. :try_state_end} :state_catch
+    goto :state_done
+    :state_catch
+    move-exception v0
+    :state_done
     new-instance v0, Lcom/rrs/dravion/ui/DravionAppearanceSheet;
     invoke-direct {v0, p0}, Lcom/rrs/dravion/ui/DravionAppearanceSheet;-><init>(Landroid/app/Activity;)V
     invoke-direct {v0}, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->open()V
@@ -328,6 +368,9 @@
     move-result-object v0
     aput-object v0, v1, v3
     if-eqz v0, :accent_bind_next
+    const/4 v4, 0x1
+    invoke-virtual {v0, v4}, Landroid/widget/TextView;->setClickable(Z)V
+    invoke-virtual {v0, v4}, Landroid/widget/TextView;->setFocusable(Z)V
     invoke-virtual {v0, p0}, Landroid/widget/TextView;->setOnClickListener(Landroid/view/View$OnClickListener;)V
     :accent_bind_next
     add-int/lit8 v3, v3, 0x1
@@ -339,6 +382,9 @@
     move-result-object v0
     iput-object v0, p0, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->customAccentView:Landroid/widget/TextView;
     if-eqz v0, :custom_bind_done
+    const/4 v1, 0x1
+    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setClickable(Z)V
+    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setFocusable(Z)V
     invoke-virtual {v0, p0}, Landroid/widget/TextView;->setOnClickListener(Landroid/view/View$OnClickListener;)V
     :custom_bind_done
     invoke-direct {p0}, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->updateAccentSelection()V
@@ -563,32 +609,38 @@
     invoke-interface {v0, v2, v3}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
     move-result-object v2
     invoke-direct {p0, v1, v2}, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->bindSegment([Landroid/widget/TextView;Ljava/lang/String;)V
-    const/4 v0, 0x3
-    new-array v1, v0, [Landroid/widget/TextView;
-    const-string v2, "dr_haptic_light"
-    invoke-direct {p0, v2}, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->text(Ljava/lang/String;)Landroid/widget/TextView;
-    move-result-object v2
-    const/4 v3, 0x0
-    aput-object v2, v1, v3
-    const-string v2, "dr_haptic_medium"
-    invoke-direct {p0, v2}, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->text(Ljava/lang/String;)Landroid/widget/TextView;
-    move-result-object v2
-    const/4 v3, 0x1
-    aput-object v2, v1, v3
-    const-string v2, "dr_haptic_strong"
-    invoke-direct {p0, v2}, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->text(Ljava/lang/String;)Landroid/widget/TextView;
-    move-result-object v2
-    const/4 v3, 0x2
-    aput-object v2, v1, v3
-    iput-object v1, p0, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->hapticViews:[Landroid/widget/TextView;
-    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->activity:Landroid/app/Activity;
-    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionUi;->prefs(Landroid/content/Context;)Landroid/content/SharedPreferences;
+    # Fix130: vibration strength slider, migrated position + value
+    const-string v0, "dr_haptic_strength_seek"
+    invoke-direct {p0, v0}, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->view(Ljava/lang/String;)Landroid/view/View;
     move-result-object v0
-    const-string v2, "dr_haptic_level"
-    const-string v3, "light"
-    invoke-interface {v0, v2, v3}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
-    move-result-object v2
-    invoke-direct {p0, v1, v2}, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->bindSegment([Landroid/widget/TextView;Ljava/lang/String;)V
+    if-eqz v0, :after_haptic_seek
+    check-cast v0, Landroid/widget/SeekBar;
+    iget-object v1, p0, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->activity:Landroid/app/Activity;
+    invoke-static {v1}, Lcom/rrs/dravion/ui/DravionMotion;->hapticStrength(Landroid/content/Context;)I
+    move-result v2
+    invoke-virtual {v0, v2}, Landroid/widget/SeekBar;->setProgress(I)V
+    const-string v3, "dr_haptic_strength_value"
+    invoke-direct {p0, v3}, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->text(Ljava/lang/String;)Landroid/widget/TextView;
+    move-result-object v3
+    if-eqz v3, :haptic_listener
+    new-instance v4, Ljava/lang/StringBuilder;
+    invoke-direct {v4}, Ljava/lang/StringBuilder;-><init>()V
+    invoke-virtual {v4, v2}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+    move-result-object v4
+    const-string v5, "%"
+    invoke-virtual {v4, v5}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v4
+    invoke-virtual {v4}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v4
+    invoke-virtual {v3, v4}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+    :haptic_listener
+    new-instance v4, Lcom/rrs/dravion/ui/DravionAppearanceSheet$HapticSeek;
+    iget-object v5, p0, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->activity:Landroid/app/Activity;
+    invoke-direct {v4, v5, v3}, Lcom/rrs/dravion/ui/DravionAppearanceSheet$HapticSeek;-><init>(Landroid/app/Activity;Landroid/widget/TextView;)V
+    invoke-virtual {v0, v4}, Landroid/widget/SeekBar;->setOnSeekBarChangeListener(Landroid/widget/SeekBar$OnSeekBarChangeListener;)V
+    # Fix140: same touch lock as picker sliders (page scroll steal)
+    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionUi;->lockSeek(Landroid/widget/SeekBar;)V
+    :after_haptic_seek
     const-string v0, "dr_ripple_row"
     invoke-direct {p0, v0}, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->view(Ljava/lang/String;)Landroid/view/View;
     move-result-object v0
@@ -1081,6 +1133,13 @@
     move-result-object v0
 
     invoke-interface {v0}, Landroid/content/SharedPreferences$Editor;->apply()V
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->activity:Landroid/app/Activity;
+    check-cast p1, Landroid/widget/TextView;
+    invoke-virtual {p1}, Landroid/widget/TextView;->getText()Ljava/lang/CharSequence;
+    move-result-object v2
+    invoke-static {v2}, Ljava/lang/String;->valueOf(Ljava/lang/Object;)Ljava/lang/String;
+    move-result-object v2
+    invoke-static {v0, v2}, Lcom/rrs/dravion/ui/DravionPillToast;->showLabelApplied(Landroid/content/Context;Ljava/lang/String;)V
 
     invoke-static {v3, v1}, Lcom/rrs/dravion/ui/DravionUi;->select([Landroid/widget/TextView;I)V
 
@@ -1121,13 +1180,13 @@
 .method private open()V
     .locals 10
 
-    new-instance v0, Lcom/google/android/material/bottomsheet/a;
+    new-instance v0, Landroid/app/Dialog;
 
     iget-object v1, p0, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->activity:Landroid/app/Activity;
 
     const/4 v2, 0x0
 
-    invoke-direct {v0, v1, v2}, Lcom/google/android/material/bottomsheet/a;-><init>(Landroid/content/Context;I)V
+    invoke-direct {v0, v1, v2}, Landroid/app/Dialog;-><init>(Landroid/content/Context;I)V
 
     iput-object v0, p0, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->dialog:Landroid/app/Dialog;
 
@@ -1168,7 +1227,7 @@
 
     iget-object v2, p0, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->activity:Landroid/app/Activity;
 
-    const-string v4, "dr_bottom_sheet_bg"
+    const-string v4, "dr_no_sheet_bg_fix125"
 
     invoke-static {v2, v4}, Lcom/rrs/dravion/ui/DravionUi;->drawableId(Landroid/content/Context;Ljava/lang/String;)I
 
@@ -1201,7 +1260,7 @@
 
     int-to-float v2, v2
 
-    const v4, 0x3f4ccccd    # 0.80f Fix43
+    const v4, 0x3f800000    # Fix125 full page height
 
     mul-float/2addr v2, v4
 
@@ -1214,7 +1273,7 @@
     invoke-direct {v4, v5, v2}, Landroid/widget/FrameLayout$LayoutParams;-><init>(II)V
 
     :try_start_1
-    invoke-virtual {v0, v1, v4}, Lcom/google/android/material/bottomsheet/a;->setContentView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+    invoke-virtual {v0, v1, v4}, Landroid/app/Dialog;->setContentView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
 
     const/4 v5, 0x1
 
@@ -1226,8 +1285,39 @@
 
     invoke-direct {p0}, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->bind()V
 
-    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionUi;->applySheetDim(Landroid/app/Dialog;)V
-    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionUi;->guardSheet(Landroid/app/Dialog;)V
+    # Fix125: Appearance is a full page, not a bottom sheet. The
+    # Material library is obfuscated, so guardSheet reflection
+    # (getBehavior/setDraggable) never matched and sheet drag kept
+    # stealing upward scroll + taps on device (ghost duplication).
+    # Plain full-screen Dialog: no behavior, NestedScrollView
+    # scrolls both ways, back arrow/system back dismisses.
+    :try_page_start
+    invoke-virtual {v0}, Landroid/app/Dialog;->getWindow()Landroid/view/Window;
+    move-result-object v2
+    if-eqz v2, :page_done
+    const/4 v3, -0x1
+    invoke-virtual {v2, v3, v3}, Landroid/view/Window;->setLayout(II)V
+    const/4 v3, 0x0
+    invoke-virtual {v2, v3}, Landroid/view/Window;->setWindowAnimations(I)V
+    const/4 v3, 0x0
+    int-to-float v3, v3
+    invoke-virtual {v2, v3}, Landroid/view/Window;->setDimAmount(F)V
+    iget-object v3, p0, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->activity:Landroid/app/Activity;
+    const-string v4, "drWindow"
+    const/4 v5, 0x0
+    const v6, -0xc0a14
+    invoke-static {v3, v4, v5, v6}, Lcom/rrs/dravion/ui/DravionUi;->colorAttr(Landroid/content/Context;Ljava/lang/String;II)I
+    move-result v3
+    new-instance v4, Landroid/graphics/drawable/ColorDrawable;
+    invoke-direct {v4, v3}, Landroid/graphics/drawable/ColorDrawable;-><init>(I)V
+    invoke-virtual {v2, v4}, Landroid/view/Window;->setBackgroundDrawable(Landroid/graphics/drawable/Drawable;)V
+    :page_done
+    :try_page_end
+    .catchall {:try_page_start .. :try_page_end} :page_catch
+    goto :page_show
+    :page_catch
+    move-exception v2
+    :page_show
     invoke-virtual {v0}, Landroid/app/Dialog;->show()V
 
     invoke-static {v0}, Lcom/rrs/dravion/ui/DravionAccent;->retintDialog(Landroid/app/Dialog;)V
@@ -1357,20 +1447,98 @@
     if-ge v2, v3, :end
     aget-object v3, v0, v2
     if-ne v3, p1, :next
+    # Fix127: log every preset accent tap with its name.
+    iget-object v3, p0, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->activity:Landroid/app/Activity;
+    if-eqz v3, :tap_log_done
+    new-instance v4, Ljava/lang/StringBuilder;
+    invoke-direct {v4}, Ljava/lang/StringBuilder;-><init>()V
+    const-string v1, "Accent tap: "
+    invoke-virtual {v4, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v4
+    sget-object v1, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->ACCENTS:[Ljava/lang/String;
+    aget-object v1, v1, v2
+    invoke-virtual {v4, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v4
+    invoke-virtual {v4}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v4
+    invoke-static {v3, v4}, Lcom/rrs/dravion/ui/DravionEventLog;->log(Landroid/content/Context;Ljava/lang/String;)V
+    sget-object v1, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->ACCENTS:[Ljava/lang/String;
+    :tap_log_done
     iget-object v3, p0, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->activity:Landroid/app/Activity;
     invoke-static {v3}, Lcom/rrs/dravion/ui/DravionUi;->prefs(Landroid/content/Context;)Landroid/content/SharedPreferences;
     move-result-object v3
     invoke-interface {v3}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
     move-result-object v3
     aget-object v4, v1, v2
+    # Fix192: first two quick picks save exact custom colours
+    # (#ABFF19 / #0042FF), not the old lime/blue presets.
+    const/4 v1, 0x1
+    if-gt v2, v1, :preset_name
+    const-string v4, "custom"
+    :preset_name
     const-string v1, "dr_accent"
     invoke-interface {v3, v1, v4}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
     move-result-object v3
+    # Fix192: quick picks save exact #ABFF19 / #0042FF.
+    if-nez v2, :check_blue_pick
+    const-string v1, "dr_accent_custom"
+    const v4, -0x5400e7
+    invoke-interface {v3, v1, v4}, Landroid/content/SharedPreferences$Editor;->putInt(Ljava/lang/String;I)Landroid/content/SharedPreferences$Editor;
+    move-result-object v3
+    goto :not_neon_pick
+    :check_blue_pick
+    const/4 v1, 0x1
+    if-ne v2, v1, :not_neon_pick
+    const-string v1, "dr_accent_custom"
+    const v4, -0xffbd01
+    invoke-interface {v3, v1, v4}, Landroid/content/SharedPreferences$Editor;->putInt(Ljava/lang/String;I)Landroid/content/SharedPreferences$Editor;
+    move-result-object v3
+    :not_neon_pick
     const-string v1, "dr_dynamic"
     const/4 v4, 0x0
     invoke-interface {v3, v1, v4}, Landroid/content/SharedPreferences$Editor;->putBoolean(Ljava/lang/String;Z)Landroid/content/SharedPreferences$Editor;
     move-result-object v3
-    invoke-interface {v3}, Landroid/content/SharedPreferences$Editor;->apply()V
+    # Fix124: commit (not async apply), drop cached palette, retint
+    # the live activity immediately, log to Diagnostics, then the
+    # existing dismiss+recreate applies overlays everywhere.
+    invoke-interface {v3}, Landroid/content/SharedPreferences$Editor;->commit()Z
+    move-result v3
+    invoke-static {}, Lcom/rrs/dravion/ui/DravionAccent;->invalidatePalette()V
+    iget-object v3, p0, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->activity:Landroid/app/Activity;
+    if-eqz v3, :accent_log_done
+    new-instance v0, Ljava/lang/StringBuilder;
+    invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
+    const-string v4, "Accent applied: "
+    invoke-virtual {v0, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    sget-object v1, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->ACCENTS:[Ljava/lang/String;
+    aget-object v4, v1, v2
+    invoke-virtual {v0, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    const-string v4, " (dynamic off) primary=#"
+    invoke-virtual {v0, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    invoke-static {v3}, Lcom/rrs/dravion/ui/DravionAccent;->primary(Landroid/content/Context;)I
+    move-result v4
+    invoke-static {v4}, Ljava/lang/Integer;->toHexString(I)Ljava/lang/String;
+    move-result-object v4
+    invoke-virtual {v0, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v0
+    invoke-static {v3, v0}, Lcom/rrs/dravion/ui/DravionEventLog;->log(Landroid/content/Context;Ljava/lang/String;)V
+    invoke-static {v3}, Lcom/rrs/dravion/ui/DravionAccent;->retintActivity(Landroid/app/Activity;)V
+    :accent_log_done
+    # Fix125: show Dynamic OFF in sheet immediately (no listener fire)
+    iget-object v3, p0, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->dynamicSwitch:Landroid/widget/Switch;
+    if-eqz v3, :dyn_visual_done
+    const/4 v4, 0x0
+    invoke-virtual {v3, v4}, Landroid/widget/Switch;->setOnCheckedChangeListener(Landroid/widget/CompoundButton$OnCheckedChangeListener;)V
+    invoke-virtual {v3, v4}, Landroid/widget/Switch;->setChecked(Z)V
+    :dyn_visual_done
+    iget-object v3, p0, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->activity:Landroid/app/Activity;
+    const-string v4, "Accent applied"
+    invoke-static {v3, v4}, Lcom/rrs/dravion/ui/DravionUi;->toast(Landroid/content/Context;Ljava/lang/String;)V
     invoke-direct {p0}, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->updateAccentSelection()V
     invoke-direct {p0}, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->dismissAndRecreate()V
     return-void
@@ -1382,7 +1550,7 @@
 .end method
 
 .method private updateAccentSelection()V
-    .locals 9
+    .locals 10
 
     iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->accentViews:[Landroid/widget/TextView;
     if-eqz v0, :end
@@ -1390,6 +1558,10 @@
     if-eqz v1, :end
     invoke-static {v1}, Lcom/rrs/dravion/ui/DravionUi;->accent(Landroid/content/Context;)Ljava/lang/String;
     move-result-object v1
+    # Fix125: Dynamic ON = accent circles dimmed, no check (truthful)
+    iget-object v9, p0, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->activity:Landroid/app/Activity;
+    invoke-static {v9}, Lcom/rrs/dravion/ui/DravionUi;->dynamic(Landroid/content/Context;)Z
+    move-result v9
     sget-object v2, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->ACCENTS:[Ljava/lang/String;
     const/4 v3, 0x0
     :loop
@@ -1400,6 +1572,38 @@
     aget-object v5, v2, v3
     invoke-virtual {v5, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
     move-result v5
+    # Fix192: first two circles are exact custom colours; check
+    # only when saved custom colour matches that circle.
+    const/4 v6, 0x1
+    if-gt v3, v6, :sel_done
+    const-string v6, "custom"
+    invoke-virtual {v6, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v5
+    if-eqz v5, :sel_done
+    iget-object v6, p0, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->activity:Landroid/app/Activity;
+    invoke-static {v6}, Lcom/rrs/dravion/ui/DravionAccent;->rawCustom(Landroid/content/Context;)I
+    move-result v6
+    if-nez v3, :exp_blue
+    const v7, -0x5400e7
+    goto :sel_cmp
+    :exp_blue
+    const v7, -0xffbd01
+    :sel_cmp
+    if-eq v6, v7, :sel_yes
+    const/4 v5, 0x0
+    goto :sel_done
+    :sel_yes
+    const/4 v5, 0x1
+    :sel_done
+    # Fix127 (user decision): accent circles are NEVER greyed out.
+    # Full colour + clickable even while Dynamic is ON; tapping one
+    # turns Dynamic OFF automatically and applies the accent.
+    # Check mark only when the accent is really active (Dynamic OFF).
+    const/high16 v6, 0x3f800000
+    invoke-virtual {v4, v6}, Landroid/widget/TextView;->setAlpha(F)V
+    if-eqz v9, :dyn_alpha_done
+    const/4 v5, 0x0
+    :dyn_alpha_done
     if-eqz v5, :unselected
     const-string v6, "✓"
     goto :set_check
@@ -1447,6 +1651,9 @@
     if-eqz v0, :done
     iget-object v1, p0, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->activity:Landroid/app/Activity;
     if-eqz v1, :done
+    # Fix127: custom circle full colour always, never greyed out.
+    const/high16 v3, 0x3f800000
+    invoke-virtual {v0, v3}, Landroid/widget/TextView;->setAlpha(F)V
     :try_start
     invoke-static {v1}, Lcom/rrs/dravion/ui/DravionUi;->accent(Landroid/content/Context;)Ljava/lang/String;
     move-result-object v2
@@ -1454,7 +1661,15 @@
     invoke-virtual {v3, v2}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
     move-result v2
     if-eqz v2, :unselected
+    # Fix126: no check while Dynamic ON (saved, not applied)
+    invoke-static {v1}, Lcom/rrs/dravion/ui/DravionUi;->dynamic(Landroid/content/Context;)Z
+    move-result v2
+    if-eqz v2, :custom_check
+    const-string v2, ""
+    goto :custom_check_set
+    :custom_check
     const-string v2, "\u2713"
+    :custom_check_set
     invoke-virtual {v0, v2}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
     invoke-static {v1}, Lcom/rrs/dravion/ui/DravionAccent;->rawCustom(Landroid/content/Context;)I
     move-result v2
@@ -1466,6 +1681,9 @@
     const/4 v4, 0x1
     invoke-virtual {v3, v4}, Landroid/graphics/drawable/GradientDrawable;->setShape(I)V
     invoke-virtual {v3, v2}, Landroid/graphics/drawable/GradientDrawable;->setColor(I)V
+    invoke-static {v1}, Lcom/rrs/dravion/ui/DravionUi;->dynamic(Landroid/content/Context;)Z
+    move-result v2
+    if-nez v2, :custom_bg_apply
     const-string v2, "colorOnBackground"
     const/4 v4, 0x0
     const v5, -0xe4e0ea
@@ -1475,6 +1693,7 @@
     invoke-static {v1, v4}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
     move-result v4
     invoke-virtual {v3, v4, v2}, Landroid/graphics/drawable/GradientDrawable;->setStroke(II)V
+    :custom_bg_apply
     invoke-virtual {v0, v3}, Landroid/widget/TextView;->setBackground(Landroid/graphics/drawable/Drawable;)V
     goto :try_end
     :unselected
@@ -1608,6 +1827,9 @@
     iget-object v2, p0, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->customAccentView:Landroid/widget/TextView;
     if-ne p1, v2, :not_custom_accent
     iget-object v2, p0, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->activity:Landroid/app/Activity;
+    const-string v3, "Accent tap: custom"
+    invoke-static {v2, v3}, Lcom/rrs/dravion/ui/DravionEventLog;->log(Landroid/content/Context;Ljava/lang/String;)V
+    iget-object v2, p0, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->activity:Landroid/app/Activity;
     invoke-static {v2}, Lcom/rrs/dravion/ui/DravionColorPicker;->show(Landroid/app/Activity;)V
     return-void
     :not_custom_accent
@@ -1706,6 +1928,9 @@
     invoke-interface {v0, v1, p2}, Landroid/content/SharedPreferences$Editor;->putBoolean(Ljava/lang/String;Z)Landroid/content/SharedPreferences$Editor;
     move-result-object v0
     invoke-interface {v0}, Landroid/content/SharedPreferences$Editor;->apply()V
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->activity:Landroid/app/Activity;
+    const-string v1, "Motion effects"
+    invoke-static {v0, v1, p2}, Lcom/rrs/dravion/ui/DravionPillToast;->showOnOff(Landroid/content/Context;Ljava/lang/String;Z)V
     invoke-direct {p0}, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->dismissAndRecreate()V
     return-void
     :check_ripple_switch
@@ -1720,6 +1945,9 @@
     invoke-interface {v0, v1, p2}, Landroid/content/SharedPreferences$Editor;->putBoolean(Ljava/lang/String;Z)Landroid/content/SharedPreferences$Editor;
     move-result-object v0
     invoke-interface {v0}, Landroid/content/SharedPreferences$Editor;->apply()V
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->activity:Landroid/app/Activity;
+    const-string v1, "Ripple effects"
+    invoke-static {v0, v1, p2}, Lcom/rrs/dravion/ui/DravionPillToast;->showOnOff(Landroid/content/Context;Ljava/lang/String;Z)V
     invoke-direct {p0}, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->dismissAndRecreate()V
     return-void
     :check_haptic_switch
@@ -1734,6 +1962,9 @@
     invoke-interface {v0, v1, p2}, Landroid/content/SharedPreferences$Editor;->putBoolean(Ljava/lang/String;Z)Landroid/content/SharedPreferences$Editor;
     move-result-object v0
     invoke-interface {v0}, Landroid/content/SharedPreferences$Editor;->apply()V
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->activity:Landroid/app/Activity;
+    const-string v1, "Vibration"
+    invoke-static {v0, v1, p2}, Lcom/rrs/dravion/ui/DravionPillToast;->showOnOff(Landroid/content/Context;Ljava/lang/String;Z)V
     # Fix65 bug hunt: haptics are read live by Touch; no sheet close /
     # activity recreate needed for this toggle.
     return-void
@@ -1774,6 +2005,9 @@
     move-result-object v0
 
     invoke-interface {v0}, Landroid/content/SharedPreferences$Editor;->apply()V
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->activity:Landroid/app/Activity;
+    const-string v1, "AMOLED"
+    invoke-static {v0, v1, p2}, Lcom/rrs/dravion/ui/DravionPillToast;->showOnOff(Landroid/content/Context;Ljava/lang/String;Z)V
 
     invoke-direct {p0}, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->dismissAndRecreate()V
 
@@ -1825,8 +2059,35 @@
 
     move-result-object v0
 
-    invoke-interface {v0}, Landroid/content/SharedPreferences$Editor;->apply()V
+    # Fix124: commit + palette invalidate + Diagnostics log. Turning
+    # Dynamic OFF brings the saved accent back via overlay+retint on
+    # recreate; turning it ON overrides the saved accent until off.
+    invoke-interface {v0}, Landroid/content/SharedPreferences$Editor;->commit()Z
 
+    move-result v0
+
+    invoke-static {}, Lcom/rrs/dravion/ui/DravionAccent;->invalidatePalette()V
+
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->activity:Landroid/app/Activity;
+
+    if-eqz v0, :dynamic_log_done
+
+    if-eqz p2, :dynamic_off_log
+
+    const-string v1, "Dynamic colors ON (saved accent overridden)"
+
+    goto :dynamic_log_ready
+
+    :dynamic_off_log
+    const-string v1, "Dynamic colors OFF (saved accent restored)"
+
+    :dynamic_log_ready
+    invoke-static {v0, v1}, Lcom/rrs/dravion/ui/DravionEventLog;->log(Landroid/content/Context;Ljava/lang/String;)V
+
+    :dynamic_log_done
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->activity:Landroid/app/Activity;
+    const-string v1, "Dynamic colours"
+    invoke-static {v0, v1, p2}, Lcom/rrs/dravion/ui/DravionPillToast;->showOnOff(Landroid/content/Context;Ljava/lang/String;Z)V
     invoke-direct {p0}, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->dismissAndRecreate()V
 
     :end
@@ -1863,6 +2124,8 @@
     iget-object v2, p0, Lcom/rrs/dravion/ui/DravionAppearanceSheet;->activity:Landroid/app/Activity;
 
     invoke-static {v2, v1}, Lcom/rrs/dravion/ui/DravionUi;->setLanguage(Landroid/app/Activity;Ljava/lang/String;)V
+    const-string v1, "Language applied"
+    invoke-static {v2, v1}, Lcom/rrs/dravion/ui/DravionUi;->toast(Landroid/content/Context;Ljava/lang/String;)V
 
     :end
     return-void

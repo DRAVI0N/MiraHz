@@ -26,10 +26,25 @@
 
 .field private static sFilter:I
 
-# Fix109: extra filter 0 none,1 configured,2 auto,3 60Hz,4 90Hz,5 120Hz,6 sort A-Z,7 sort Z-A
+# Fix160: show filter 0 all,1 configured,2 auto,3 60Hz,4 90Hz,5 120Hz
+# (legacy 6/7 sort values migrate in DravionMainUi.bind)
 .field private static sExtraFilter:I
 
+# Fix160: sort 0 A to Z (default),1 Z to A,2 configured first.
+# Show + sort apply together; both UI-only state.
+.field private static sSortFilter:I
+.field private static sExtraErrLogged:Z
+.field private static sSortErrLogged:Z
+.field private static sLastLogShow:I
+.field private static sLastLogSort:I
+.field private static sLastLogCount:I
+
 .field private static sListView:Z
+
+# Fix162: fixed grid top padding = expanded header height + 32dp,
+# set by DravionMainUi when the expanded header is measured. The
+# pager no longer resizes on scroll; rows scroll under the header.
+.field private static sTopPaddingPx:I
 
 .field private static sQuery:Ljava/lang/String;
 
@@ -60,6 +75,10 @@
 .field private final grid:Landroid/widget/GridView;
 
 .field private loading:Landroid/widget/ProgressBar;
+
+# Fix171: waveform pill pull-refresh + empty-list recovery
+.field private pull:Lcom/rrs/dravion/ui/DravionPullRefresh;
+.field private emptyRetries:I
 
 .field private liveData:Ljava/lang/Object;
 
@@ -221,6 +240,12 @@
     return-object p0
 .end method
 
+.method static synthetic access$1400(Lcom/rrs/dravion/ui/DravionAppList;)V
+    .registers 1
+    invoke-direct {p0}, Lcom/rrs/dravion/ui/DravionAppList;->checkEmptyReload()V
+    return-void
+.end method
+
 .method static synthetic access$200(Lcom/rrs/dravion/ui/DravionAppList;Ljava/lang/Object;)V
     .registers 2
 
@@ -377,8 +402,69 @@
     throw p0
 .end method
 
+.method public static topPaddingPx(Landroid/content/Context;)I
+    .registers 3
+    sget v0, Lcom/rrs/dravion/ui/DravionAppList;->sTopPaddingPx:I
+    if-lez v0, :estimate
+    return v0
+    :estimate
+    # Expanded header is about 256dp; +32dp gap. Replaced by the
+    # measured value as soon as the header first lays out.
+    const/16 v1, 0x120
+    invoke-static {p0, v1}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    move-result v0
+    return v0
+.end method
+
+.method public static setTopPaddingPx(I)V
+    .registers 8
+    if-lez p0, :done
+    # Fix174: no same-value early return. An inflated grid
+    # padding (blank gap) with an unchanged measured base
+    # was never rewritten, so the gap persisted forever.
+    sput p0, Lcom/rrs/dravion/ui/DravionAppList;->sTopPaddingPx:I
+    sget-object v0, Lcom/rrs/dravion/ui/DravionAppList;->INSTANCES:Ljava/util/List;
+    invoke-interface {v0}, Ljava/util/List;->iterator()Ljava/util/Iterator;
+    move-result-object v0
+    :loop
+    invoke-interface {v0}, Ljava/util/Iterator;->hasNext()Z
+    move-result v1
+    if-eqz v1, :done
+    invoke-interface {v0}, Ljava/util/Iterator;->next()Ljava/lang/Object;
+    move-result-object v1
+    check-cast v1, Lcom/rrs/dravion/ui/DravionAppList;
+    iget-object v2, v1, Lcom/rrs/dravion/ui/DravionAppList;->grid:Landroid/widget/GridView;
+    if-eqz v2, :loop
+    # Fix174: always sync the pull base (even scrolled, so
+    # reset writes the true base, never a stale inflated
+    # one); healPadding rewrites grid padding only when
+    # not pull-visual, so scrolled content is not shifted
+    # by a space change, and an inflated padding at the
+    # top is corrected on every header measure.
+    iget-object v6, v1, Lcom/rrs/dravion/ui/DravionAppList;->pull:Lcom/rrs/dravion/ui/DravionPullRefresh;
+    if-eqz v6, :pad_direct
+    invoke-virtual {v6, p0}, Lcom/rrs/dravion/ui/DravionPullRefresh;->healPadding(I)V
+    goto :loop
+    :pad_direct
+    invoke-virtual {v2}, Landroid/widget/AbsListView;->getFirstVisiblePosition()I
+    move-result v3
+    # Fix176: -1 (phantom first row) is also "at top"; the
+    # == 0 gate let the blank gap survive forever.
+    if-gtz v3, :loop
+    invoke-virtual {v2}, Landroid/view/View;->getPaddingLeft()I
+    move-result v3
+    invoke-virtual {v2}, Landroid/view/View;->getPaddingRight()I
+    move-result v4
+    invoke-virtual {v2}, Landroid/view/View;->getPaddingBottom()I
+    move-result v5
+    invoke-virtual {v2, v3, p0, v4, v5}, Landroid/widget/GridView;->setPadding(IIII)V
+    goto :loop
+    :done
+    return-void
+.end method
+
 .method private applyGridNow()V
-    .registers 7
+    .registers 9
 
     .line 149
     iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppList;->activity:Landroid/app/Activity;
@@ -418,14 +504,25 @@
     :goto_14
     if-lt v0, v2, :cond_18
 
+    # Fix122 Option C: wider gaps (6+ cols 6dp, 5 cols 8dp,
+    # 4 cols 12dp); 6 cols on 360dp still ~49dp tile width.
+    const/4 v5, 0x6
+
+    if-lt v0, v5, :fix121_spacing_5
+
     const/4 v1, 0x6
+
+    goto :goto_1f
+
+    :fix121_spacing_5
+    const/16 v1, 0x8
 
     goto :goto_1f
 
     :cond_18
     if-ne v0, v1, :cond_1d
 
-    const/16 v1, 0x9
+    const/16 v1, 0xc
 
     goto :goto_1f
 
@@ -449,6 +546,12 @@
 
     invoke-virtual {v0, v1}, Landroid/widget/GridView;->setHorizontalSpacing(I)V
 
+    # Fix121: vertical spacing follows horizontal (was fixed 12dp
+    # from setup, rows stayed tall while tiles got narrower).
+    iget-object v5, p0, Lcom/rrs/dravion/ui/DravionAppList;->grid:Landroid/widget/GridView;
+
+    invoke-virtual {v5, v1}, Landroid/widget/GridView;->setVerticalSpacing(I)V
+
     .line 154
     iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppList;->grid:Landroid/widget/GridView;
 
@@ -460,9 +563,7 @@
 
     iget-object v2, p0, Lcom/rrs/dravion/ui/DravionAppList;->activity:Landroid/app/Activity;
 
-    const/16 v4, 0xc
-
-    invoke-static {v2, v4}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    invoke-static {v2}, Lcom/rrs/dravion/ui/DravionAppList;->topPaddingPx(Landroid/content/Context;)I
 
     move-result v2
 
@@ -475,7 +576,7 @@
 
     iget-object v4, p0, Lcom/rrs/dravion/ui/DravionAppList;->activity:Landroid/app/Activity;
 
-    const/16 v5, 0x18
+    const/16 v5, 0x24
 
     invoke-static {v4, v5}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
 
@@ -483,19 +584,64 @@
 
     .line 154
     invoke-virtual {v0, v1, v2, v3, v4}, Landroid/widget/GridView;->setPadding(IIII)V
+    iget-object v5, p0, Lcom/rrs/dravion/ui/DravionAppList;->pull:Lcom/rrs/dravion/ui/DravionPullRefresh;
+    if-eqz v5, :pill_space_done
+    # Fix174: sync pull base to the padding just written
+    # (reapplySpace alone left a stale basePad behind).
+    invoke-virtual {v5, v2}, Lcom/rrs/dravion/ui/DravionPullRefresh;->healPadding(I)V
+    :pill_space_done
 
     .line 156
     iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppList;->grid:Landroid/widget/GridView;
     invoke-virtual {v0}, Landroid/widget/AbsListView;->getFirstVisiblePosition()I
     move-result v5
+    # Fix162: keep the exact scroll position across grid/list
+    # switch (partial row offset included), not just the item.
+    const/4 v6, 0x0
+    const/4 v4, 0x0
+    invoke-virtual {v0, v4}, Landroid/widget/AbsListView;->getChildAt(I)Landroid/view/View;
+    move-result-object v7
+    if-eqz v7, :pos_delta_done
+    invoke-virtual {v7}, Landroid/view/View;->getTop()I
+    move-result v6
+    invoke-virtual {v0}, Landroid/view/View;->getPaddingTop()I
+    move-result v4
+    sub-int/2addr v6, v4
+    # Fix174: a positive delta at the first row is a blank
+    # gap, not a scroll position; never preserve it across
+    # a grid/list switch (it self-perpetuated the gap).
+    if-gtz v5, :pos_delta_done
+    if-lez v6, :pos_delta_done
+    const/4 v6, 0x0
+    :pos_delta_done
     iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppList;->adapter:Lcom/rrs/dravion/ui/DravionAppList$TileAdapter;
     invoke-virtual {v0}, Lcom/rrs/dravion/ui/DravionAppList$TileAdapter;->notifyDataSetChanged()V
-    # Fix111: reset adapter so recycled tiles from other mode cannot
-    # overlap/ghost during grid<->list transition; restore position.
+    # Fix176 ROOT: the old Fix111 setAdapter(same) +
+    # setSelectionFromTop(v5, v6) created the phantom row.
+    # In touch mode setAdapter leaves selection/nextSelected
+    # at INVALID_POSITION (-1) and setSelectionFromTop only
+    # sets mResurrectToPosition + LAYOUT_SPECIFIC; GridView
+    # layout then fillSpecific(mSelectedPosition=-1, top)
+    # (ListView reconciles, GridView does not) -> getView(-1)
+    # bind failed, stale tile showed as a duplicate app,
+    # mFirstPosition stayed -1, and the preserved positive
+    # delta (clamp bypassed because v5 was -1, not 0) became
+    # the huge blank gap. notifyDataSetChanged alone scraps
+    # and rebinds every tile (mode layout runs every bind,
+    # Fix160) and its SYNC layout keeps the real first
+    # position + top, so scroll place survives grid/list
+    # switch with no phantom. Only heal to the very top
+    # when the first row is invalid or a gap is showing;
+    # setSelection(0) is touch-safe (resurrect + fillSelection
+    # rowStart 0 at padding top).
+    if-ltz v5, :heal_top
+    if-nez v5, :heal_done
+    if-lez v6, :heal_done
+    :heal_top
     iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppList;->grid:Landroid/widget/GridView;
-    iget-object v1, p0, Lcom/rrs/dravion/ui/DravionAppList;->adapter:Lcom/rrs/dravion/ui/DravionAppList$TileAdapter;
-    invoke-virtual {v0, v1}, Landroid/widget/AdapterView;->setAdapter(Landroid/widget/Adapter;)V
-    invoke-virtual {v0, v5}, Landroid/widget/AbsListView;->setSelection(I)V
+    const/4 v1, 0x0
+    invoke-virtual {v0, v1}, Landroid/widget/AdapterView;->setSelection(I)V
+    :heal_done
 
     # Fix110: force relayout so column change shows immediately
     iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppList;->grid:Landroid/widget/GridView;
@@ -511,8 +657,9 @@
 .end method
 
 .method private applyRate(Ljava/lang/Object;I)V
-    .registers 9
-
+    .registers 10
+    # Fix219: orig rate v6 me (p2 Auto pe category rate ban jata hai)
+    move v6, p2
     .line 392
     :try_start_0
     const-string v0, "f"
@@ -644,6 +791,9 @@
     invoke-direct {p2, p0}, Lcom/rrs/dravion/ui/DravionAppList$6;-><init>(Lcom/rrs/dravion/ui/DravionAppList;)V
 
     invoke-virtual {p1, p2}, Landroid/os/Handler;->post(Ljava/lang/Runnable;)Z
+    # Fix219: rate pill info - 60Hz/90Hz/120Hz/Auto applied
+    iget-object p1, p0, Lcom/rrs/dravion/ui/DravionAppList;->activity:Landroid/app/Activity;
+    invoke-static {p1, v6}, Lcom/rrs/dravion/ui/DravionPillToast;->showRate(Landroid/content/Context;I)V
     :try_end_69
     .catchall {:try_start_0 .. :try_end_69} :catchall_6a
 
@@ -1006,6 +1156,10 @@
 
     .line 173
     :try_start_1
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppList;->pull:Lcom/rrs/dravion/ui/DravionPullRefresh;
+    if-eqz v0, :pull_cancel_done
+    invoke-virtual {v0}, Lcom/rrs/dravion/ui/DravionPullRefresh;->cancel()V
+    :pull_cancel_done
     iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppList;->observer:Ljava/lang/Object;
 
     const/4 v1, 0x0
@@ -1560,9 +1714,7 @@
 
     move-result v8
 
-    const/16 v5, 0xc
-
-    invoke-static {v2, v5}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    invoke-static {v2}, Lcom/rrs/dravion/ui/DravionAppList;->topPaddingPx(Landroid/content/Context;)I
 
     move-result v5
 
@@ -1571,7 +1723,7 @@
 
     move-result v7
 
-    const/16 v9, 0x18
+    const/16 v9, 0x24
 
     invoke-static {v2, v9}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
 
@@ -1617,6 +1769,39 @@
     invoke-direct {p0, v0}, Lcom/rrs/dravion/ui/DravionAppList$1;-><init>(Lcom/rrs/dravion/ui/DravionAppList;)V
 
     invoke-virtual {v4, p0}, Landroid/widget/GridView;->setOnItemClickListener(Landroid/widget/AdapterView$OnItemClickListener;)V
+
+    # Fix160: grid long-press shows full name + package; scroll
+    # listener collapses/expands the App List header.
+    new-instance p0, Lcom/rrs/dravion/ui/DravionAppList$8;
+    invoke-direct {p0, v0}, Lcom/rrs/dravion/ui/DravionAppList$8;-><init>(Lcom/rrs/dravion/ui/DravionAppList;)V
+    invoke-virtual {v4, p0}, Landroid/widget/GridView;->setOnItemLongClickListener(Landroid/widget/AdapterView$OnItemLongClickListener;)V
+    new-instance p0, Lcom/rrs/dravion/ui/DravionAppList$9;
+    invoke-direct {p0}, Lcom/rrs/dravion/ui/DravionAppList$9;-><init>()V
+    invoke-virtual {v4, p0}, Landroid/widget/AbsListView;->setOnScrollListener(Landroid/widget/AbsListView$OnScrollListener;)V
+    # Fix171: pull-to-refresh waveform pill (grid + list views
+    # share this GridView; list mode is 1 column). Pill sits
+    # just below the header card in its own reserved list
+    # space; trigger only at the very top, header expanded.
+    const-string p0, "dr_pull_pill"
+    invoke-static {v2, p0}, Lcom/rrs/dravion/ui/DravionUi;->id(Landroid/content/Context;Ljava/lang/String;)I
+    move-result p0
+    invoke-virtual {v2, p0}, Landroid/app/Activity;->findViewById(I)Landroid/view/View;
+    move-result-object p0
+    check-cast p0, Lcom/rrs/dravion/ui/DravionWavePill;
+    const-string v11, "dr_header"
+    invoke-static {v2, v11}, Lcom/rrs/dravion/ui/DravionUi;->id(Landroid/content/Context;Ljava/lang/String;)I
+    move-result v11
+    invoke-virtual {v2, v11}, Landroid/app/Activity;->findViewById(I)Landroid/view/View;
+    move-result-object v11
+    new-instance v8, Lcom/rrs/dravion/ui/DravionPullRefresh;
+    move-object v9, v2
+    move-object v10, v11
+    move-object v11, p0
+    const/4 p0, 0x0
+    move-object p1, v4
+    invoke-direct/range {v8 .. p1}, Lcom/rrs/dravion/ui/DravionPullRefresh;-><init>(Landroid/app/Activity;Landroid/view/View;Lcom/rrs/dravion/ui/DravionWavePill;ILandroid/widget/AbsListView;)V
+    iput-object v8, v0, Lcom/rrs/dravion/ui/DravionAppList;->pull:Lcom/rrs/dravion/ui/DravionPullRefresh;
+    invoke-virtual {v4, v8}, Landroid/widget/GridView;->setOnTouchListener(Landroid/view/View$OnTouchListener;)V
 
     .line 111
     new-instance p0, Landroid/widget/FrameLayout$LayoutParams;
@@ -1694,6 +1879,26 @@
 
     .line 125
     invoke-direct {v0}, Lcom/rrs/dravion/ui/DravionAppList;->refreshFilter()V
+    # Fix171: opened with no apps at all (first load pending or
+    # a missed/empty delivery): show the waveform pill while
+    # loading instead of a blank list, and reload if the list
+    # is still empty after a short wait (checkEmptyReload).
+    iget-object v1, v0, Lcom/rrs/dravion/ui/DravionAppList;->allItems:Ljava/util/List;
+    if-eqz v1, :empty_check_done
+    invoke-interface {v1}, Ljava/util/List;->isEmpty()Z
+    move-result v1
+    if-eqz v1, :empty_check_done
+    iget-object v1, v0, Lcom/rrs/dravion/ui/DravionAppList;->pull:Lcom/rrs/dravion/ui/DravionPullRefresh;
+    if-eqz v1, :empty_schedule
+    invoke-virtual {v1}, Lcom/rrs/dravion/ui/DravionPullRefresh;->showLoadingOnly()V
+    iget-object v1, v0, Lcom/rrs/dravion/ui/DravionAppList;->loading:Landroid/widget/ProgressBar;
+    if-eqz v1, :empty_schedule
+    const/16 v2, 0x8
+    invoke-virtual {v1, v2}, Landroid/view/View;->setVisibility(I)V
+    :empty_schedule
+    const-wide/16 v1, 0x2bc
+    invoke-direct {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAppList;->scheduleEmptyCheck(J)V
+    :empty_check_done
     :try_end_fd
     .catchall {:try_start_f4 .. :try_end_fd} :catchall_101
 
@@ -1942,11 +2147,35 @@
     if-gez p0, :lo_ok
     const/4 p0, 0x0
     :lo_ok
-    const/4 v0, 0x7
+    const/4 v0, 0x5
     if-le p0, v0, :hi_ok
     const/4 p0, 0x0
     :hi_ok
+    const/4 v0, 0x0
+    sput-boolean v0, Lcom/rrs/dravion/ui/DravionAppList;->sExtraErrLogged:Z
     sput p0, Lcom/rrs/dravion/ui/DravionAppList;->sExtraFilter:I
+    invoke-static {}, Lcom/rrs/dravion/ui/DravionAppList;->notifyInstances()V
+    return-void
+.end method
+
+.method public static getSortFilter()I
+    .registers 1
+    sget v0, Lcom/rrs/dravion/ui/DravionAppList;->sSortFilter:I
+    return v0
+.end method
+
+.method public static setSortFilter(I)V
+    .registers 2
+    if-gez p0, :lo_ok
+    const/4 p0, 0x0
+    :lo_ok
+    const/4 v0, 0x2
+    if-le p0, v0, :hi_ok
+    const/4 p0, 0x0
+    :hi_ok
+    const/4 v0, 0x0
+    sput-boolean v0, Lcom/rrs/dravion/ui/DravionAppList;->sSortErrLogged:Z
+    sput p0, Lcom/rrs/dravion/ui/DravionAppList;->sSortFilter:I
     invoke-static {}, Lcom/rrs/dravion/ui/DravionAppList;->notifyInstances()V
     return-void
 .end method
@@ -1970,8 +2199,8 @@
     .registers 6
     sget v0, Lcom/rrs/dravion/ui/DravionAppList;->sExtraFilter:I
     if-eqz v0, :yes
-    const/4 v1, 0x6
-    if-ge v0, v1, :yes
+    const/4 v1, 0x5
+    if-gt v0, v1, :yes
     :try_start
     const/4 v1, 0x2
     if-gt v0, v1, :hz
@@ -2016,9 +2245,17 @@
     const/4 v0, 0x1
     return v0
     :catch
-    move-exception v0
+    move-exception v1
+    # Fix163: was a silent catchall returning yes, so a broken
+    # field read looked exactly like "filter does nothing".
+    sget-boolean v0, Lcom/rrs/dravion/ui/DravionAppList;->sExtraErrLogged:Z
+    if-nez v0, :yes
     const/4 v0, 0x1
-    return v0
+    sput-boolean v0, Lcom/rrs/dravion/ui/DravionAppList;->sExtraErrLogged:Z
+    const-string v2, "Dravion"
+    const-string v3, "matchesExtra failed, showing app"
+    invoke-static {v2, v3, v1}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+    goto :yes
     :no
     const/4 v0, 0x0
     return v0
@@ -2027,25 +2264,79 @@
 .method public static sortExtra(Ljava/util/List;)V
     .registers 4
     if-eqz p0, :done
-    sget v0, Lcom/rrs/dravion/ui/DravionAppList;->sExtraFilter:I
-    const/4 v1, 0x6
-    if-lt v0, v1, :done
     :try_start
+    sget v0, Lcom/rrs/dravion/ui/DravionAppList;->sSortFilter:I
     new-instance v1, Lcom/rrs/dravion/ui/DravionAppList$7;
-    const/4 v2, 0x7
-    if-ne v0, v2, :az
-    const/4 v2, 0x1
-    goto :mk
-    :az
-    const/4 v2, 0x0
-    :mk
-    invoke-direct {v1, v2}, Lcom/rrs/dravion/ui/DravionAppList$7;-><init>(Z)V
+    invoke-direct {v1, v0}, Lcom/rrs/dravion/ui/DravionAppList$7;-><init>(I)V
     invoke-static {p0, v1}, Ljava/util/Collections;->sort(Ljava/util/List;Ljava/util/Comparator;)V
     :try_end
     .catchall {:try_start .. :try_end} :catch
     goto :done
     :catch
     move-exception v0
+    # Fix163: was a silent catchall; a comparator failure now
+    # logs once per sort change instead of looking like no-op.
+    sget-boolean v1, Lcom/rrs/dravion/ui/DravionAppList;->sSortErrLogged:Z
+    if-nez v1, :done
+    const/4 v1, 0x1
+    sput-boolean v1, Lcom/rrs/dravion/ui/DravionAppList;->sSortErrLogged:Z
+    const-string v1, "Dravion"
+    const-string v2, "sortExtra failed, list unsorted"
+    invoke-static {v1, v2, v0}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+    :done
+    return-void
+.end method
+
+# Fix163: diagnostics proof that an applied filter actually
+# produced a result list. Deduped on (show, sort, count) so
+# search typing / refreshes do not spam the event log.
+.method public static logFilterResult(Landroid/content/Context;I)V
+    .registers 12
+    if-eqz p0, :done
+    sget v0, Lcom/rrs/dravion/ui/DravionAppList;->sExtraFilter:I
+    sget v1, Lcom/rrs/dravion/ui/DravionAppList;->sSortFilter:I
+    if-nez v0, :active
+    if-eqz v1, :done
+    :active
+    sget v2, Lcom/rrs/dravion/ui/DravionAppList;->sLastLogShow:I
+    if-ne v0, v2, :log_it
+    sget v2, Lcom/rrs/dravion/ui/DravionAppList;->sLastLogSort:I
+    if-ne v1, v2, :log_it
+    sget v2, Lcom/rrs/dravion/ui/DravionAppList;->sLastLogCount:I
+    if-eq p1, v2, :done
+    :log_it
+    sput v0, Lcom/rrs/dravion/ui/DravionAppList;->sLastLogShow:I
+    sput v1, Lcom/rrs/dravion/ui/DravionAppList;->sLastLogSort:I
+    sput p1, Lcom/rrs/dravion/ui/DravionAppList;->sLastLogCount:I
+    :try_start
+    new-instance v2, Ljava/lang/StringBuilder;
+    invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
+    const-string v3, "Filter result count="
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v2
+    invoke-virtual {v2, p1}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+    move-result-object v2
+    const-string v3, " show="
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v2
+    invoke-virtual {v2, v0}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+    move-result-object v2
+    const-string v3, " sort="
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v2
+    invoke-virtual {v2, v1}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+    move-result-object v2
+    invoke-virtual {v2}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v3
+    invoke-static {p0, v3}, Lcom/rrs/dravion/ui/DravionEventLog;->log(Landroid/content/Context;Ljava/lang/String;)V
+    :try_end
+    .catchall {:try_start .. :try_end} :catch
+    goto :done
+    :catch
+    move-exception v0
+    const-string v1, "Dravion"
+    const-string v2, "filter result log failed"
+    invoke-static {v1, v2, v0}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
     :done
     return-void
 .end method
@@ -2424,37 +2715,256 @@
     return-object v1
 .end method
 
+# Fix170: pull-to-refresh reload. Runs the existing
+# ViewModel load again (installed apps re-queried, so newly
+# installed/removed apps update); the observer then
+# refreshes items with the saved search/filter/sort/view
+# state untouched. Main thread only (LiveData setValue).
+.method public static reloadNow(Landroid/app/Activity;)Z
+    .registers 8
+    const/4 v0, 0x0
+    if-eqz p0, :done
+    sget-object v1, Lcom/rrs/dravion/ui/DravionAppList;->INSTANCES:Ljava/util/List;
+    monitor-enter v1
+    :try_start
+    invoke-interface {v1}, Ljava/util/List;->iterator()Ljava/util/Iterator;
+    move-result-object v2
+    :loop
+    invoke-interface {v2}, Ljava/util/Iterator;->hasNext()Z
+    move-result v3
+    if-eqz v3, :not_found
+    invoke-interface {v2}, Ljava/util/Iterator;->next()Ljava/lang/Object;
+    move-result-object v3
+    check-cast v3, Lcom/rrs/dravion/ui/DravionAppList;
+    iget-object v4, v3, Lcom/rrs/dravion/ui/DravionAppList;->activity:Landroid/app/Activity;
+    if-ne v4, p0, :loop
+    iget-object v4, v3, Lcom/rrs/dravion/ui/DravionAppList;->viewModel:Ljava/lang/Object;
+    if-eqz v4, :not_found
+    invoke-virtual {v4}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
+    move-result-object v5
+    const-string v6, "d"
+    const/4 v7, 0x0
+    new-array v7, v7, [Ljava/lang/Class;
+    invoke-virtual {v5, v6, v7}, Ljava/lang/Class;->getMethod(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;
+    move-result-object v5
+    const/4 v6, 0x0
+    new-array v6, v6, [Ljava/lang/Object;
+    invoke-virtual {v5, v4, v6}, Ljava/lang/reflect/Method;->invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;
+    const/4 v0, 0x1
+    goto :unlock
+    :not_found
+    :unlock
+    monitor-exit v1
+    :try_end
+    .catchall {:try_start .. :try_end} :catch
+    goto :done
+    :catch
+    move-exception v2
+    :try2_start
+    monitor-exit v1
+    :try2_end
+    .catchall {:try2_start .. :try2_end} :catch2
+    goto :log
+    :catch2
+    move-exception v3
+    :log
+    const-string v3, "Dravion"
+    const-string v4, "Pull refresh reload failed"
+    invoke-static {v3, v4, v2}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+    const/4 v0, 0x0
+    :done
+    return v0
+.end method
+
+.method private scheduleEmptyCheck(J)V
+    .registers 6
+    :try_start
+    # Fix172 empty-list cause: View.postDelayed on a detached
+    # grid is queued until attach, so the empty check could
+    # simply never run (tab switch / cold start) and the list
+    # stayed empty until a pull or tab switch. Main handler
+    # always runs.
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppList;->main:Landroid/os/Handler;
+    if-eqz v0, :done_try
+    new-instance v1, Lcom/rrs/dravion/ui/DravionAppList$10;
+    invoke-direct {v1, p0}, Lcom/rrs/dravion/ui/DravionAppList$10;-><init>(Lcom/rrs/dravion/ui/DravionAppList;)V
+    invoke-virtual {v0, v1, p1, p2}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
+    :done_try
+    :try_end
+    .catchall {:try_start .. :try_end} :catch
+    goto :done
+    :catch
+    move-exception v0
+    :done
+    return-void
+.end method
+
+# Fix171: list still empty after load wait -> reload with the
+# pill showing. Bounded retries so a genuinely empty result
+# ends with the empty text, not a reload loop.
+.method private checkEmptyReload()V
+    .registers 6
+    :try_start
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppList;->allItems:Ljava/util/List;
+    if-eqz v0, :rebind
+    invoke-interface {v0}, Ljava/util/List;->isEmpty()Z
+    move-result v0
+    if-eqz v0, :show_now
+    :rebind
+    # Fix172: if the first bind failed (viewModel null / not
+    # observing) reloadNow could only fail and retries gave
+    # up empty. Rebind the observer before reloading.
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppList;->viewModel:Ljava/lang/Object;
+    if-nez v0, :retry_count
+    invoke-direct {p0}, Lcom/rrs/dravion/ui/DravionAppList;->bindViewModel()V
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppList;->allItems:Ljava/util/List;
+    if-eqz v0, :retry_count
+    invoke-interface {v0}, Ljava/util/List;->isEmpty()Z
+    move-result v0
+    if-nez v0, :retry_count
+    :show_now
+    invoke-direct {p0}, Lcom/rrs/dravion/ui/DravionAppList;->refreshFilter()V
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppList;->pull:Lcom/rrs/dravion/ui/DravionPullRefresh;
+    if-eqz v0, :done_try
+    invoke-virtual {v0}, Lcom/rrs/dravion/ui/DravionPullRefresh;->finishIfLoadingOnly()V
+    goto :done_try
+    :retry_count
+    iget v0, p0, Lcom/rrs/dravion/ui/DravionAppList;->emptyRetries:I
+    const/4 v1, 0x3
+    if-ge v0, v1, :give_up
+    add-int/lit8 v0, v0, 0x1
+    iput v0, p0, Lcom/rrs/dravion/ui/DravionAppList;->emptyRetries:I
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppList;->activity:Landroid/app/Activity;
+    const-string v1, "App List empty after load, reloading"
+    invoke-static {v0, v1}, Lcom/rrs/dravion/ui/DravionEventLog;->log(Landroid/content/Context;Ljava/lang/String;)V
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppList;->pull:Lcom/rrs/dravion/ui/DravionPullRefresh;
+    if-eqz v0, :reload_direct
+    invoke-virtual {v0}, Lcom/rrs/dravion/ui/DravionPullRefresh;->forceReload()V
+    # if that load was ignored (one already running), check
+    # again instead of staying empty (bounded by retries)
+    const-wide/16 v1, 0x320
+    invoke-direct {p0, v1, v2}, Lcom/rrs/dravion/ui/DravionAppList;->scheduleEmptyCheck(J)V
+    goto :done_try
+    :reload_direct
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppList;->activity:Landroid/app/Activity;
+    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionAppList;->reloadNow(Landroid/app/Activity;)Z
+    goto :done_try
+    :give_up
+    const/4 v0, 0x1
+    sput-boolean v0, Lcom/rrs/dravion/ui/DravionAppList;->sHasLoaded:Z
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionAppList;->pull:Lcom/rrs/dravion/ui/DravionPullRefresh;
+    if-eqz v0, :give_up_refresh
+    invoke-virtual {v0}, Lcom/rrs/dravion/ui/DravionPullRefresh;->finishIfLoadingOnly()V
+    :give_up_refresh
+    invoke-direct {p0}, Lcom/rrs/dravion/ui/DravionAppList;->refreshFilter()V
+    :done_try
+    :try_end
+    .catchall {:try_start .. :try_end} :catch
+    goto :done
+    :catch
+    move-exception v0
+    :done
+    return-void
+.end method
+
 .method private updateItems(Ljava/lang/Object;)V
-    .registers 5
+    .registers 10
 
     .line 282
     instance-of v0, p1, Ljava/util/List;
-
     if-nez v0, :cond_5
-
     return-void
-
-    .line 283
     :cond_5
+    # Fix172: replace, never append; one row per package
+    # (loader also dedupes; this guards any other delivery).
     new-instance v0, Ljava/util/ArrayList;
-
+    invoke-direct {v0}, Ljava/util/ArrayList;-><init>()V
+    new-instance v3, Ljava/util/HashSet;
+    invoke-direct {v3}, Ljava/util/HashSet;-><init>()V
     check-cast p1, Ljava/util/List;
-
-    invoke-direct {v0, p1}, Ljava/util/ArrayList;-><init>(Ljava/util/Collection;)V
-
+    invoke-interface {p1}, Ljava/util/List;->iterator()Ljava/util/Iterator;
+    move-result-object p1
+    :dedupe_loop
+    invoke-interface {p1}, Ljava/util/Iterator;->hasNext()Z
+    move-result v4
+    if-eqz v4, :dedupe_done
+    invoke-interface {p1}, Ljava/util/Iterator;->next()Ljava/lang/Object;
+    move-result-object v4
+    :try_dedupe
+    const-string v5, "b"
+    invoke-static {v4, v5}, Lcom/rrs/dravion/ui/DravionAppList;->getField(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/Object;
+    move-result-object v5
+    invoke-static {v5}, Ljava/lang/String;->valueOf(Ljava/lang/Object;)Ljava/lang/String;
+    move-result-object v5
+    invoke-virtual {v3, v5}, Ljava/util/HashSet;->add(Ljava/lang/Object;)Z
+    move-result v5
+    if-eqz v5, :dedupe_loop
+    :try_dedupe_end
+    .catchall {:try_dedupe .. :try_dedupe_end} :catch_dedupe
+    goto :dedupe_add
+    :catch_dedupe
+    move-exception v5
+    # Fix174: field-read failure skips the row; the old
+    # catch added it anyway, bypassing dedupe entirely.
+    goto :dedupe_loop
+    :dedupe_add
+    invoke-virtual {v0, v4}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z
+    goto :dedupe_loop
+    :dedupe_done
+    # Fix173: an empty delivery must never replace a
+    # non-empty list (duplicate-then-empty sequence after
+    # returning from a category page). Keep showing the
+    # current apps; only a genuinely empty current list
+    # goes through the empty/reload path below.
+    invoke-interface {v0}, Ljava/util/List;->isEmpty()Z
+    move-result v1
+    if-eqz v1, :replace_items
+    iget-object v1, p0, Lcom/rrs/dravion/ui/DravionAppList;->allItems:Ljava/util/List;
+    if-eqz v1, :replace_items
+    invoke-interface {v1}, Ljava/util/List;->isEmpty()Z
+    move-result v1
+    if-nez v1, :replace_items
+    const-string v1, "Empty delivery ignored, keeping current apps"
+    iget-object v2, p0, Lcom/rrs/dravion/ui/DravionAppList;->activity:Landroid/app/Activity;
+    invoke-static {v2, v1}, Lcom/rrs/dravion/ui/DravionEventLog;->log(Landroid/content/Context;Ljava/lang/String;)V
+    invoke-direct {p0}, Lcom/rrs/dravion/ui/DravionAppList;->refreshFilter()V
+    return-void
+    :replace_items
     iput-object v0, p0, Lcom/rrs/dravion/ui/DravionAppList;->allItems:Ljava/util/List;
     sput-object v0, Lcom/rrs/dravion/ui/DravionAppList;->sCachedItems:Ljava/util/List;
+    invoke-interface {v0}, Ljava/util/List;->isEmpty()Z
+    move-result v1
+    if-nez v1, :empty_delivery
     const/4 v1, 0x1
     sput-boolean v1, Lcom/rrs/dravion/ui/DravionAppList;->sHasLoaded:Z
+    const/4 v1, 0x0
+    iput v1, p0, Lcom/rrs/dravion/ui/DravionAppList;->emptyRetries:I
     iget-object v1, p0, Lcom/rrs/dravion/ui/DravionAppList;->loading:Landroid/widget/ProgressBar;
     if-eqz v1, :loading_hidden
     const/16 v2, 0x8
     invoke-virtual {v1, v2}, Landroid/view/View;->setVisibility(I)V
     :loading_hidden
-
-    .line 284
+    # Fix171: first-load pill finishes with tick + fade. During
+    # a pull/programmatic reload this is a no-op; reloadNow
+    # finishes the pill itself.
+    iget-object v1, p0, Lcom/rrs/dravion/ui/DravionAppList;->pull:Lcom/rrs/dravion/ui/DravionPullRefresh;
+    if-eqz v1, :refresh
+    invoke-virtual {v1}, Lcom/rrs/dravion/ui/DravionPullRefresh;->finishIfLoadingOnly()V
+    goto :refresh
+    :empty_delivery
+    # Fix171: an empty delivery is not "loaded": keep the pill
+    # showing, keep the empty text hidden, and reload (bounded
+    # retries in checkEmptyReload). Installed launcher apps are
+    # never genuinely zero on a real phone.
+    const/4 v1, 0x0
+    sput-boolean v1, Lcom/rrs/dravion/ui/DravionAppList;->sHasLoaded:Z
+    iget-object v1, p0, Lcom/rrs/dravion/ui/DravionAppList;->pull:Lcom/rrs/dravion/ui/DravionPullRefresh;
+    if-eqz v1, :empty_schedule
+    invoke-virtual {v1}, Lcom/rrs/dravion/ui/DravionPullRefresh;->showLoadingOnly()V
+    :empty_schedule
+    const-wide/16 v1, 0x320
+    invoke-direct {p0, v1, v2}, Lcom/rrs/dravion/ui/DravionAppList;->scheduleEmptyCheck(J)V
+    :refresh
     invoke-direct {p0}, Lcom/rrs/dravion/ui/DravionAppList;->refreshFilter()V
-
-    .line 285
     return-void
 .end method

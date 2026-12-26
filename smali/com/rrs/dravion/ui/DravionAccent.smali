@@ -50,7 +50,7 @@
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->prefs(Landroid/content/Context;)Landroid/content/SharedPreferences;
     move-result-object v0
     const-string v1, "dr_accent_custom"
-    const v2, -0x83b201
+    const v2, -0x5400e7    # Fix192 default colour #ABFF19
     invoke-interface {v0, v1, v2}, Landroid/content/SharedPreferences;->getInt(Ljava/lang/String;I)I
     move-result v0
     return v0
@@ -254,6 +254,13 @@
     sput v3, Lcom/rrs/dravion/ui/DravionAccent;->palVariant:I
     goto :store_key
     :theme
+    # Fix125: preset palette from table, not old activity theme.
+    # Live retint after a pick runs in the OLD activity whose theme
+    # still resolves lime, so attr-resolved palette was lime->lime
+    # and the pick looked dead until/if recreate overlays landed.
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionAccent;->presetPalette(Landroid/content/Context;)Z
+    move-result v1
+    if-nez v1, :store_key
     const-string v1, "colorPrimary"
     const/4 v2, 0x0
     const v3, -0xb09bd0
@@ -288,6 +295,147 @@
     sput-object v0, Lcom/rrs/dravion/ui/DravionAccent;->paletteKey:Ljava/lang/String;
     :done
     return-void
+.end method
+
+
+# Fix125: preset palette table mirroring Accent/AccentDark overlays.
+# Returns false for custom/dynamic so caller falls back to theme.
+.method private static presetPalette(Landroid/content/Context;)Z
+    .locals 8
+    if-eqz p0, :no
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->dynamic(Landroid/content/Context;)Z
+    move-result v0
+    if-nez v0, :no
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->accent(Landroid/content/Context;)Ljava/lang/String;
+    move-result-object v1
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->effectiveDark(Landroid/content/Context;)Z
+    move-result v2
+
+    const-string v0, "lime"
+    invoke-virtual {v0, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-eqz v0, :not_lime
+    if-nez v2, :lime_dark
+    const v3, -11574224
+    const v4, -12693467
+    const v5, -2234162
+    const v6, -3741541
+    const v7, -1
+    goto :store
+    :lime_dark
+    const v3, -4598125
+    const v4, -5979267
+    const v5, -13417185
+    const v6, -4598125
+    const v7, -14997483
+    goto :store
+    :not_lime
+    const-string v0, "blue"
+    invoke-virtual {v0, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-eqz v0, :not_blue
+    if-nez v2, :blue_dark
+    const v3, -15374912
+    const v4, -15906911
+    const v5, -2693899
+    const v6, -4464901
+    const v7, -1
+    goto :store
+    :blue_dark
+    const v3, -7288071
+    const v4, -10177034
+    const v5, -14861738
+    const v6, -7288071
+    const v7, -16047816
+    goto :store
+    :not_blue
+    const-string v0, "teal"
+    invoke-virtual {v0, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-eqz v0, :not_teal
+    if-nez v2, :teal_dark
+    const v3, -16746133
+    const v4, -16750244
+    const v5, -3348254
+    const v6, -5054501
+    const v7, -1
+    goto :store
+    :teal_dark
+    const v3, -8336444
+    const v4, -11684180
+    const v5, -15253446
+    const v6, -8336444
+    const v7, -16375009
+    goto :store
+    :not_teal
+    const-string v0, "purple"
+    invoke-virtual {v0, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-eqz v0, :not_purple
+    if-nez v2, :purple_dark
+    const v3, -10011977
+    const v4, -11457112
+    const v5, -1844746
+    const v6, -3029783
+    const v7, -1
+    goto :store
+    :purple_dark
+    const v3, -5005861
+    const v4, -6982195
+    const v5, -13161902
+    const v6, -5005861
+    const v7, -14413753
+    goto :store
+    :not_purple
+    const-string v0, "pink"
+    invoke-virtual {v0, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-eqz v0, :not_pink
+    if-nez v2, :pink_dark
+    const v3, -4056997
+    const v4, -5434281
+    const v5, -469021
+    const v6, -476208
+    const v7, -1
+    goto :store
+    :pink_dark
+    const v3, -749647
+    const v4, -1023342
+    const v5, -11393990
+    const v6, -749647
+    const v7, -12776930
+    goto :store
+    :not_pink
+    const-string v0, "orange"
+    invoke-virtual {v0, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-eqz v0, :not_orange
+    if-nez v2, :orange_dark
+    const v3, -1683200
+    const v4, -4246004
+    const v5, -269357
+    const v6, -13124
+    const v7, -1
+    goto :store
+    :orange_dark
+    const v3, -18611
+    const v4, -22746
+    const v5, -11258854
+    const v6, -18611
+    const v7, -12967936
+    goto :store
+    :not_orange
+    :no
+    const/4 v0, 0x0
+    return v0
+    :store
+    sput v3, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    sput v4, Lcom/rrs/dravion/ui/DravionAccent;->palVariant:I
+    sput v5, Lcom/rrs/dravion/ui/DravionAccent;->palContainer:I
+    sput v6, Lcom/rrs/dravion/ui/DravionAccent;->palPale:I
+    sput v7, Lcom/rrs/dravion/ui/DravionAccent;->palOnPrimary:I
+    const/4 v0, 0x1
+    return v0
 .end method
 
 .method public static primary(Landroid/content/Context;)I
@@ -548,6 +696,515 @@
     or-int v0, v0, v2
     return v0
     :alpha_done
+    # Fix130: surface colours follow accent. Card/dock/window/inner/
+    # outline base + every preset surface map to a blend of the
+    # current primary (same ratios as accent overlays), bg mode only.
+    if-nez p2, :fx130_surface_done
+    const v1, -16316410
+    if-ne p1, v1, :fx130_s0_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -16777216
+    const v2, 0x3d4ccccd
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s0_next
+    const v1, -15460336
+    if-ne p1, v1, :fx130_s1_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -16777216
+    const v2, 0x3dcccccd
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s1_next
+    const v1, -14932191
+    if-ne p1, v1, :fx130_s2_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -15723763
+    const v2, 0x3de147ae
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s2_next
+    const v1, -14801639
+    if-ne p1, v1, :fx130_s3_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -15723763
+    const v2, 0x3de147ae
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s3_next
+    const v1, -14801113
+    if-ne p1, v1, :fx130_s4_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -15723763
+    const v2, 0x3de147ae
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s4_next
+    const v1, -14540252
+    if-ne p1, v1, :fx130_s5_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -15723763
+    const v2, 0x3de147ae
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s5_next
+    const v1, -14536662
+    if-ne p1, v1, :fx130_s6_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -15723763
+    const v2, 0x3e23d70a
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s6_next
+    const v1, -14472675
+    if-ne p1, v1, :fx130_s7_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -15723763
+    const v2, 0x3e23d70a
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s7_next
+    const v1, -14405581
+    if-ne p1, v1, :fx130_s8_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -15723763
+    const v2, 0x3e23d70a
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s8_next
+    const v1, -14081761
+    if-ne p1, v1, :fx130_s9_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -15723763
+    const v2, 0x3de147ae
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s9_next
+    const v1, -14015212
+    if-ne p1, v1, :fx130_s10_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -15723763
+    const v2, 0x3de147ae
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s10_next
+    const v1, -14014162
+    if-ne p1, v1, :fx130_s11_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -15723763
+    const v2, 0x3e23d70a
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s11_next
+    const v1, -13942983
+    if-ne p1, v1, :fx130_s12_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -15723763
+    const v2, 0x3e75c28f
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s12_next
+    const v1, -13748186
+    if-ne p1, v1, :fx130_s13_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -15723763
+    const v2, 0x3e75c28f
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s13_next
+    const v1, -13680826
+    if-ne p1, v1, :fx130_s14_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -15723763
+    const v2, 0x3e75c28f
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s14_next
+    const v1, -13359321
+    if-ne p1, v1, :fx130_s15_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -15723763
+    const v2, 0x3e23d70a
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s15_next
+    const v1, -13226729
+    if-ne p1, v1, :fx130_s16_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -15723763
+    const v2, 0x3e23d70a
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s16_next
+    const v1, -13159362
+    if-ne p1, v1, :fx130_s17_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -15723763
+    const v2, 0x3e75c28f
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s17_next
+    const v1, -12425633
+    if-ne p1, v1, :fx130_s18_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -15723763
+    const v2, 0x3ee66666
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s18_next
+    const v1, -12111564
+    if-ne p1, v1, :fx130_s19_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -15723763
+    const v2, 0x3e75c28f
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s19_next
+    const v1, -11978212
+    if-ne p1, v1, :fx130_s20_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -15723763
+    const v2, 0x3e75c28f
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s20_next
+    const v1, -11901577
+    if-ne p1, v1, :fx130_s21_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -15723763
+    const v2, 0x3ee66666
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s21_next
+    const v1, -10923670
+    if-ne p1, v1, :fx130_s22_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -15723763
+    const v2, 0x3ee66666
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s22_next
+    const v1, -9733540
+    if-ne p1, v1, :fx130_s23_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -15723763
+    const v2, 0x3ee66666
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s23_next
+    const v1, -8959145
+    if-ne p1, v1, :fx130_s24_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -15723763
+    const v2, 0x3ee66666
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s24_next
+    const v1, -8626902
+    if-ne p1, v1, :fx130_s25_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -15723763
+    const v2, 0x3ee66666
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s25_next
+    const v1, -5844789
+    if-ne p1, v1, :fx130_s26_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -1
+    const v2, 0x3eb33333
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s26_next
+    const v1, -5387799
+    if-ne p1, v1, :fx130_s27_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -1
+    const v2, 0x3eb33333
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s27_next
+    const v1, -3879754
+    if-ne p1, v1, :fx130_s28_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -1
+    const v2, 0x3eb33333
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s28_next
+    const v1, -3491098
+    if-ne p1, v1, :fx130_s29_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -1
+    const v2, 0x3eb33333
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s29_next
+    const v1, -2167060
+    if-ne p1, v1, :fx130_s30_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -1
+    const v2, 0x3e051eb8
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s30_next
+    const v1, -1971209
+    if-ne p1, v1, :fx130_s31_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -1
+    const v2, 0x3e051eb8
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s31_next
+    const v1, -1641744
+    if-ne p1, v1, :fx130_s32_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -1
+    const v2, 0x3dcccccd
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s32_next
+    const v1, -1577509
+    if-ne p1, v1, :fx130_s33_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -1
+    const v2, 0x3e051eb8
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s33_next
+    const v1, -1511175
+    if-ne p1, v1, :fx130_s34_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -1
+    const v2, 0x3dcccccd
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s34_next
+    const v1, -1446944
+    if-ne p1, v1, :fx130_s35_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -1
+    const v2, 0x3dcccccd
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s35_next
+    const v1, -1397050
+    if-ne p1, v1, :fx130_s36_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -1
+    const v2, 0x3eb33333
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s36_next
+    const v1, -1317386
+    if-ne p1, v1, :fx130_s37_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -1
+    const v2, 0x3e051eb8
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s37_next
+    const v1, -988168
+    if-ne p1, v1, :fx130_s38_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -1
+    const v2, 0x3dcccccd
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s38_next
+    const v1, -985098
+    if-ne p1, v1, :fx130_s39_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -1
+    const v2, 0x3d75c28f
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s39_next
+    const v1, -919813
+    if-ne p1, v1, :fx130_s40_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -1
+    const v2, 0x3d75c28f
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s40_next
+    const v1, -789012
+    if-ne p1, v1, :fx130_s41_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -1
+    const v2, 0x3d75c28f
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s41_next
+    const v1, -605530
+    if-ne p1, v1, :fx130_s42_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -1
+    const v2, 0x3eb33333
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s42_next
+    const v1, -592901
+    if-ne p1, v1, :fx130_s43_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -1
+    const v2, 0x3d75c28f
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s43_next
+    const v1, -531990
+    if-ne p1, v1, :fx130_s44_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -1
+    const v2, 0x3e051eb8
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s44_next
+    const v1, -525317
+    if-ne p1, v1, :fx130_s45_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -1
+    const v2, 0x3cf5c28f
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s45_next
+    const v1, -460035
+    if-ne p1, v1, :fx130_s46_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -1
+    const v2, 0x3cf5c28f
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s46_next
+    const v1, -399121
+    if-ne p1, v1, :fx130_s47_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -1
+    const v2, 0x3dcccccd
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s47_next
+    const v1, -329219
+    if-ne p1, v1, :fx130_s48_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -1
+    const v2, 0x3cf5c28f
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s48_next
+    const v1, -265739
+    if-ne p1, v1, :fx130_s49_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -1
+    const v2, 0x3d75c28f
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s49_next
+    const v1, -202530
+    if-ne p1, v1, :fx130_s50_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -1
+    const v2, 0x3e051eb8
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s50_next
+    const v1, -200986
+    if-ne p1, v1, :fx130_s51_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -1
+    const v2, 0x3dcccccd
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s51_next
+    const v1, -197126
+    if-ne p1, v1, :fx130_s52_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -1
+    const v2, 0x3cf5c28f
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s52_next
+    const v1, -132870
+    if-ne p1, v1, :fx130_s53_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -1
+    const v2, 0x3cf5c28f
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s53_next
+    const v1, -68112
+    if-ne p1, v1, :fx130_s54_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -1
+    const v2, 0x3d75c28f
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s54_next
+    const v1, -66825
+    if-ne p1, v1, :fx130_s55_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    const v1, -1
+    const v2, 0x3cf5c28f
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :fx130_s55_next
+    :fx130_surface_done
     sget-boolean v0, Lcom/rrs/dravion/ui/DravionAccent;->palDark:Z
     if-eqz v0, :light
     # Dark base: primary B9D693, variant A4C37D, sage 33451F / onPrimary 1B2815
@@ -601,6 +1258,235 @@
     if-eqz p2, :unchanged
     sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palOnPrimary:I
     return v0
+    # Fix127: map EVERY preset palette onto the current one.
+    # Before, only the lime base mapped, so picking Blue then
+    # Pink left blue surfaces if recreate/overlay lagged and
+    # the picker looked dead. Mode: 0 bg, 1 text, 2 tint.
+    const v1, -14997483
+    if-ne p1, v1, :fx127_lime_dark_o_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palOnPrimary:I
+    return v0
+    :fx127_lime_dark_o_next
+    const v1, -15374912
+    if-ne p1, v1, :fx127_blue_light_p_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    return v0
+    :fx127_blue_light_p_next
+    const v1, -15906911
+    if-ne p1, v1, :fx127_blue_light_v_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palVariant:I
+    return v0
+    :fx127_blue_light_v_next
+    const v1, -2693899
+    if-ne p1, v1, :fx127_blue_light_c_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palContainer:I
+    return v0
+    :fx127_blue_light_c_next
+    const v1, -4464901
+    if-ne p1, v1, :fx127_blue_light_pa_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPale:I
+    return v0
+    :fx127_blue_light_pa_next
+    const v1, -7288071
+    if-ne p1, v1, :fx127_blue_dark_p_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    return v0
+    :fx127_blue_dark_p_next
+    const v1, -10177034
+    if-ne p1, v1, :fx127_blue_dark_v_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palVariant:I
+    return v0
+    :fx127_blue_dark_v_next
+    const v1, -14861738
+    if-ne p1, v1, :fx127_blue_dark_c_next
+    if-eqz p2, :fx127_blue_dark_c_bg
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palOnPrimary:I
+    return v0
+    :fx127_blue_dark_c_bg
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palContainer:I
+    return v0
+    :fx127_blue_dark_c_next
+    const v1, -16047816
+    if-ne p1, v1, :fx127_blue_dark_o_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palOnPrimary:I
+    return v0
+    :fx127_blue_dark_o_next
+    const v1, -16746133
+    if-ne p1, v1, :fx127_teal_light_p_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    return v0
+    :fx127_teal_light_p_next
+    const v1, -16750244
+    if-ne p1, v1, :fx127_teal_light_v_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palVariant:I
+    return v0
+    :fx127_teal_light_v_next
+    const v1, -3348254
+    if-ne p1, v1, :fx127_teal_light_c_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palContainer:I
+    return v0
+    :fx127_teal_light_c_next
+    const v1, -5054501
+    if-ne p1, v1, :fx127_teal_light_pa_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPale:I
+    return v0
+    :fx127_teal_light_pa_next
+    const v1, -8336444
+    if-ne p1, v1, :fx127_teal_dark_p_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    return v0
+    :fx127_teal_dark_p_next
+    const v1, -11684180
+    if-ne p1, v1, :fx127_teal_dark_v_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palVariant:I
+    return v0
+    :fx127_teal_dark_v_next
+    const v1, -15253446
+    if-ne p1, v1, :fx127_teal_dark_c_next
+    if-eqz p2, :fx127_teal_dark_c_bg
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palOnPrimary:I
+    return v0
+    :fx127_teal_dark_c_bg
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palContainer:I
+    return v0
+    :fx127_teal_dark_c_next
+    const v1, -16375009
+    if-ne p1, v1, :fx127_teal_dark_o_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palOnPrimary:I
+    return v0
+    :fx127_teal_dark_o_next
+    const v1, -10011977
+    if-ne p1, v1, :fx127_purple_light_p_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    return v0
+    :fx127_purple_light_p_next
+    const v1, -11457112
+    if-ne p1, v1, :fx127_purple_light_v_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palVariant:I
+    return v0
+    :fx127_purple_light_v_next
+    const v1, -1844746
+    if-ne p1, v1, :fx127_purple_light_c_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palContainer:I
+    return v0
+    :fx127_purple_light_c_next
+    const v1, -3029783
+    if-ne p1, v1, :fx127_purple_light_pa_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPale:I
+    return v0
+    :fx127_purple_light_pa_next
+    const v1, -5005861
+    if-ne p1, v1, :fx127_purple_dark_p_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    return v0
+    :fx127_purple_dark_p_next
+    const v1, -6982195
+    if-ne p1, v1, :fx127_purple_dark_v_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palVariant:I
+    return v0
+    :fx127_purple_dark_v_next
+    const v1, -13161902
+    if-ne p1, v1, :fx127_purple_dark_c_next
+    if-eqz p2, :fx127_purple_dark_c_bg
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palOnPrimary:I
+    return v0
+    :fx127_purple_dark_c_bg
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palContainer:I
+    return v0
+    :fx127_purple_dark_c_next
+    const v1, -14413753
+    if-ne p1, v1, :fx127_purple_dark_o_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palOnPrimary:I
+    return v0
+    :fx127_purple_dark_o_next
+    const v1, -4056997
+    if-ne p1, v1, :fx127_pink_light_p_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    return v0
+    :fx127_pink_light_p_next
+    const v1, -5434281
+    if-ne p1, v1, :fx127_pink_light_v_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palVariant:I
+    return v0
+    :fx127_pink_light_v_next
+    const v1, -469021
+    if-ne p1, v1, :fx127_pink_light_c_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palContainer:I
+    return v0
+    :fx127_pink_light_c_next
+    const v1, -476208
+    if-ne p1, v1, :fx127_pink_light_pa_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPale:I
+    return v0
+    :fx127_pink_light_pa_next
+    const v1, -749647
+    if-ne p1, v1, :fx127_pink_dark_p_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    return v0
+    :fx127_pink_dark_p_next
+    const v1, -1023342
+    if-ne p1, v1, :fx127_pink_dark_v_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palVariant:I
+    return v0
+    :fx127_pink_dark_v_next
+    const v1, -11393990
+    if-ne p1, v1, :fx127_pink_dark_c_next
+    if-eqz p2, :fx127_pink_dark_c_bg
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palOnPrimary:I
+    return v0
+    :fx127_pink_dark_c_bg
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palContainer:I
+    return v0
+    :fx127_pink_dark_c_next
+    const v1, -12776930
+    if-ne p1, v1, :fx127_pink_dark_o_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palOnPrimary:I
+    return v0
+    :fx127_pink_dark_o_next
+    const v1, -1683200
+    if-ne p1, v1, :fx127_orange_light_p_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    return v0
+    :fx127_orange_light_p_next
+    const v1, -4246004
+    if-ne p1, v1, :fx127_orange_light_v_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palVariant:I
+    return v0
+    :fx127_orange_light_v_next
+    const v1, -269357
+    if-ne p1, v1, :fx127_orange_light_c_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palContainer:I
+    return v0
+    :fx127_orange_light_c_next
+    const v1, -13124
+    if-ne p1, v1, :fx127_orange_light_pa_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPale:I
+    return v0
+    :fx127_orange_light_pa_next
+    const v1, -18611
+    if-ne p1, v1, :fx127_orange_dark_p_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palPrimary:I
+    return v0
+    :fx127_orange_dark_p_next
+    const v1, -22746
+    if-ne p1, v1, :fx127_orange_dark_v_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palVariant:I
+    return v0
+    :fx127_orange_dark_v_next
+    const v1, -11258854
+    if-ne p1, v1, :fx127_orange_dark_c_next
+    if-eqz p2, :fx127_orange_dark_c_bg
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palOnPrimary:I
+    return v0
+    :fx127_orange_dark_c_bg
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palContainer:I
+    return v0
+    :fx127_orange_dark_c_next
+    const v1, -12967936
+    if-ne p1, v1, :fx127_orange_dark_o_next
+    sget v0, Lcom/rrs/dravion/ui/DravionAccent;->palOnPrimary:I
+    return v0
+    :fx127_orange_dark_o_next
     :unchanged
     return p1
 .end method
@@ -710,14 +1596,55 @@
     check-cast p1, Landroid/graphics/drawable/GradientDrawable;
     invoke-virtual {p1}, Landroid/graphics/drawable/GradientDrawable;->getColor()Landroid/content/res/ColorStateList;
     move-result-object v0
-    if-eqz v0, :stroke_part
+    if-eqz v0, :gradient_part
     invoke-virtual {v0}, Landroid/content/res/ColorStateList;->getDefaultColor()I
     move-result v1
     const/4 v2, 0x0
     invoke-static {p0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->mapColor(Landroid/content/Context;II)I
     move-result v2
-    if-eq v1, v2, :stroke_part
+    if-eq v1, v2, :gradient_part
     invoke-virtual {p1, v2}, Landroid/graphics/drawable/GradientDrawable;->setColor(I)V
+    :gradient_part
+    # Fix133: gradient fills (slider progress track) have no solid
+    # colour, so they stayed olive under a custom blue accent.
+    # Map each gradient stop; fixed hue-slider stops are not in
+    # any accent palette, so mapColor leaves them unchanged.
+    :try_grad_start
+    const-class v0, Landroid/graphics/drawable/GradientDrawable;
+    const-string v1, "getColors"
+    const/4 v2, 0x0
+    new-array v2, v2, [Ljava/lang/Class;
+    invoke-virtual {v0, v1, v2}, Ljava/lang/Class;->getMethod(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;
+    move-result-object v0
+    const/4 v1, 0x0
+    new-array v1, v1, [Ljava/lang/Object;
+    invoke-virtual {v0, p1, v1}, Ljava/lang/reflect/Method;->invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;
+    move-result-object v0
+    if-eqz v0, :stroke_part
+    check-cast v0, [I
+    array-length v1, v0
+    const/4 v2, 0x0
+    const/4 v3, 0x0
+    :grad_loop
+    if-ge v2, v1, :grad_done
+    aget v4, v0, v2
+    const/4 v5, 0x0
+    invoke-static {p0, v4, v5}, Lcom/rrs/dravion/ui/DravionAccent;->mapColor(Landroid/content/Context;II)I
+    move-result v5
+    if-eq v4, v5, :grad_next
+    aput v5, v0, v2
+    const/4 v3, 0x1
+    :grad_next
+    add-int/lit8 v2, v2, 0x1
+    goto :grad_loop
+    :grad_done
+    if-eqz v3, :stroke_part
+    invoke-virtual {p1, v0}, Landroid/graphics/drawable/GradientDrawable;->setColors([I)V
+    :try_grad_end
+    .catch Ljava/lang/Exception; {:try_grad_start .. :try_grad_end} :grad_catch
+    goto :stroke_part
+    :grad_catch
+    move-exception v0
     :stroke_part
     # Fix47: accent rim stroke has no public getter; read the stroke
     # paint reflectively, map its colour, re-apply with same width.
@@ -784,6 +1711,28 @@
     add-int/lit8 v1, v1, 0x1
     goto :layer_loop
     :check_inset
+    # Fix132: plain colour backgrounds bypassed retint too.
+    instance-of v0, p1, Landroid/graphics/drawable/ColorDrawable;
+    if-eqz v0, :check_inset2
+    check-cast p1, Landroid/graphics/drawable/ColorDrawable;
+    invoke-virtual {p1}, Landroid/graphics/drawable/ColorDrawable;->getColor()I
+    move-result v1
+    const/4 v2, 0x0
+    invoke-static {p0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->mapColor(Landroid/content/Context;II)I
+    move-result v2
+    if-eq v1, v2, :done
+    invoke-virtual {p1, v2}, Landroid/graphics/drawable/ColorDrawable;->setColor(I)V
+    goto :done
+    :check_inset2
+    # Fix133: ClipDrawable wraps the slider progress gradient.
+    instance-of v0, p1, Landroid/graphics/drawable/ClipDrawable;
+    if-eqz v0, :check_inset3
+    check-cast p1, Landroid/graphics/drawable/ClipDrawable;
+    invoke-virtual {p1}, Landroid/graphics/drawable/ClipDrawable;->getDrawable()Landroid/graphics/drawable/Drawable;
+    move-result-object v0
+    invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionAccent;->retintDrawable(Landroid/content/Context;Landroid/graphics/drawable/Drawable;)V
+    goto :done
+    :check_inset3
     instance-of v0, p1, Landroid/graphics/drawable/InsetDrawable;
     if-eqz v0, :done
     check-cast p1, Landroid/graphics/drawable/InsetDrawable;
@@ -877,9 +1826,15 @@
     .locals 2
     if-eqz p1, :done
     if-eqz p0, :done
-    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionAccent;->customActive(Landroid/content/Context;)Z
+    # Fix124: retint for preset accents too, not only custom. The
+    # overlay+recreate path is primary; this maps any lime-base
+    # surface that survived inflation onto the selected palette, so
+    # a picked preset/custom colour visibly applies everywhere even
+    # if an overlay or recreate is delayed. Dynamic ON = system
+    # palette wins, no retint.
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->dynamic(Landroid/content/Context;)Z
     move-result v0
-    if-eqz v0, :done
+    if-nez v0, :done
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionAccent;->ensurePalette(Landroid/content/Context;)V
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionAccent;->ensureAccentCircleIds(Landroid/content/Context;)V
     const/4 v0, 0x0
@@ -900,6 +1855,27 @@
     invoke-virtual {p1}, Landroid/view/View;->getBackground()Landroid/graphics/drawable/Drawable;
     move-result-object v0
     invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionAccent;->retintDrawable(Landroid/content/Context;Landroid/graphics/drawable/Drawable;)V
+    # Fix133: foreground drawables (XML ripples) retint too.
+    invoke-virtual {p1}, Landroid/view/View;->getForeground()Landroid/graphics/drawable/Drawable;
+    move-result-object v0
+    invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionAccent;->retintDrawable(Landroid/content/Context;Landroid/graphics/drawable/Drawable;)V
+    # Fix132: CardView surface is NOT a GradientDrawable background
+    # (RoundRectDrawable via cardBackgroundColor), so retintDrawable
+    # never touched it: Categories cards stayed pale green under a
+    # custom blue accent while header/dock (shape drawables) matched.
+    # Map the card colour state list like every other surface.
+    instance-of v0, p1, Landroidx/cardview/widget/CardView;
+    if-eqz v0, :check_button
+    move-object v1, p1
+    check-cast v1, Landroidx/cardview/widget/CardView;
+    invoke-virtual {v1}, Landroidx/cardview/widget/CardView;->getCardBackgroundColor()Landroid/content/res/ColorStateList;
+    move-result-object v2
+    const/4 v3, 0x0
+    invoke-static {p0, v2, v3}, Lcom/rrs/dravion/ui/DravionAccent;->mapCsl(Landroid/content/Context;Landroid/content/res/ColorStateList;I)Landroid/content/res/ColorStateList;
+    move-result-object v2
+    if-eqz v2, :check_button
+    invoke-virtual {v1, v2}, Landroidx/cardview/widget/CardView;->setCardBackgroundColor(Landroid/content/res/ColorStateList;)V
+    :check_button
     # MaterialButton tint / stroke / icon
     instance-of v0, p1, Lcom/google/android/material/button/MaterialButton;
     if-eqz v0, :check_chip
@@ -992,8 +1968,25 @@
     const/4 v3, 0x0
     invoke-static {p0, v2, v3}, Lcom/rrs/dravion/ui/DravionAccent;->mapCsl(Landroid/content/Context;Landroid/content/res/ColorStateList;I)Landroid/content/res/ColorStateList;
     move-result-object v2
-    if-eqz v2, :check_image
+    if-eqz v2, :progress_drawables
     invoke-virtual {v1, v2}, Landroid/widget/ProgressBar;->setProgressTintList(Landroid/content/res/ColorStateList;)V
+    :progress_drawables
+    # Fix133: SeekBar progress/indeterminate/thumb drawables were
+    # never visited: overlay-size + vibration sliders stayed olive
+    # under custom accent. Hue track stops map to themselves.
+    invoke-virtual {v1}, Landroid/widget/ProgressBar;->getProgressDrawable()Landroid/graphics/drawable/Drawable;
+    move-result-object v2
+    invoke-static {p0, v2}, Lcom/rrs/dravion/ui/DravionAccent;->retintDrawable(Landroid/content/Context;Landroid/graphics/drawable/Drawable;)V
+    invoke-virtual {v1}, Landroid/widget/ProgressBar;->getIndeterminateDrawable()Landroid/graphics/drawable/Drawable;
+    move-result-object v2
+    invoke-static {p0, v2}, Lcom/rrs/dravion/ui/DravionAccent;->retintDrawable(Landroid/content/Context;Landroid/graphics/drawable/Drawable;)V
+    instance-of v2, v1, Landroid/widget/SeekBar;
+    if-eqz v2, :check_image
+    move-object v2, v1
+    check-cast v2, Landroid/widget/SeekBar;
+    invoke-virtual {v2}, Landroid/widget/SeekBar;->getThumb()Landroid/graphics/drawable/Drawable;
+    move-result-object v2
+    invoke-static {p0, v2}, Lcom/rrs/dravion/ui/DravionAccent;->retintDrawable(Landroid/content/Context;Landroid/graphics/drawable/Drawable;)V
     :check_image
     instance-of v0, p1, Landroid/widget/ImageView;
     if-eqz v0, :check_text
@@ -1047,9 +2040,9 @@
     .locals 4
     if-eqz p1, :done
     :try_start
-    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionAccent;->customActive(Landroid/content/Context;)Z
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->dynamic(Landroid/content/Context;)Z
     move-result v0
-    if-eqz v0, :done
+    if-nez v0, :done
     const-string v0, "dr_retint_listener"
     invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionUi;->id(Landroid/content/Context;Ljava/lang/String;)I
     move-result v0
@@ -1073,6 +2066,83 @@
     return-void
 .end method
 
+
+# Fix211: in-app logo vector glyph = exact accent primary (preset,
+# custom derived and Dynamic palette alike); circle = accent
+# container so the glyph stays readable. Launcher icon unchanged.
+.method public static tintLogo211(Landroid/content/Context;Landroid/view/View;Landroid/view/View;)V
+    .locals 5
+    if-eqz p0, :done
+    if-eqz p1, :done
+    if-eqz p2, :done
+    :try_start
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionAccent;->container(Landroid/content/Context;)I
+    move-result v0
+    invoke-virtual {p1}, Landroid/view/View;->getBackground()Landroid/graphics/drawable/Drawable;
+    move-result-object v1
+    instance-of v2, v1, Landroid/graphics/drawable/GradientDrawable;
+    if-eqz v2, :new_bg
+    invoke-virtual {v1}, Landroid/graphics/drawable/Drawable;->mutate()Landroid/graphics/drawable/Drawable;
+    move-result-object v1
+    check-cast v1, Landroid/graphics/drawable/GradientDrawable;
+    invoke-virtual {v1, v0}, Landroid/graphics/drawable/GradientDrawable;->setColor(I)V
+    invoke-virtual {p1, v1}, Landroid/view/View;->setBackground(Landroid/graphics/drawable/Drawable;)V
+    goto :glyph
+    :new_bg
+    new-instance v1, Landroid/graphics/drawable/GradientDrawable;
+    invoke-direct {v1}, Landroid/graphics/drawable/GradientDrawable;-><init>()V
+    const/4 v2, 0x1
+    invoke-virtual {v1, v2}, Landroid/graphics/drawable/GradientDrawable;->setShape(I)V
+    invoke-virtual {v1, v0}, Landroid/graphics/drawable/GradientDrawable;->setColor(I)V
+    invoke-virtual {p1, v1}, Landroid/view/View;->setBackground(Landroid/graphics/drawable/Drawable;)V
+    :glyph
+    instance-of v1, p2, Landroid/widget/ImageView;
+    if-eqz v1, :try_end
+    move-object v1, p2
+    check-cast v1, Landroid/widget/ImageView;
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionAccent;->primary(Landroid/content/Context;)I
+    move-result v0
+    invoke-static {v0}, Landroid/content/res/ColorStateList;->valueOf(I)Landroid/content/res/ColorStateList;
+    move-result-object v0
+    invoke-virtual {v1, v0}, Landroid/widget/ImageView;->setImageTintList(Landroid/content/res/ColorStateList;)V
+    sget-object v0, Landroid/graphics/PorterDuff$Mode;->SRC_IN:Landroid/graphics/PorterDuff$Mode;
+    invoke-virtual {v1, v0}, Landroid/widget/ImageView;->setImageTintMode(Landroid/graphics/PorterDuff$Mode;)V
+    :try_end
+    .catchall {:try_start .. :try_end} :catch
+    goto :done
+    :catch
+    move-exception v0
+    :done
+    return-void
+.end method
+
+.method public static tintLogoInTree211(Landroid/content/Context;Landroid/view/View;)V
+    .locals 4
+    if-eqz p0, :done
+    if-eqz p1, :done
+    :try_start
+    const-string v0, "dr_logo_frame"
+    invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionUi;->id(Landroid/content/Context;Ljava/lang/String;)I
+    move-result v0
+    if-eqz v0, :try_end
+    invoke-virtual {p1, v0}, Landroid/view/View;->findViewById(I)Landroid/view/View;
+    move-result-object v1
+    const-string v0, "dr_logo_image"
+    invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionUi;->id(Landroid/content/Context;Ljava/lang/String;)I
+    move-result v0
+    if-eqz v0, :try_end
+    invoke-virtual {p1, v0}, Landroid/view/View;->findViewById(I)Landroid/view/View;
+    move-result-object v2
+    invoke-static {p0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->tintLogo211(Landroid/content/Context;Landroid/view/View;Landroid/view/View;)V
+    :try_end
+    .catchall {:try_start .. :try_end} :catch
+    goto :done
+    :catch
+    move-exception v0
+    :done
+    return-void
+.end method
+
 .method public static retintActivity(Landroid/app/Activity;)V
     .locals 2
     if-eqz p0, :done
@@ -1082,6 +2152,7 @@
     if-eqz v0, :done
     invoke-virtual {v0}, Landroid/view/Window;->getDecorView()Landroid/view/View;
     move-result-object v0
+    invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionAccent;->tintLogoInTree211(Landroid/content/Context;Landroid/view/View;)V
     invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionAccent;->retintTree(Landroid/content/Context;Landroid/view/View;)V
     invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionAccent;->installListener(Landroid/content/Context;Landroid/view/View;)V
     :try_end

@@ -56,6 +56,22 @@
 
 .field public w:Lcom/rrs/dravion/usage/UsagePoller;
 
+# Fix119: true only after startForeground() actually succeeded;
+# fgFailed latches a refused promotion so onStartCommand stops
+# instead of lingering (DidNotStartInTime crash).
+.field public fgStarted:Z
+
+.field public fgFailed:Z
+
+# Fix181: boot-wait state (bounded recheck after restart).
+.field public bootWait:Z
+
+.field public bootWaitAttempts:I
+
+# Fix182: heavy init done (may be deferred to onStartCommand
+# if promotion failed in onCreate and succeeded on retry).
+.field public initialized:Z
+
 
 # direct methods
 .method public constructor <init>()V
@@ -326,6 +342,48 @@
 
     invoke-super {p0}, Landroid/app/Service;->onCreate()V
 
+    # Fix119: startForegroundService() contract first, before any
+    # heavy init (prefs/launcher/app list). If promotion is refused,
+    # latch fgFailed and stop now; onStartCommand then stops too
+    # instead of the system killing the process ~5s later with
+    # ForegroundServiceDidNotStartInTimeException.
+    invoke-virtual {p0}, Lcom/rrs/dravion/services/ForegroundDetectorService;->g()Z
+
+    move-result v0
+
+    if-nez v0, :fg_ok_create
+
+    # Fix182: do NOT stopSelf here. onStartCommand is delivered
+    # next and retries promotion first; an unconditional stopSelf
+    # in onCreate would kill the service even if that retry
+    # succeeds, and a latched fgFailed must never let a later
+    # startForegroundService intent return without promoting.
+    const/4 v0, 0x1
+
+    iput-boolean v0, p0, Lcom/rrs/dravion/services/ForegroundDetectorService;->fgFailed:Z
+
+    return-void
+
+    :fg_ok_create
+    invoke-virtual {p0}, Lcom/rrs/dravion/services/ForegroundDetectorService;->initOnce()V
+
+    return-void
+.end method
+
+.method public final initOnce()V
+    .locals 4
+
+    iget-boolean v0, p0, Lcom/rrs/dravion/services/ForegroundDetectorService;->initialized:Z
+
+    if-eqz v0, :do_init
+
+    return-void
+
+    :do_init
+    const/4 v0, 0x1
+
+    iput-boolean v0, p0, Lcom/rrs/dravion/services/ForegroundDetectorService;->initialized:Z
+
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionEngine;->init(Landroid/content/Context;)V
 
     iget-object v0, p0, Lcom/rrs/dravion/services/ForegroundDetectorService;->d:Ljava/lang/String;
@@ -535,6 +593,7 @@
     throw p0
 .end method
 
+
 .method public onDestroy()V
     .locals 3
 
@@ -604,6 +663,33 @@
 .method public onStartCommand(Landroid/content/Intent;II)I
     .locals 5
 
+    # Fix119: EVERY start path must satisfy the
+    # startForegroundService() contract before any early return.
+    # stopSelf() alone does not satisfy it (disable extra and
+    # mode!="usage" paths used to return without ever calling
+    # startForeground -> DidNotStartInTime crash). Promote first
+    # (idempotent), then stopping paths stopForeground via h().
+    # Fix182: fgFailed must NOT short-circuit here. Every
+    # startForegroundService intent is a fresh debt: even if a
+    # previous promotion failed (or the service is already
+    # foreground), this start must call startForeground again
+    # within the timeout or the process dies with
+    # DidNotStartInTime. Always promote first, then decide.
+    invoke-virtual {p0}, Lcom/rrs/dravion/services/ForegroundDetectorService;->g()Z
+
+    move-result v0
+
+    if-nez v0, :fg_ok_start
+
+    invoke-virtual {p0}, Lcom/rrs/dravion/services/ForegroundDetectorService;->h()V
+
+    invoke-virtual {p0}, Landroid/app/Service;->stopSelf()V
+
+    const/4 v0, 0x2
+
+    return v0
+
+    :fg_ok_start
     if-eqz p1, :read_mode
 
     const-string v0, "disable_foreground_detector_service"
@@ -640,6 +726,18 @@
     # "usage" mode. In "accessibility" mode it must stop (the
     # Accessibility service dispatches; running both double
     # dispatches), and in "none" mode nothing is authorised.
+    # Fix181: remember boot-wait request from the boot intent.
+    if-eqz p1, :boot_extra_done
+    const-string v0, "dr_boot_wait"
+    const/4 v1, 0x0
+    invoke-virtual {p1, v0, v1}, Landroid/content/Intent;->getBooleanExtra(Ljava/lang/String;Z)Z
+    move-result v0
+    if-eqz v0, :boot_extra_done
+    const/4 v0, 0x1
+    iput-boolean v0, p0, Lcom/rrs/dravion/services/ForegroundDetectorService;->bootWait:Z
+    const/4 v0, 0x0
+    iput v0, p0, Lcom/rrs/dravion/services/ForegroundDetectorService;->bootWaitAttempts:I
+    :boot_extra_done
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionEngine;->detectorMode(Landroid/content/Context;)Ljava/lang/String;
 
     move-result-object v0
@@ -652,6 +750,36 @@
 
     if-nez v1, :not_none
 
+    # Fix181: boot-wait: already promoted above, so staying alive
+    # bounded (36 x 5s) while Shizuku/Accessibility come up cannot
+    # trip DidNotStartInTime. Toggle OFF / Service OFF / cap end it.
+    iget-boolean v1, p0, Lcom/rrs/dravion/services/ForegroundDetectorService;->bootWait:Z
+    if-eqz v1, :boot_wait_stop
+    iget v1, p0, Lcom/rrs/dravion/services/ForegroundDetectorService;->bootWaitAttempts:I
+    const/16 v2, 0x24
+    if-ge v1, v2, :boot_wait_stop
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionBootStart;->enabled(Landroid/content/Context;)Z
+    move-result v1
+    if-eqz v1, :boot_wait_stop
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSmart;->serviceOn(Landroid/content/Context;)Z
+    move-result v1
+    if-eqz v1, :boot_wait_stop
+    const/4 v1, 0x1
+    sput-boolean v1, Lcom/rrs/dravion/usage/UsageAccess;->bootWaitActive:Z
+    invoke-static {}, Landroid/os/Looper;->getMainLooper()Landroid/os/Looper;
+    move-result-object v1
+    new-instance v2, Landroid/os/Handler;
+    invoke-direct {v2, v1}, Landroid/os/Handler;-><init>(Landroid/os/Looper;)V
+    new-instance v1, Lcom/rrs/dravion/ui/DravionBootStart$ServiceRecheck;
+    invoke-direct {v1, p0}, Lcom/rrs/dravion/ui/DravionBootStart$ServiceRecheck;-><init>(Lcom/rrs/dravion/services/ForegroundDetectorService;)V
+    const-wide/16 v3, 0x1388
+    invoke-virtual {v2, v1, v3, v4}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
+    const/4 v0, 0x1
+    return v0
+    :boot_wait_stop
+    const/4 v1, 0x0
+    iput-boolean v1, p0, Lcom/rrs/dravion/services/ForegroundDetectorService;->bootWait:Z
+    sput-boolean v1, Lcom/rrs/dravion/usage/UsageAccess;->bootWaitActive:Z
     invoke-virtual {p0}, Lcom/rrs/dravion/services/ForegroundDetectorService;->h()V
 
     invoke-virtual {p0}, Landroid/app/Service;->stopSelf()V
@@ -661,8 +789,11 @@
     return v0
 
     :not_none
-    invoke-virtual {p0}, Lcom/rrs/dravion/services/ForegroundDetectorService;->g()V
-
+    # Fix181: polling starts, boot-wait over.
+    const/4 v1, 0x0
+    iput-boolean v1, p0, Lcom/rrs/dravion/services/ForegroundDetectorService;->bootWait:Z
+    sput-boolean v1, Lcom/rrs/dravion/usage/UsageAccess;->bootWaitActive:Z
+    # Fix119: already promoted at top of onStartCommand/onCreate.
     invoke-static {p0}, Lcom/rrs/dravion/usage/UsageAccess;->isGranted(Landroid/content/Context;)Z
 
     move-result v0
@@ -684,6 +815,11 @@
     return v0
 
     :usage_granted
+    # Fix182: if promotion failed in onCreate, heavy init was
+    # skipped; run it now (promotion already settled above)
+    # before the poller touches prefs/receivers.
+    invoke-virtual {p0}, Lcom/rrs/dravion/services/ForegroundDetectorService;->initOnce()V
+
     const/4 v0, 0x1
 
     sput-boolean v0, Lcom/rrs/dravion/usage/UsageAccess;->running:Z
@@ -841,6 +977,7 @@
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionRules;->overrideReason(Landroid/content/Context;)Ljava/lang/String;
     move-result-object v5
     :no_override
+    invoke-static {p0, p1, v0}, Lcom/rrs/dravion/ui/DravionSmart;->noteDispatch(Landroid/content/Context;Ljava/lang/String;I)V
     if-gtz v0, :rate_configured
 
     const-string v1, "per-app/category auto"
@@ -867,29 +1004,32 @@
     return-void
 .end method
 
-.method public final g()V
+.method public static ensureChannel(Landroid/content/Context;)V
     .locals 5
 
-    # Dravion: promote to a foreground service so ColorOS does not kill the monitor.
-    # Never throws: a refused startForeground() leaves a plain background service.
-    :try_start_0
+    # Fix120: pre-created from MainApplication.onCreate so promotion
+    # in g() is just build + startForeground (minimal binder work
+    # before the contract is satisfied). Idempotent, never throws.
+    if-eqz p0, :done
+
+    :try_start
     const-string v0, "notification"
 
-    invoke-virtual {p0, v0}, Landroid/app/Service;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
+    invoke-virtual {p0, v0}, Landroid/content/Context;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
 
     move-result-object v0
 
     check-cast v0, Landroid/app/NotificationManager;
+
+    if-eqz v0, :done
 
     new-instance v1, Landroid/app/NotificationChannel;
 
     # Fix47: user does not want the monitor notification. Android
     # requires a notification while a foreground service runs (and
     # dropping FGS would let ColorOS kill refresh monitoring), so make
-    # it as invisible as allowed: new MIN-importance channel (existing
-    # channel importance cannot be lowered in code), silent, no badge,
-    # no vibration, hidden on lockscreen. It collapses to the bottom
-    # of the shade with no status-bar icon/sound.
+    # it as invisible as allowed: MIN-importance channel, silent, no
+    # badge, no vibration, hidden on lockscreen.
     const-string v2, "dravion_monitor_min"
 
     const-string v3, "MiraHz monitoring"
@@ -913,93 +1053,297 @@
     const-string v3, "dravion_monitor"
 
     invoke-virtual {v0, v3}, Landroid/app/NotificationManager;->deleteNotificationChannel(Ljava/lang/String;)V
+    :try_end
+    .catchall {:try_start .. :try_end} :catch
 
-    new-instance v0, Landroid/content/Intent;
+    goto :done
 
-    const-class v1, Lcom/rrs/dravion/views/TabActivity;
+    :catch
+    move-exception v0
 
-    invoke-direct {v0, p0, v1}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V
+    :done
+    return-void
+.end method
 
-    # Fix47: reuse the existing task/instance (singleTop TabActivity)
-    # instead of stacking a second TabActivity from the notification.
-    const v1, 0x24000000
+.method private buildMonitorNotification(Z)Landroid/app/Notification;
+    .locals 5
 
-    invoke-virtual {v0, v1}, Landroid/content/Intent;->setFlags(I)Landroid/content/Intent;
+    # Fix120: p1=false full notification (Fix47 minimised), p1=true
+    # minimal fallback (app icon from manifest, no PendingIntent or
+    # extras) for the promotion ladder in g(). Throws to caller.
+    new-instance v0, Landroid/app/Notification$Builder;
 
-    move-result-object v0
+    const-string v1, "dravion_monitor_min"
 
-    const v1, 0x44000000
+    invoke-direct {v0, p0, v1}, Landroid/app/Notification$Builder;-><init>(Landroid/content/Context;Ljava/lang/String;)V
+
+    if-eqz p1, :full_icon
+
+    invoke-virtual {p0}, Landroid/app/Service;->getApplicationInfo()Landroid/content/pm/ApplicationInfo;
+
+    move-result-object v1
+
+    iget v1, v1, Landroid/content/pm/ApplicationInfo;->icon:I
+
+    goto :icon_done
+
+    :full_icon
+    const v1, 0x7f0800ca
+
+    :icon_done
+    invoke-virtual {v0, v1}, Landroid/app/Notification$Builder;->setSmallIcon(I)Landroid/app/Notification$Builder;
+
+    const-string v1, "MiraHz"
+
+    invoke-virtual {v0, v1}, Landroid/app/Notification$Builder;->setContentTitle(Ljava/lang/CharSequence;)Landroid/app/Notification$Builder;
+
+    const-string v1, "Refresh rate monitoring is active"
+
+    invoke-virtual {v0, v1}, Landroid/app/Notification$Builder;->setContentText(Ljava/lang/CharSequence;)Landroid/app/Notification$Builder;
+
+    if-nez p1, :build
+
+    new-instance v1, Landroid/content/Intent;
+
+    const-class v2, Lcom/rrs/dravion/views/TabActivity;
+
+    invoke-direct {v1, p0, v2}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V
+
+    const v2, 0x24000000
+
+    invoke-virtual {v1, v2}, Landroid/content/Intent;->setFlags(I)Landroid/content/Intent;
+
+    move-result-object v1
+
+    const v2, 0x44000000
 
     const/4 v3, 0x0
 
-    invoke-static {p0, v3, v0, v1}, Landroid/app/PendingIntent;->getActivity(Landroid/content/Context;ILandroid/content/Intent;I)Landroid/app/PendingIntent;
+    invoke-static {p0, v3, v1, v2}, Landroid/app/PendingIntent;->getActivity(Landroid/content/Context;ILandroid/content/Intent;I)Landroid/app/PendingIntent;
+
+    move-result-object v1
+
+    invoke-virtual {v0, v1}, Landroid/app/Notification$Builder;->setContentIntent(Landroid/app/PendingIntent;)Landroid/app/Notification$Builder;
+
+    const/4 v1, 0x1
+
+    invoke-virtual {v0, v1}, Landroid/app/Notification$Builder;->setOngoing(Z)Landroid/app/Notification$Builder;
+
+    const/4 v1, -0x2
+
+    invoke-virtual {v0, v1}, Landroid/app/Notification$Builder;->setPriority(I)Landroid/app/Notification$Builder;
+
+    const/4 v1, -0x1
+
+    invoke-virtual {v0, v1}, Landroid/app/Notification$Builder;->setVisibility(I)Landroid/app/Notification$Builder;
+
+    const/4 v1, 0x0
+
+    invoke-virtual {v0, v1}, Landroid/app/Notification$Builder;->setShowWhen(Z)Landroid/app/Notification$Builder;
+
+    const/4 v1, 0x1
+
+    invoke-virtual {v0, v1}, Landroid/app/Notification$Builder;->setOnlyAlertOnce(Z)Landroid/app/Notification$Builder;
+
+    :build
+    invoke-virtual {v0}, Landroid/app/Notification$Builder;->build()Landroid/app/Notification;
 
     move-result-object v0
 
-    new-instance v1, Landroid/app/Notification$Builder;
+    return-object v0
+.end method
 
-    invoke-direct {v1, p0, v2}, Landroid/app/Notification$Builder;-><init>(Landroid/content/Context;Ljava/lang/String;)V
+.method public final g()Z
+    .locals 6
 
-    const v2, 0x7f0800ca
+    # Dravion: promote to a foreground service so ColorOS does not kill the monitor.
+    # Fix119: returns true only if startForeground() succeeded;
+    # never promoting after startForegroundService() = DidNotStartInTime
+    # crash, and stopSelf() does NOT settle that contract.
+    # Fix120: Fix119 still crashed on the phone, so promotion itself
+    # must be throwing (or never reached). Fallback ladder, each
+    # failure logged to Diagnostics with the exception:
+    #   1: full notification + 3-arg specialUse type
+    #   2: minimal notification + 3-arg specialUse type
+    #   3: minimal notification + 2-arg form (last resort)
+    # Fix182 ROOT: already-foreground is NOT success without
+    # calling startForeground again. Android treats every
+    # startForegroundService() call as a fresh contract: if
+    # onStartCommand returns without startForeground(), the
+    # process is killed ~5s later with DidNotStartInTime even
+    # though the service was already foreground (phone log:
+    # "FGS promotion ok" many times, then crash with no new
+    # boot start). Repeated sync/fallback starts hit exactly
+    # this. So always run the ladder; fgStarted only dedupes
+    # the Diagnostics log line.
+    iget-boolean v5, p0, Lcom/rrs/dravion/services/ForegroundDetectorService;->fgStarted:Z
+    invoke-static {p0}, Lcom/rrs/dravion/services/ForegroundDetectorService;->ensureChannel(Landroid/content/Context;)V
 
-    invoke-virtual {v1, v2}, Landroid/app/Notification$Builder;->setSmallIcon(I)Landroid/app/Notification$Builder;
+    const/4 v4, 0x1
 
-    const-string v2, "MiraHz"
+    :try_1
+    const/4 v0, 0x0
 
-    invoke-virtual {v1, v2}, Landroid/app/Notification$Builder;->setContentTitle(Ljava/lang/CharSequence;)Landroid/app/Notification$Builder;
+    invoke-direct {p0, v0}, Lcom/rrs/dravion/services/ForegroundDetectorService;->buildMonitorNotification(Z)Landroid/app/Notification;
 
-    const-string v2, "Refresh rate monitoring is active"
+    move-result-object v1
 
-    invoke-virtual {v1, v2}, Landroid/app/Notification$Builder;->setContentText(Ljava/lang/CharSequence;)Landroid/app/Notification$Builder;
+    const/16 v2, 0x1d2b
 
-    invoke-virtual {v1, v0}, Landroid/app/Notification$Builder;->setContentIntent(Landroid/app/PendingIntent;)Landroid/app/Notification$Builder;
+    const v3, 0x40000000
 
+    invoke-virtual {p0, v2, v1, v3}, Landroid/app/Service;->startForeground(ILandroid/app/Notification;I)V
+    :try_1_end
+    .catchall {:try_1 .. :try_1_end} :catch_1
+
+    goto :promoted
+
+    :catch_1
+    move-exception v0
+
+    invoke-direct {p0, v4, v0}, Lcom/rrs/dravion/services/ForegroundDetectorService;->logPromotionFailure(ILjava/lang/Throwable;)V
+
+    const/4 v4, 0x2
+
+    :try_2
     const/4 v0, 0x1
 
-    invoke-virtual {v1, v0}, Landroid/app/Notification$Builder;->setOngoing(Z)Landroid/app/Notification$Builder;
+    invoke-direct {p0, v0}, Lcom/rrs/dravion/services/ForegroundDetectorService;->buildMonitorNotification(Z)Landroid/app/Notification;
 
-    const/4 v0, -0x2
+    move-result-object v1
 
-    invoke-virtual {v1, v0}, Landroid/app/Notification$Builder;->setPriority(I)Landroid/app/Notification$Builder;
+    const/16 v2, 0x1d2b
 
-    const/4 v0, -0x1
+    const v3, 0x40000000
 
-    invoke-virtual {v1, v0}, Landroid/app/Notification$Builder;->setVisibility(I)Landroid/app/Notification$Builder;
+    invoke-virtual {p0, v2, v1, v3}, Landroid/app/Service;->startForeground(ILandroid/app/Notification;I)V
+    :try_2_end
+    .catchall {:try_2 .. :try_2_end} :catch_2
+
+    goto :promoted
+
+    :catch_2
+    move-exception v0
+
+    invoke-direct {p0, v4, v0}, Lcom/rrs/dravion/services/ForegroundDetectorService;->logPromotionFailure(ILjava/lang/Throwable;)V
+
+    const/4 v4, 0x3
+
+    :try_3
+    const/4 v0, 0x1
+
+    invoke-direct {p0, v0}, Lcom/rrs/dravion/services/ForegroundDetectorService;->buildMonitorNotification(Z)Landroid/app/Notification;
+
+    move-result-object v1
+
+    const/16 v2, 0x1d2b
+
+    invoke-virtual {p0, v2, v1}, Landroid/app/Service;->startForeground(ILandroid/app/Notification;)V
+    :try_3_end
+    .catchall {:try_3 .. :try_3_end} :catch_3
+
+    goto :promoted
+
+    :catch_3
+    move-exception v0
+
+    invoke-direct {p0, v4, v0}, Lcom/rrs/dravion/services/ForegroundDetectorService;->logPromotionFailure(ILjava/lang/Throwable;)V
 
     const/4 v0, 0x0
 
-    invoke-virtual {v1, v0}, Landroid/app/Notification$Builder;->setShowWhen(Z)Landroid/app/Notification$Builder;
+    return v0
+
+    :promoted
+    const/4 v0, 0x1
+
+    iput-boolean v0, p0, Lcom/rrs/dravion/services/ForegroundDetectorService;->fgStarted:Z
+
+    const/4 v0, 0x0
+
+    iput-boolean v0, p0, Lcom/rrs/dravion/services/ForegroundDetectorService;->fgFailed:Z
+
+    if-nez v5, :already_logged
 
     const/4 v0, 0x1
 
-    invoke-virtual {v1, v0}, Landroid/app/Notification$Builder;->setOnlyAlertOnce(Z)Landroid/app/Notification$Builder;
+    new-instance v0, Ljava/lang/StringBuilder;
 
-    invoke-virtual {v1}, Landroid/app/Notification$Builder;->build()Landroid/app/Notification;
+    invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v1, "FGS promotion ok attempt "
+
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
     move-result-object v0
 
-    const/16 v1, 0x1d2b
+    invoke-virtual {v0, v4}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
 
-    invoke-virtual {p0, v1, v0}, Landroid/app/Service;->startForeground(ILandroid/app/Notification;)V
-    :try_end_0
-    .catch Ljava/lang/Exception; {:try_start_0 .. :try_end_0} :catch_0
+    move-result-object v0
 
-    return-void
+    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
 
-    :catch_0
-    move-exception v0
+    move-result-object v0
 
-    iget-object v1, p0, Lcom/rrs/dravion/services/ForegroundDetectorService;->d:Ljava/lang/String;
+    invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionEventLog;->log(Landroid/content/Context;Ljava/lang/String;)V
 
-    const-string v2, "startForeground failed"
+    :already_logged
+    const/4 v0, 0x1
 
-    invoke-static {v1, v2, v0}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+    return v0
+.end method
+
+.method private logPromotionFailure(ILjava/lang/Throwable;)V
+    .locals 3
+
+    # Fix120: Diagnostics must name the exact promotion failure
+    # (exception class + message) so the next phone log proves why
+    # startForeground() was refused. Never throws (EventLog guarded).
+    iget-object v0, p0, Lcom/rrs/dravion/services/ForegroundDetectorService;->d:Ljava/lang/String;
+
+    const-string v1, "startForeground failed"
+
+    invoke-static {v0, v1, p2}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+
+    new-instance v0, Ljava/lang/StringBuilder;
+
+    invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v1, "FGS promotion attempt "
+
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v0
+
+    invoke-virtual {v0, p1}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+
+    move-result-object v0
+
+    const-string v1, " failed: "
+
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v0
+
+    invoke-virtual {v0, p2}, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+
+    move-result-object v0
+
+    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v0
+
+    invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionEventLog;->error(Landroid/content/Context;Ljava/lang/String;)V
 
     return-void
 .end method
 
 .method public final h()V
     .locals 2
+
+    # Fix119: leaving foreground; a later g() must promote again.
+    const/4 v0, 0x0
+
+    iput-boolean v0, p0, Lcom/rrs/dravion/services/ForegroundDetectorService;->fgStarted:Z
 
     iget-object v0, p0, Lcom/rrs/dravion/services/ForegroundDetectorService;->w:Lcom/rrs/dravion/usage/UsagePoller;
 
@@ -1076,4 +1420,44 @@
     move-exception v1
 
     return v0
+.end method
+
+.method public bootRecheck()V
+    .locals 3
+
+    # Fix181: boot-wait tick. Accessibility healthy -> stop FGS
+    # (it dispatches itself); usage/none -> onStartCommand decides
+    # (poll, keep waiting bounded, or stop at cap).
+    :try_start
+    iget v0, p0, Lcom/rrs/dravion/services/ForegroundDetectorService;->bootWaitAttempts:I
+    add-int/lit8 v0, v0, 0x1
+    iput v0, p0, Lcom/rrs/dravion/services/ForegroundDetectorService;->bootWaitAttempts:I
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionEngine;->detectorMode(Landroid/content/Context;)Ljava/lang/String;
+    move-result-object v0
+    const-string v1, "accessibility"
+    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-eqz v0, :recheck_start
+    const-string v0, "Boot auto-start: Accessibility engine active, monitor stopping"
+    invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionEventLog;->log(Landroid/content/Context;Ljava/lang/String;)V
+    const/4 v0, 0x0
+    iput-boolean v0, p0, Lcom/rrs/dravion/services/ForegroundDetectorService;->bootWait:Z
+    sput-boolean v0, Lcom/rrs/dravion/usage/UsageAccess;->bootWaitActive:Z
+    invoke-virtual {p0}, Lcom/rrs/dravion/services/ForegroundDetectorService;->h()V
+    invoke-virtual {p0}, Landroid/app/Service;->stopSelf()V
+    goto :done
+    :recheck_start
+    const/4 v0, 0x0
+    iget v1, p0, Lcom/rrs/dravion/services/ForegroundDetectorService;->bootWaitAttempts:I
+    invoke-virtual {p0, v0, v0, v1}, Lcom/rrs/dravion/services/ForegroundDetectorService;->onStartCommand(Landroid/content/Intent;II)I
+    :try_end
+    .catchall {:try_start .. :try_end} :catch
+    goto :done
+    :catch
+    move-exception v0
+    const-string v1, "Dravion"
+    const-string v2, "Boot recheck failed"
+    invoke-static {v1, v2, v0}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+    :done
+    return-void
 .end method

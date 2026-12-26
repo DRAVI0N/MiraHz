@@ -31,7 +31,12 @@
 # virtual methods
 .method public a()V
     .registers 2
-
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionBackCallback;->activity:Landroid/app/Activity;
+    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionSmooth;->closeInAppPage(Landroid/app/Activity;)Z
+    move-result v0
+    if-eqz v0, :smooth_back_done
+    return-void
+    :smooth_back_done
     invoke-static {}, Lcom/rrs/dravion/ui/DravionMainUi;->handleBack()Z
 
     move-result v0

@@ -361,6 +361,18 @@
 
     if-eqz v0, :tile_null_return
 
+    # Fix122: Service OFF - tile shows Off, click turns it back ON
+    # (rate cycling resumes once service is on).
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSmart;->serviceOn(Landroid/content/Context;)Z
+    move-result v1
+    if-nez v1, :service_on_tile
+    const-string v1, "MiraHz Off"
+    invoke-virtual {v0, v1}, Landroid/service/quicksettings/Tile;->setLabel(Ljava/lang/CharSequence;)V
+    const/4 v1, 0x1
+    invoke-virtual {v0, v1}, Landroid/service/quicksettings/Tile;->setState(I)V
+    invoke-virtual {v0}, Landroid/service/quicksettings/Tile;->updateTile()V
+    return-void
+    :service_on_tile
     iget-object v1, p0, Lcom/rrs/dravion/services/TileSwitcherService;->e:Lh3/c;
 
     if-eqz v1, :cond_a
@@ -549,6 +561,34 @@
     if-eqz v0, :tile_unlocked
     return-void
     :tile_unlocked
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSmart;->serviceOn(Landroid/content/Context;)Z
+    move-result v0
+    if-nez v0, :tile_cycle
+    const/4 v0, 0x1
+    invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionSmart;->setService(Landroid/content/Context;Z)V
+    invoke-virtual {p0}, Lcom/rrs/dravion/services/TileSwitcherService;->a()I
+    move-result v0
+    if-gez v0, :tile_refresh
+    const/4 v0, 0x0
+    :tile_refresh
+    iget-object v1, p0, Lcom/rrs/dravion/services/TileSwitcherService;->d:Ljava/util/List;
+    if-eqz v1, :tile_done
+    invoke-interface {v1}, Ljava/util/List;->size()I
+    move-result v1
+    if-lt v0, v1, :tile_have_rate
+    const/4 v0, 0x0
+    :tile_have_rate
+    iget-object v1, p0, Lcom/rrs/dravion/services/TileSwitcherService;->d:Ljava/util/List;
+    invoke-interface {v1, v0}, Ljava/util/List;->get(I)Ljava/lang/Object;
+    move-result-object v0
+    check-cast v0, Ljava/lang/Number;
+    invoke-virtual {v0}, Ljava/lang/Number;->intValue()I
+    move-result v0
+    invoke-virtual {p0, v0}, Lcom/rrs/dravion/services/TileSwitcherService;->b(I)V
+    invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionPillToast;->showRate(Landroid/content/Context;I)V
+    :tile_done
+    return-void
+    :tile_cycle
     invoke-virtual {p0}, Lcom/rrs/dravion/services/TileSwitcherService;->a()I
 
     move-result v0
@@ -590,6 +630,8 @@
 
     :goto_0
     invoke-virtual {p0, v0}, Lcom/rrs/dravion/services/TileSwitcherService;->b(I)V
+    # Fix219: QS tile rate pill info
+    invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionPillToast;->showRate(Landroid/content/Context;I)V
 
     invoke-static {p0}, Landroidx/preference/e;->a(Landroid/content/Context;)Landroid/content/SharedPreferences;
 

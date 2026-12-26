@@ -28,7 +28,7 @@
 
     const-string v1, "dr_shell_error"
 
-    const-string v2, "Could not apply refresh-rate settings. Check Shizuku authorization and try again."
+    const-string v2, "Could not apply refresh-rate settings. Turn on Modify system settings, or check optional Shizuku/Wireless debugging."
 
     invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionUi;->str(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 

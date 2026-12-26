@@ -110,6 +110,17 @@
 
 .field public lastScreenH:I
 
+# Fix155 overlay options + panel retry state
+.field public panelFails:I
+.field public panelToastShown:Z
+.field public lastChangeWall:J
+
+# Fix204: theme-key rebuild throttle (tick is 100ms now)
+.field public lastThemeCheckWall:J
+
+.field public lastAlpha:F
+.field public baseTextColor:I
+
 .method public constructor <init>()V
     .registers 1
     invoke-direct {p0}, Landroid/app/Service;-><init>()V
@@ -186,6 +197,10 @@
     invoke-interface {v0, v1, v2}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
     move-result v0
     if-eqz v0, :off
+    # Fix122: overlay hidden while Service is OFF.
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSmart;->serviceOn(Landroid/content/Context;)Z
+    move-result v1
+    if-eqz v1, :off
     sget-boolean v1, Lcom/rrs/dravion/services/DravionRateOverlayService;->running:Z
     if-nez v1, :done
     invoke-static {p0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->start(Landroid/content/Context;)Z
@@ -384,7 +399,7 @@
     # lets LTPO fall below 60; frequent callbacks held it at 60.
     invoke-static {}, Landroid/os/SystemClock;->uptimeMillis()J
     move-result-wide v0
-    const-wide/16 v2, 0x898
+    const-wide/16 v2, 0x2bc
     add-long/2addr v0, v2
     iput-wide v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->nextSampleWall:J
     return-void
@@ -410,6 +425,7 @@
     const/4 v6, 0x0
     invoke-virtual {v5, v6}, Landroid/widget/TextView;->setVisibility(I)V
     invoke-virtual {p0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->applyTheme()V
+    invoke-virtual {p0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->applyAlpha()V
     invoke-virtual {p0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->applySavedPositionIfChanged()V
     invoke-virtual {p0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->clampPosition()V
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSettingsUi;->overlayEngine(Landroid/content/Context;)Ljava/lang/String;
@@ -438,6 +454,11 @@
     invoke-virtual {v7, v6}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
     move-result v6
     if-nez v6, :live_flow
+    # Fix204: Auto with no panel value yet (first probe pending or
+    # failing) shows Live estimate immediately instead of stale
+    # -- Hz; a panel success switches back via panelResult.
+    iget v6, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->panelHz:I
+    if-lez v6, :live_flow
     invoke-virtual {p0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->stopSampling()V
     :panel_label
     iget v6, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->panelHz:I
@@ -559,10 +580,10 @@
     # Finish after ~250ms of frames, or 40 intervals, whichever first.
     iget-wide v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->sampleFirstNs:J
     sub-long v0, p1, v0
-    const-wide v2, 0xee6b280
+    const-wide v2, 0x7270e00
     cmp-long v5, v0, v2
     if-gez v5, :finish
-    const/16 v5, 0x28
+    const/16 v5, 0x18
     if-ge v4, v5, :finish
     :repost
     iget-object v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->choreographer:Landroid/view/Choreographer;
@@ -651,9 +672,9 @@
     iput v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->smoothedFps:F
     goto :snap
     :ema
-    const v2, 0x3eb33333
+    const v2, 0x3e4ccccd
     mul-float/2addr v1, v2
-    const v2, 0x3f266666
+    const v2, 0x3f4ccccd
     mul-float/2addr v0, v2
     add-float/2addr v0, v1
     iput v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->smoothedFps:F
@@ -804,6 +825,11 @@
     if-nez v2, :done
     iput-object v1, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->lastText:Ljava/lang/String;
     invoke-virtual {v0, v1}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+    invoke-static {}, Landroid/os/SystemClock;->uptimeMillis()J
+    move-result-wide v2
+    iput-wide v2, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->lastChangeWall:J
+    invoke-virtual {p0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->applyHzColor()V
+    invoke-virtual {p0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->applyAlpha()V
     :try_end
     .catch Ljava/lang/Throwable; {:try_start .. :try_end} :catch
     goto :done
@@ -877,6 +903,34 @@
     move-result v1
     invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;
     move-result-object v0
+    const-string v1, "|"
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSettingsUi;->overlayPill(Landroid/content/Context;)Z
+    move-result v1
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;
+    move-result-object v0
+    const-string v1, "|"
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSettingsUi;->overlayOpacity(Landroid/content/Context;)I
+    move-result v1
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+    move-result-object v0
+    const-string v1, "|"
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSettingsUi;->overlayHzColor(Landroid/content/Context;)Z
+    move-result v1
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;
+    move-result-object v0
+    const-string v1, "|"
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSettingsUi;->overlayIdleDim(Landroid/content/Context;)Z
+    move-result v1
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;
+    move-result-object v0
     invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
     move-result-object v0
     return-object v0
@@ -907,13 +961,29 @@
 .end method
 
 .method public applyTheme()V
-    .registers 10
+    .registers 12
     # Rebuild themed colors only when the theme key changes; tick
     # calls this every 250ms so Light/Dark/AMOLED/System, accent,
     # custom and Dynamic changes reach the overlay live.
     :try_start
     iget-object v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->label:Landroid/widget/TextView;
     if-eqz v0, :done
+    # Fix204: tick is 100ms; themeKey() reads many prefs and builds
+    # a long string, so rebuild it at most every 500ms (first
+    # apply with no key always runs). Value path stays instant.
+    iget-object v9, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->lastThemeKey:Ljava/lang/String;
+    if-eqz v9, :theme_check
+    invoke-static {}, Landroid/os/SystemClock;->uptimeMillis()J
+    move-result-wide v9
+    iget-wide v7, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->lastThemeCheckWall:J
+    sub-long/2addr v9, v7
+    const-wide/16 v7, 0x1f4
+    cmp-long v9, v9, v7
+    if-ltz v9, :done
+    :theme_check
+    invoke-static {}, Landroid/os/SystemClock;->uptimeMillis()J
+    move-result-wide v9
+    iput-wide v9, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->lastThemeCheckWall:J
     invoke-virtual {p0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->themeKey()Ljava/lang/String;
     move-result-object v1
     iget-object v2, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->lastThemeKey:Ljava/lang/String;
@@ -1004,9 +1074,52 @@
     move-result v5
     iget-object v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->label:Landroid/widget/TextView;
     if-eqz v0, :done
+    iput v4, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->baseTextColor:I
+    invoke-virtual {v0, v4}, Landroid/widget/TextView;->setTextColor(I)V
+    # Fix155: optional rounded pill behind the rate, accent-blend
+    # inner surface (Light/Dark/AMOLED/custom/Dynamic via themed
+    # wrapper v2), slightly translucent so it stays light.
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSettingsUi;->overlayPill(Landroid/content/Context;)Z
+    move-result v7
+    if-eqz v7, :no_pill
+    new-instance v7, Landroid/graphics/drawable/GradientDrawable;
+    invoke-direct {v7}, Landroid/graphics/drawable/GradientDrawable;-><init>()V
+    const/4 v8, 0x0
+    invoke-virtual {v7, v8}, Landroid/graphics/drawable/GradientDrawable;->setShape(I)V
+    invoke-static {v2}, Lcom/rrs/dravion/ui/DravionRateSheet;->innerColor(Landroid/content/Context;)I
+    move-result v8
+    const v6, 0xffffff
+    and-int/2addr v8, v6
+    const v6, -0x26000000
+    or-int/2addr v8, v6
+    invoke-virtual {v7, v8}, Landroid/graphics/drawable/GradientDrawable;->setColor(I)V
+    const/16 v8, 0x64
+    invoke-static {p0, v8}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    move-result v8
+    int-to-float v8, v8
+    invoke-virtual {v7, v8}, Landroid/graphics/drawable/GradientDrawable;->setCornerRadius(F)V
+    invoke-virtual {v0, v7}, Landroid/view/View;->setBackground(Landroid/graphics/drawable/Drawable;)V
+    const/16 v7, 0xe
+    invoke-static {p0, v7}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    move-result v7
+    const/4 v8, 0x6
+    invoke-static {p0, v8}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    move-result v8
+    invoke-virtual {v0, v7, v8, v7, v8}, Landroid/view/View;->setPadding(IIII)V
+    goto :pill_done
+    :no_pill
     const/4 v6, 0x0
     invoke-virtual {v0, v6}, Landroid/view/View;->setBackgroundColor(I)V
-    invoke-virtual {v0, v4}, Landroid/widget/TextView;->setTextColor(I)V
+    const/16 v7, 0xc
+    invoke-static {p0, v7}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    move-result v7
+    const/4 v8, 0x4
+    invoke-static {p0, v8}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    move-result v8
+    invoke-virtual {v0, v7, v8, v7, v8}, Landroid/view/View;->setPadding(IIII)V
+    :pill_done
+    invoke-virtual {p0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->applyHzColor()V
+    invoke-virtual {p0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->applyAlpha()V
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSettingsUi;->overlaySize(Landroid/content/Context;)I
     move-result v6
     int-to-float v6, v6
@@ -1449,7 +1562,7 @@
 .end method
 
 .method public showText(Ljava/lang/String;)V
-    .registers 4
+    .registers 6
     iget-object v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->label:Landroid/widget/TextView;
     if-eqz v0, :done
     iget-object v1, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->lastText:Ljava/lang/String;
@@ -1458,6 +1571,11 @@
     if-nez v1, :done
     iput-object p1, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->lastText:Ljava/lang/String;
     invoke-virtual {v0, p1}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+    invoke-static {}, Landroid/os/SystemClock;->uptimeMillis()J
+    move-result-wide v2
+    iput-wide v2, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->lastChangeWall:J
+    invoke-virtual {p0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->applyHzColor()V
+    invoke-virtual {p0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->applyAlpha()V
     :done
     return-void
 .end method
@@ -1506,14 +1624,14 @@
     iget-wide v2, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->nextPanelWall:J
     cmp-long v4, v0, v2
     if-ltz v4, :done
-    const-wide/16 v2, 0x3e8
+    const-wide/16 v2, 0x1f4
     add-long/2addr v0, v2
     iput-wide v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->nextPanelWall:J
     const/4 v4, 0x1
     iput-boolean v4, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->panelBusy:Z
     new-instance v4, Lcom/rrs/dravion/services/DravionRateOverlayService$Panel;
     invoke-direct {v4, p0}, Lcom/rrs/dravion/services/DravionRateOverlayService$Panel;-><init>(Lcom/rrs/dravion/services/DravionRateOverlayService;)V
-    invoke-static {v4}, Lcom/rrs/dravion/shizuku/ShizukuShell;->runTask(Ljava/lang/Runnable;)V
+    invoke-static {v4}, Lcom/rrs/dravion/shizuku/ShizukuShell;->runOverlayTask(Ljava/lang/Runnable;)V
     :try_end
     .catch Ljava/lang/Throwable; {:try_start .. :try_end} :catch
     goto :done
@@ -1538,7 +1656,7 @@
 .end method
 
 .method public panelResult(Ljava/lang/String;)V
-    .registers 14
+    .registers 16
     # Worker thread. Capture format: rc\nstdout\nstderr. First
     # stdout line = refresh period ns. Log raw/errors to
     # Diagnostics, deduped so 1s polling cannot spam the log.
@@ -1591,6 +1709,9 @@
     invoke-static {v2}, Lcom/rrs/dravion/services/DravionRateOverlayService;->snapHz(F)I
     move-result v8
     iput v8, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->panelHz:I
+    const/4 v2, 0x0
+    iput v2, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->panelFails:I
+    iput-boolean v2, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->panelToastShown:Z
     new-instance v0, Ljava/lang/StringBuilder;
     invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
     const-string v1, "overlay panel raw="
@@ -1638,6 +1759,55 @@
     invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
     move-result-object v0
     invoke-virtual {p0, v0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->logPanel(Ljava/lang/String;)V
+    # Fix155: exact raw error already logged above (deduped).
+    # Back off retries 5s -> 10s -> 30s instead of hammering
+    # dumpsys every 1s when ColorOS/Shizuku denies it; success
+    # resets. Permission denial toasts once per failure episode.
+    iget v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->panelFails:I
+    add-int/lit8 v0, v0, 0x1
+    iput v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->panelFails:I
+    const/16 v1, 0x1388
+    const/4 v2, 0x1
+    if-eq v0, v2, :backoff_set
+    const/16 v1, 0x2710
+    const/4 v2, 0x2
+    if-eq v0, v2, :backoff_set
+    const v1, 0x7530
+    :backoff_set
+    invoke-static {}, Landroid/os/SystemClock;->uptimeMillis()J
+    move-result-wide v9
+    int-to-long v12, v1
+    add-long/2addr v9, v12
+    iput-wide v9, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->nextPanelWall:J
+    iget-boolean v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->panelToastShown:Z
+    if-nez v0, :toast_done
+    if-eqz p1, :toast_shizuku
+    const-string v0, "not permitted"
+    invoke-virtual {p1, v0}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+    move-result v0
+    if-nez v0, :toast_denied
+    const-string v0, "ermission"
+    invoke-virtual {p1, v0}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+    move-result v0
+    if-nez v0, :toast_denied
+    const-string v0, "denied"
+    invoke-virtual {p1, v0}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+    move-result v0
+    if-eqz v0, :toast_done
+    :toast_denied
+    const-string v11, "Panel rate denied by system. See Diagnostics"
+    goto :toast_post
+    :toast_shizuku
+    const-string v11, "Panel rate needs Shizuku or Wireless debugging"
+    :toast_post
+    const/4 v0, 0x1
+    iput-boolean v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->panelToastShown:Z
+    iget-object v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->handler:Landroid/os/Handler;
+    if-eqz v0, :toast_done
+    new-instance v1, Lcom/rrs/dravion/services/DravionRateOverlayService$Toast;
+    invoke-direct {v1, p0, v11}, Lcom/rrs/dravion/services/DravionRateOverlayService$Toast;-><init>(Lcom/rrs/dravion/services/DravionRateOverlayService;Ljava/lang/String;)V
+    invoke-virtual {v0, v1}, Landroid/os/Handler;->post(Ljava/lang/Runnable;)Z
+    :toast_done
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSettingsUi;->overlayEngine(Landroid/content/Context;)Ljava/lang/String;
     move-result-object v0
     const-string v1, "auto"
@@ -1646,16 +1816,12 @@
     if-eqz v0, :post
     const-string v0, "live"
     invoke-virtual {p0, v0}, Lcom/rrs/dravion/services/DravionRateOverlayService;->setActiveEngine(Ljava/lang/String;)V
-    invoke-static {}, Landroid/os/SystemClock;->uptimeMillis()J
-    move-result-wide v9
-    const-wide/16 v2, 0x1388
-    add-long/2addr v9, v2
-    iput-wide v9, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->nextPanelWall:J
     :post
     iget-object v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->handler:Landroid/os/Handler;
     if-eqz v0, :done
     iget-object v1, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->ticker:Ljava/lang/Runnable;
     if-eqz v1, :done
+    invoke-virtual {v0, v1}, Landroid/os/Handler;->removeCallbacks(Ljava/lang/Runnable;)V
     invoke-virtual {v0, v1}, Landroid/os/Handler;->post(Ljava/lang/Runnable;)Z
     :try_end
     .catch Ljava/lang/Throwable; {:try_start .. :try_end} :catch
@@ -1689,7 +1855,7 @@
     iput-boolean v4, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->dumpBusy:Z
     new-instance v4, Lcom/rrs/dravion/services/DravionRateOverlayService$Dump;
     invoke-direct {v4, p0}, Lcom/rrs/dravion/services/DravionRateOverlayService$Dump;-><init>(Lcom/rrs/dravion/services/DravionRateOverlayService;)V
-    invoke-static {v4}, Lcom/rrs/dravion/shizuku/ShizukuShell;->runTask(Ljava/lang/Runnable;)V
+    invoke-static {v4}, Lcom/rrs/dravion/shizuku/ShizukuShell;->runOverlayTask(Ljava/lang/Runnable;)V
     :try_end
     .catch Ljava/lang/Throwable; {:try_start .. :try_end} :catch
     goto :done
@@ -1829,11 +1995,100 @@
     if-eqz v0, :done
     iget-object v1, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->ticker:Ljava/lang/Runnable;
     if-eqz v1, :done
+    invoke-virtual {v0, v1}, Landroid/os/Handler;->removeCallbacks(Ljava/lang/Runnable;)V
     invoke-virtual {v0, v1}, Landroid/os/Handler;->post(Ljava/lang/Runnable;)Z
     goto :done
     :clear
     const/4 v0, 0x0
     iput v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->dumpHz:I
+    :try_end
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :catch
+    goto :done
+    :catch
+    move-exception v0
+    :done
+    return-void
+.end method
+
+.method public applyHzColor()V
+    .registers 5
+    # Fix155: optional colour by rate. Number stays, so colour is
+    # never the only signal. Off = themed/accent/hue base colour.
+    :try_start
+    iget-object v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->label:Landroid/widget/TextView;
+    if-eqz v0, :done
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSettingsUi;->overlayHzColor(Landroid/content/Context;)Z
+    move-result v1
+    if-nez v1, :by_hz
+    iget v1, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->baseTextColor:I
+    if-eqz v1, :done
+    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setTextColor(I)V
+    goto :done
+    :by_hz
+    iget v1, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->displayedHz:I
+    const v2, -0x616162
+    if-lez v1, :set_color
+    const v2, -0xbd5a0b
+    const/16 v3, 0x3c
+    if-lt v1, v3, :set_color
+    const v2, -0xa61f5
+    const/16 v3, 0x5a
+    if-lt v1, v3, :set_color
+    const v2, -0xeb475a
+    const/16 v3, 0x78
+    if-lt v1, v3, :set_color
+    const v2, -0xdd3aa2
+    :set_color
+    invoke-virtual {v0, v2}, Landroid/widget/TextView;->setTextColor(I)V
+    :try_end
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :catch
+    goto :done
+    :catch
+    move-exception v0
+    :done
+    return-void
+.end method
+
+.method public applyAlpha()V
+    .registers 9
+    # Fix155: opacity pref, dimmed to 35% of it when idle-dim is
+    # on and the rate has not changed for 4s (or idle). Dragging
+    # always shows full opacity so the label is easy to place.
+    :try_start
+    iget-object v0, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->label:Landroid/widget/TextView;
+    if-eqz v0, :done
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSettingsUi;->overlayOpacity(Landroid/content/Context;)I
+    move-result v1
+    int-to-float v1, v1
+    const/high16 v2, 0x42c80000
+    div-float/2addr v1, v2
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSettingsUi;->overlayIdleDim(Landroid/content/Context;)Z
+    move-result v2
+    if-eqz v2, :apply
+    iget-boolean v2, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->dragging:Z
+    if-nez v2, :apply
+    iget v2, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->displayedHz:I
+    if-lez v2, :dim
+    invoke-static {}, Landroid/os/SystemClock;->uptimeMillis()J
+    move-result-wide v3
+    iget-wide v5, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->lastChangeWall:J
+    sub-long/2addr v3, v5
+    const-wide/16 v5, 0xfa0
+    cmp-long v2, v3, v5
+    if-ltz v2, :apply
+    :dim
+    const v2, 0x3eb33333
+    mul-float/2addr v1, v2
+    :apply
+    iget v2, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->lastAlpha:F
+    sub-float v2, v1, v2
+    invoke-static {v2}, Ljava/lang/Math;->abs(F)F
+    move-result v2
+    const v3, 0x3c23d70a
+    cmpl-float v2, v2, v3
+    if-lez v2, :done
+    iput v1, p0, Lcom/rrs/dravion/services/DravionRateOverlayService;->lastAlpha:F
+    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setAlpha(F)V
     :try_end
     .catch Ljava/lang/Throwable; {:try_start .. :try_end} :catch
     goto :done

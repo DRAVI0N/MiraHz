@@ -2,7 +2,7 @@
 .super Ljava/lang/Object;
 .source "DravionBackup.java"
 
-# Fix73 Stage3: versioned JSON backup/restore via SAF (no internet).
+# Fix73 Stage3: versioned JSON backup/restore via SAF (no network use).
 # Format v1: {app:"Dravion",version:1,perApp:{pkg:Hz},
 # categories:{"-1":Hz},appearance:{dr_*:value},
 # settings:{batteryEnabled,batteryLevel,overrideRefreshMode},
@@ -59,7 +59,7 @@
 
 .method private static whitelisted(Ljava/lang/String;)Z
     .locals 1
-    const-string v0, " dr_theme dr_accent dr_accent_custom dr_amoled dr_dynamic dr_animation dr_grid_density dr_language dr_shadow_level dr_haptic_level dr_motion_fx dr_ripple_fx dr_haptic_fx dr_active_engine dr_show_refresh_rate dr_overlay_x dr_overlay_y dr_overlay_text_sp dr_overlay_hue dr_overlay_accent dr_overlay_engine "
+    const-string v0, " dr_theme dr_accent dr_accent_custom dr_amoled dr_dynamic dr_animation dr_grid_density dr_language dr_shadow_level dr_haptic_level dr_haptic_strength dr_motion_fx dr_ripple_fx dr_haptic_fx dr_active_engine dr_show_refresh_rate dr_overlay_x dr_overlay_y dr_overlay_text_sp dr_overlay_hue dr_overlay_accent dr_overlay_engine dr_overlay_pill dr_overlay_opacity dr_overlay_hz_color dr_overlay_idle_dim dr_service_on dr_boot_autostart dr_touch_adaptive dr_anim_mode dr_anim_w dr_anim_t dr_anim_a dr_anim_applied dr_anim_orig_w dr_anim_orig_t dr_anim_orig_a dr_app_list_view dr_app_extra_filter dr_app_sort_filter dr_recent_colors "
     invoke-static {v0, p0}, Lcom/rrs/dravion/ui/DravionBackup;->listed(Ljava/lang/String;Ljava/lang/String;)Z
     move-result v0
     return v0
@@ -119,7 +119,7 @@
 
 .method private static validAppearanceValue(Ljava/lang/String;Ljava/lang/Object;)Z
     .locals 3
-    const-string v0, " dr_amoled dr_dynamic dr_motion_fx dr_ripple_fx dr_haptic_fx dr_show_refresh_rate dr_overlay_accent "
+    const-string v0, " dr_amoled dr_dynamic dr_motion_fx dr_ripple_fx dr_haptic_fx dr_show_refresh_rate dr_overlay_accent dr_overlay_pill dr_overlay_hz_color dr_overlay_idle_dim dr_service_on dr_boot_autostart dr_touch_adaptive dr_anim_applied dr_app_list_view "
     invoke-static {v0, p0}, Lcom/rrs/dravion/ui/DravionBackup;->listed(Ljava/lang/String;Ljava/lang/String;)Z
     move-result v0
     if-eqz v0, :not_bool
@@ -204,6 +204,66 @@
     move-result v0
     return v0
     :not_overlay_engine
+    # Fix155: overlay opacity integral 30..100 only.
+    const-string v0, "dr_overlay_opacity"
+    invoke-virtual {v0, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-eqz v0, :not_overlay_opacity
+    invoke-static {p1}, Lcom/rrs/dravion/ui/DravionBackup;->integral(Ljava/lang/Object;)Z
+    move-result v0
+    if-eqz v0, :bad
+    check-cast p1, Ljava/lang/Number;
+    invoke-virtual {p1}, Ljava/lang/Number;->intValue()I
+    move-result v0
+    const/16 v1, 0x1e
+    if-lt v0, v1, :bad
+    const/16 v1, 0x64
+    if-gt v0, v1, :bad
+    const/4 v0, 0x1
+    return v0
+    :not_overlay_opacity
+    # Fix159/160: app show filter int 0..7 (legacy 6/7 migrate on
+    # read), sort filter int 0..2.
+    const-string v0, "dr_app_extra_filter"
+    invoke-virtual {v0, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-eqz v0, :check_sort_filter
+    const/4 v1, 0x7
+    goto :filter_range
+    :check_sort_filter
+    const-string v0, "dr_app_sort_filter"
+    invoke-virtual {v0, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-eqz v0, :not_extra_filter
+    const/4 v1, 0x2
+    :filter_range
+    invoke-static {p1}, Lcom/rrs/dravion/ui/DravionBackup;->integral(Ljava/lang/Object;)Z
+    move-result v0
+    if-eqz v0, :bad
+    check-cast p1, Ljava/lang/Number;
+    invoke-virtual {p1}, Ljava/lang/Number;->intValue()I
+    move-result v0
+    if-ltz v0, :bad
+    if-gt v0, v1, :bad
+    const/4 v0, 0x1
+    return v0
+    :not_extra_filter
+    const-string v0, " dr_anim_mode dr_anim_w dr_anim_t dr_anim_a "
+    invoke-static {v0, p0}, Lcom/rrs/dravion/ui/DravionBackup;->listed(Ljava/lang/String;Ljava/lang/String;)Z
+    move-result v0
+    if-eqz v0, :not_anim_int
+    invoke-static {p1}, Lcom/rrs/dravion/ui/DravionBackup;->integral(Ljava/lang/Object;)Z
+    move-result v0
+    if-eqz v0, :bad
+    check-cast p1, Ljava/lang/Number;
+    invoke-virtual {p1}, Ljava/lang/Number;->intValue()I
+    move-result v0
+    if-ltz v0, :bad
+    const/16 v1, 0xc8
+    if-gt v0, v1, :bad
+    const/4 v0, 0x1
+    return v0
+    :not_anim_int
     const-string v0, "dr_accent_custom"
     invoke-virtual {v0, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
     move-result v0
@@ -1078,12 +1138,32 @@
     invoke-static {p0, p1, v0}, Lcom/rrs/dravion/ui/DravionBackup;->removeIfAbsent(Landroid/content/SharedPreferences$Editor;Lorg/json/JSONObject;Ljava/lang/String;)V
     const-string v0, "dr_haptic_level"
     invoke-static {p0, p1, v0}, Lcom/rrs/dravion/ui/DravionBackup;->removeIfAbsent(Landroid/content/SharedPreferences$Editor;Lorg/json/JSONObject;Ljava/lang/String;)V
+    # Fix130: old backup has level but no strength -> remove strength
+    # so hapticStrength() migrates from restored level.
+    const-string v0, "dr_haptic_strength"
+    invoke-static {p0, p1, v0}, Lcom/rrs/dravion/ui/DravionBackup;->removeIfAbsent(Landroid/content/SharedPreferences$Editor;Lorg/json/JSONObject;Ljava/lang/String;)V
     const-string v0, "dr_motion_fx"
     invoke-static {p0, p1, v0}, Lcom/rrs/dravion/ui/DravionBackup;->removeIfAbsent(Landroid/content/SharedPreferences$Editor;Lorg/json/JSONObject;Ljava/lang/String;)V
     const-string v0, "dr_ripple_fx"
     invoke-static {p0, p1, v0}, Lcom/rrs/dravion/ui/DravionBackup;->removeIfAbsent(Landroid/content/SharedPreferences$Editor;Lorg/json/JSONObject;Ljava/lang/String;)V
     # Fix101: dr_haptic_fx absent from backup keeps current choice.
     const-string v0, "dr_show_refresh_rate"
+    invoke-static {p0, p1, v0}, Lcom/rrs/dravion/ui/DravionBackup;->removeIfAbsent(Landroid/content/SharedPreferences$Editor;Lorg/json/JSONObject;Ljava/lang/String;)V
+    # Fix122: old backups without these keys restore as Service ON
+    # and Touch Adaptive auto (absent = default).
+    const-string v0, "dr_service_on"
+    invoke-static {p0, p1, v0}, Lcom/rrs/dravion/ui/DravionBackup;->removeIfAbsent(Landroid/content/SharedPreferences$Editor;Lorg/json/JSONObject;Ljava/lang/String;)V
+    const-string v0, "dr_touch_adaptive"
+    invoke-static {p0, p1, v0}, Lcom/rrs/dravion/ui/DravionBackup;->removeIfAbsent(Landroid/content/SharedPreferences$Editor;Lorg/json/JSONObject;Ljava/lang/String;)V
+    # Fix159: app list view/filter + recent colours (old backup
+    # absent = grid / All filter / no recents default).
+    const-string v0, "dr_app_list_view"
+    invoke-static {p0, p1, v0}, Lcom/rrs/dravion/ui/DravionBackup;->removeIfAbsent(Landroid/content/SharedPreferences$Editor;Lorg/json/JSONObject;Ljava/lang/String;)V
+    const-string v0, "dr_app_extra_filter"
+    invoke-static {p0, p1, v0}, Lcom/rrs/dravion/ui/DravionBackup;->removeIfAbsent(Landroid/content/SharedPreferences$Editor;Lorg/json/JSONObject;Ljava/lang/String;)V
+    const-string v0, "dr_app_sort_filter"
+    invoke-static {p0, p1, v0}, Lcom/rrs/dravion/ui/DravionBackup;->removeIfAbsent(Landroid/content/SharedPreferences$Editor;Lorg/json/JSONObject;Ljava/lang/String;)V
+    const-string v0, "dr_recent_colors"
     invoke-static {p0, p1, v0}, Lcom/rrs/dravion/ui/DravionBackup;->removeIfAbsent(Landroid/content/SharedPreferences$Editor;Lorg/json/JSONObject;Ljava/lang/String;)V
     invoke-virtual {p1}, Lorg/json/JSONObject;->keys()Ljava/util/Iterator;
     move-result-object v0
@@ -1297,6 +1377,9 @@
     move-result v3
     and-int/2addr v4, v3
     if-eqz v4, :partial
+    # Fix159: restored Animation Scale apply only if Shizuku
+    # permission already granted; else values stay saved, no attempt.
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionAnimScale;->applyRestored(Landroid/content/Context;)V
     const-string v1, "Backup restored"
     invoke-static {p0, v1}, Lcom/rrs/dravion/ui/DravionEventLog;->log(Landroid/content/Context;Ljava/lang/String;)V
     const-string v0, "Backup restored"
