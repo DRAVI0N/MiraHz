@@ -1,3 +1,13 @@
+## 0.9.179 (Fix229) — 2026-12-26
+- Samsung phone navigation bar ke saath dock ke peeche dark
+  square slab fix (user photo). Root cause: dock 72dp tall,
+  outline radius 36dp = exactly half height (One UI rectangular
+  shadow fallback) + Motion Glow dock elevation 14dp.
+  Ab outline radius half-height se just under capped, dock
+  shadow Subtle 2 / Strong 3 / Glow 4dp capped, XML dock
+  translationZ 2dp. Dock glow/pill/nav inset unchanged.
+- Checker229 FAIL228 PASS229 source + re-decoded APK.
+
 ## 0.9.178 (Fix228) — 2026-12-26
 - Diagnostics log ke end wala bada grey shadow blob fix (user
   screenshot: "Logs ke end me Iye shadows ko fix kar"). Root

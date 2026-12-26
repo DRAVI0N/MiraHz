@@ -407,12 +407,27 @@
 .end method
 
 # Fix137: elevation shadow follows 36dp rounded dock, not rect.
+# Fix229: dock is 72dp tall, radius 36dp = exactly half height;
+# Samsung One UI falls back to a rectangular outline shadow
+# (dark square slab in user photo). Cap outline radius just
+# under half the bounds height so shadow stays pill-shaped.
 .method public getOutline(Landroid/graphics/Outline;)V
-    .locals 2
+    .locals 4
     if-eqz p1, :done
     invoke-virtual {p0}, Landroid/graphics/drawable/Drawable;->getBounds()Landroid/graphics/Rect;
     move-result-object v0
     iget v1, p0, Lcom/rrs/dravion/ui/DravionDockBg;->radiusPx:I
+    iget v2, v0, Landroid/graphics/Rect;->bottom:I
+    iget v3, v0, Landroid/graphics/Rect;->top:I
+    sub-int/2addr v2, v3
+    shr-int/lit8 v2, v2, 0x1
+    add-int/lit8 v2, v2, -0x2
+    if-le v1, v2, :radius_ok
+    move v1, v2
+    :radius_ok
+    if-gtz v1, :radius_pos
+    const/4 v1, 0x0
+    :radius_pos
     int-to-float v1, v1
     invoke-virtual {p1, v0, v1}, Landroid/graphics/Outline;->setRoundRect(Landroid/graphics/Rect;F)V
     const/high16 v0, 0x3f800000

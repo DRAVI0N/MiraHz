@@ -459,7 +459,7 @@
         android:clipToPadding="false"
         android:background="@drawable/dr_dock_bg"
         android:elevation="2.0dip"
-        android:translationZ="10.0dip">
+        android:translationZ="2.0dip">
 
         <LinearLayout
             android:id="@+id/dr_nav_home"

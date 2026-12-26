@@ -12,7 +12,7 @@ packageInfo:
   renameManifestPackage: com.rrs.dravion
 versionInfo:
   versionCode: 2147483647
-  versionName: 0.9.178
+  versionName: 0.9.179
 resourcesAreCompressed: false
 sparseResources: false
 doNotCompress:

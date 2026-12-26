@@ -816,7 +816,19 @@
     invoke-static {v1, v6}, Lcom/rrs/dravion/ui/DravionMotion;->nameHas(Ljava/lang/String;Ljava/lang/String;)Z
     move-result v6
     if-eqz v6, :elev_ready
-    add-int/lit8 v5, v5, 0x4
+    # Fix229: Samsung nav-bar photo -- dock Glow elevation was
+    # 10+4=14dp (+7dp translationZ), One UI cast it as a huge
+    # dark SQUARE slab behind/around the pill above the 3-button
+    # nav bar. Dock shadow now capped like large cards:
+    # Subtle 2 / Strong 3 / Glow 4dp. Accent glow inside the
+    # dock drawable + top pill unchanged.
+    const/4 v5, 0x2
+    const/4 v6, 0x1
+    if-eq v4, v6, :elev_ready
+    const/4 v5, 0x3
+    const/4 v6, 0x2
+    if-eq v4, v6, :elev_ready
+    const/4 v5, 0x4
     :elev_ready
     # Fix56: large cards (_card) get soft low elevation so shadow
     # fades inside 28dp side padding instead of clipping hard at

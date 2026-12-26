@@ -4,7 +4,14 @@ Per-app refresh-rate control for Android. Set 60/90/120 Hz or Auto per app or pe
 
 **No internet connection needed** — MiraHz works fully offline, with no account, no ads, no servers and no analytics. The INTERNET permission is used only for local loopback Wireless debugging on your own phone (127.0.0.1).
 
-**Latest version: 0.9.178**
+**Latest version: 0.9.179**
+
+
+## What's new in 0.9.179
+
+- Samsung navigation-bar fix: the dark square slab behind the floating dock on Samsung phones (3-button navigation) is gone — the dock shadow is now a soft pill shape.
+- Dock shadow capped (Subtle 2 / Strong 3 / Glow 4dp) and dock translationZ reduced to 2dp; dock glow, top pill, bottom margin and nav-bar inset unchanged.
+- No option or feature change. No internet connection needed.
 
 ## Features
 
@@ -25,12 +32,12 @@ Per-app refresh-rate control for Android. Set 60/90/120 Hz or Auto per app or pe
 ## Technical details
 
 - Package: `com.rrs.dravion` (kept permanently for settings compatibility)
-- Version: 0.9.178
+- Version: 0.9.179
 - minSdk 30, targetSdk 22
 - Source format: APKTool M / smali project, editable on Android with APKTool M and MT Manager, no PC or root required
 - INTERNET permission is used only for loopback Wireless debugging (127.0.0.1) and local discovery; no servers, analytics, or tracking
-- Release APK file name: `MiraHz_0.9.178.apk`
-- Source archive file name: `MiraHz_0.9.178_Source.zip`
+- Release APK file name: `MiraHz_0.9.179.apk`
+- Source archive file name: `MiraHz_0.9.179_Source.zip`
 
 See `CHANGELOG.md`, `BUILD_INSTRUCTIONS.md`, `ARCHITECTURE.md`, and `docs/reports/` for full details.
 
