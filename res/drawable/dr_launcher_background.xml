@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Fix105 MiraHz logo background: olive gradient approximated with layered translucent circles (vector drawable has no radial gradient filter). -->
+<!-- Fix217 launcher: screenshot jaisa pale accent bg + pale circle,
+     green M/Hz foreground. Vector adaptive, no PNG. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M0,0 L108,0 L108,108 L0,108 Z" android:fillColor="#FF5B742E" />
-    <path android:pathData="M38,-42 A80,80 0 1,0 38,118 A80,80 0 1,0 38,-42" android:fillColor="#557FA33F" />
-    <path android:pathData="M86,28 A72,72 0 1,0 86,172 A72,72 0 1,0 86,28" android:fillColor="#553F5520" />
+    <path android:pathData="M0,0 L108,0 L108,108 L0,108 Z" android:fillColor="#FFF1F9DE" />
+    <path android:pathData="M54,18 A36,36 0 1,0 54,90 A36,36 0 1,0 54,18" android:fillColor="#FFE7F6CC" android:strokeColor="#FFCFE9A9" android:strokeWidth="1.5" />
 </vector>

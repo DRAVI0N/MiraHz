@@ -4,8 +4,8 @@
     android:height="300dp"
     android:viewportWidth="600"
     android:viewportHeight="300">
-    <path android:fillColor="?attr/colorPrimary" android:fillAlpha="0.10" android:pathData="M360,8a145,145 0,1 0,290 0a145,145 0,1 0,-290 0"/>
-    <path android:fillColor="?attr/colorPrimary" android:fillAlpha="0.18" android:fillType="evenOdd" android:pathData="M405,65h175v155h-175zM425,88h135v18h-135zM425,122h82v10h-82zM425,145h115v10h-115z"/>
+    <path android:fillColor="?attr/colorPrimary" android:fillAlpha="0.16" android:pathData="M360,8a145,145 0,1 0,290 0a145,145 0,1 0,-290 0"/>
+    <path android:fillColor="?attr/colorPrimary" android:fillAlpha="0.24" android:fillType="evenOdd" android:pathData="M405,65h175v155h-175zM425,88h135v18h-135zM425,122h82v10h-82zM425,145h115v10h-115z"/>
     <path android:fillColor="?attr/colorPrimary" android:pathData="M455,177l18,18 42,-48 12,11 -54,61 -30,-30z"/>
     <path android:fillColor="?attr/colorPrimary" android:fillAlpha="0.7" android:pathData="M370,185h18v35h-18zM394,160h18v60h-18z"/>
 </vector>

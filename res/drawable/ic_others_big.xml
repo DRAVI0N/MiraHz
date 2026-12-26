@@ -4,7 +4,7 @@
     android:height="300dp"
     android:viewportWidth="600"
     android:viewportHeight="300">
-    <path android:fillColor="?attr/colorPrimary" android:fillAlpha="0.10" android:pathData="M360,8a145,145 0,1 0,290 0a145,145 0,1 0,-290 0"/>
+    <path android:fillColor="?attr/colorPrimary" android:fillAlpha="0.16" android:pathData="M360,8a145,145 0,1 0,290 0a145,145 0,1 0,-290 0"/>
     <path android:fillColor="?attr/colorPrimary" android:fillAlpha="0.35" android:fillType="evenOdd" android:pathData="M475,50l105,60v120l-105,60 -105,-60v-120zM475,91l69,40v78l-69,40 -69,-40v-78z"/>
     <path android:fillColor="?attr/colorPrimary" android:pathData="M475,119l45,26v52l-45,26 -45,-26v-52z"/>
     <path android:fillColor="?attr/colorPrimary" android:fillAlpha="0.7" android:pathData="M350,60h18v18h-18zM570,30h14v14h-14zM345,225h12v12h-12z"/>

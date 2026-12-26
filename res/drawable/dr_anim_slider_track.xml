@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fix159: Animation Scale slider thin 28dp (user: 36 too thick).
+     Inside-Circle same: padding/thumbOffset 14dp, 28dp thumb flush
+     inside ends, fill to thumb centre, left cap no gap. Touch 48dp
+     from SeekBar height. Other sliders keep shared 36dp. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background" android:left="-14dp" android:right="-14dp">
+        <shape android:shape="rectangle">
+            <size android:height="28dp" />
+            <corners android:radius="100dp" />
+            <solid android:color="?attr/drOutline" />
+        </shape>
+    </item>
+    <item android:left="-14dp" android:width="18dp" android:height="28dp"
+        android:gravity="left|center_vertical">
+        <shape android:shape="rectangle">
+            <corners android:topLeftRadius="14dp" android:bottomLeftRadius="14dp"
+                android:topRightRadius="0dp" android:bottomRightRadius="0dp" />
+            <solid android:color="?attr/colorPrimary" />
+        </shape>
+    </item>
+    <item android:id="@android:id/progress">
+        <clip>
+            <shape android:shape="rectangle">
+                <size android:height="28dp" />
+                <solid android:color="?attr/colorPrimary" />
+            </shape>
+        </clip>
+    </item>
+</layer-list>

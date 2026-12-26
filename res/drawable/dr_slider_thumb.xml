@@ -1,50 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Fix95: large white circular thumb with soft halo + shadow,
-     inspired by the user's reference (own drawing, no copied asset).
-     48dp total: shadow size 32dp + 8dp side insets (11dp top +
-     5dp bottom), halo 44dp, white core 32dp. Round 2: shadow
-     size was 48dp, making the layer-list intrinsic size 64dp. -->
+<!-- Fix152 Option 4 Inside Circle: plain white 36dp circle, no halo,
+     no shadow, no ring core. Exactly the 36dp pill track height,
+     tangent top/bottom so no active/inactive split shows above or
+     below the thumb (user screenshot Fix153 vs Option 4 photo). Pressed only deepens the rim to accent. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_pressed="true">
-        <layer-list>
-            <item android:left="8dp" android:top="11dp" android:right="8dp" android:bottom="5dp">
-                <shape android:shape="oval">
-                    <size android:width="32dp" android:height="32dp" />
-                    <solid android:color="#40000000" />
-                </shape>
-            </item>
-            <item android:left="0dp" android:top="0dp" android:right="0dp" android:bottom="0dp">
-                <shape android:shape="oval">
-                    <solid android:color="#73FFFFFF" />
-                </shape>
-            </item>
-            <item android:left="8dp" android:top="8dp" android:right="8dp" android:bottom="8dp">
-                <shape android:shape="oval">
-                    <solid android:color="#FFFFFFFF" />
-                    <stroke android:width="1dp" android:color="#14000000" />
-                </shape>
-            </item>
-        </layer-list>
+        <shape android:shape="oval">
+            <size android:width="36dp" android:height="36dp" />
+            <solid android:color="#FFFFFFFF" />
+            <stroke android:width="2dp" android:color="?attr/colorPrimary" />
+        </shape>
     </item>
     <item>
-        <layer-list>
-            <item android:left="8dp" android:top="11dp" android:right="8dp" android:bottom="5dp">
-                <shape android:shape="oval">
-                    <size android:width="32dp" android:height="32dp" />
-                    <solid android:color="#33000000" />
-                </shape>
-            </item>
-            <item android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="2dp">
-                <shape android:shape="oval">
-                    <solid android:color="#59FFFFFF" />
-                </shape>
-            </item>
-            <item android:left="8dp" android:top="8dp" android:right="8dp" android:bottom="8dp">
-                <shape android:shape="oval">
-                    <solid android:color="#FFFFFFFF" />
-                    <stroke android:width="1dp" android:color="#14000000" />
-                </shape>
-            </item>
-        </layer-list>
+        <shape android:shape="oval">
+            <size android:width="36dp" android:height="36dp" />
+            <solid android:color="#FFFFFFFF" />
+            <stroke android:width="1dp" android:color="?attr/drRim" />
+        </shape>
     </item>
 </selector>

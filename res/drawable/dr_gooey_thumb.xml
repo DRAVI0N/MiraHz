@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fix136: static first-frame gooey thumb, thinner 30dp in 34dp
+     track, inset from edges. Runtime DravionGooeyThumb replaces. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true">
+        <layer-list>
+            <item android:left="2dp" android:top="10dp" android:right="22dp" android:bottom="10dp">
+                <shape android:shape="oval"><solid android:color="?attr/colorOnPrimary" /></shape>
+            </item>
+            <item android:left="5dp" android:top="2dp" android:right="2dp" android:bottom="2dp">
+                <shape android:shape="oval"><size android:width="28dp" android:height="28dp" /><solid android:color="?attr/colorOnPrimary" /><stroke android:width="2dp" android:color="?attr/colorPrimary" /></shape>
+            </item>
+        </layer-list>
+    </item>
+    <item>
+        <layer-list>
+            <item android:left="22dp" android:top="10dp" android:right="2dp" android:bottom="10dp">
+                <shape android:shape="oval"><solid android:color="?attr/drMuted" /></shape>
+            </item>
+            <item android:left="2dp" android:top="2dp" android:right="5dp" android:bottom="2dp">
+                <shape android:shape="oval"><size android:width="28dp" android:height="28dp" /><solid android:color="?attr/drMuted" /><stroke android:width="2dp" android:color="?attr/drMono" /></shape>
+            </item>
+        </layer-list>
+    </item>
+</selector>
