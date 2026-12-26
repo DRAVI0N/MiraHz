@@ -3761,6 +3761,8 @@
     <public type="id" name="dr_sheet_message" id="0x7f090228" />
     <public type="id" name="dr_overlay_engine_row" id="0x7f090229" />
     <public type="id" name="dr_overlay_engine_value" id="0x7f09022a" />
+    <public type="id" name="dr_service_sub" id="0x7f09022b" />
+    <public type="id" name="dr_service_switch" id="0x7f09022c" />
     <public type="string" name="dr_overlay_engine" id="0x7f1000fe" />
     <public type="string" name="dr_overlay_engine_sub" id="0x7f1000ff" />
 </resources>

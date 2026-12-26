@@ -3,10 +3,15 @@
     <style name="AppbarTheme" parent="@style/ThemeOverlay.AppCompat.ActionBar">
         <item name="android:background">@color/th_background</item>
     </style>
+    <!-- Fix167: was hardcoded white + dark scrim. The header card
+         colour comes from the runtime Light/Dark/AMOLED overlay,
+         but this style resolves from the phone night config, so
+         system-night + app-Light gave white title text on the
+         pale header card. Theme attrs follow the overlay. -->
     <style name="CollapsingToolbarTheme" parent="@style/Widget.Design.CollapsingToolbar">
-        <item name="android:textColorPrimary">@color/white</item>
-        <item name="colorControlNormal">@color/white</item>
-        <item name="contentScrim">@color/darkActionBarBackground</item>
+        <item name="android:textColorPrimary">?attr/colorOnSurface</item>
+        <item name="colorControlNormal">?attr/colorOnSurface</item>
+        <item name="contentScrim">?attr/drWindow</item>
     </style>
     <style name="TabLayoutTheme" parent="@style/Widget.MaterialComponents.TabLayout">
         <item name="android:background">@drawable/th_nav_bg</item>
@@ -98,11 +103,11 @@
     </style>
     <style name="ThemeOverlay.AppCompat.DayNight" parent="@style/ThemeOverlay.AppCompat.Dark" />
     <style name="ToolbarStyle">
-        <item name="android:textColorPrimary">@color/th_on_surface</item>
-        <item name="android:textColorSecondary">@color/th_on_surface_variant</item>
-        <item name="android:textColor">@color/th_on_surface</item>
+        <item name="android:textColorPrimary">?attr/colorOnBackground</item>
+        <item name="android:textColorSecondary">?attr/drMuted</item>
+        <item name="android:textColor">?attr/colorOnBackground</item>
         <item name="android:background">@color/th_background</item>
-        <item name="colorControlNormal">@color/th_on_surface</item>
+        <item name="colorControlNormal">?attr/colorOnBackground</item>
     </style>
     <style name="Widget.MaterialComponents.ActionBar.PrimarySurface" parent="@style/Widget.MaterialComponents.ActionBar.Surface" />
     <style name="Widget.MaterialComponents.AppBarLayout.PrimarySurface" parent="@style/Widget.MaterialComponents.AppBarLayout.Surface" />

@@ -304,6 +304,7 @@
     <item type="id" name="dr_accent_custom" />
     <item type="id" name="dr_retint_listener" />
     <item type="id" name="dr_motion_touch_tag" />
+    <item type="id" name="dr_gooey_tag" />
     <item type="id" name="dr_row_reset" />
     <item type="id" name="dr_rate_title" />
     <item type="id" name="dr_rate_options" />
@@ -313,4 +314,8 @@
     <item type="id" name="dr_settings_empty" />
     <item type="id" name="dr_automation_label" />
     <item type="id" name="dr_battery_row" />
+    <item type="id" name="dr_scroll_guard_tag" />
+    <item type="id" name="dr_touch_badge" />
+    <item type="id" name="dr_logo_frame" />
+    <item type="id" name="dr_logo_image" />
 </resources>

@@ -150,8 +150,8 @@ La aplicación "<b>activará el servicio de accessibilidad luego de otorgarle lo
     <string name="refresh_rate">Tasa de refresco</string>
     <string name="replacing_category">Reemplazando valor de la categoría</string>
     <string name="reset_values">Reiniciar valores</string>
-    <string name="reset_values_applications">aplicaciones</string>
-    <string name="reset_values_categories">categorías</string>
+    <string name="reset_values_applications">Aplicaciones</string>
+    <string name="reset_values_categories">Categorías</string>
     <string name="reset_values_description">Esta acción eliminará los valores de las %s.</string>
     <string name="root_confirm">Hazlo por mi!</string>
     <string name="root_permissions">Superusuario detectado. Puedes <b>otorgar permisos de superusuario a la aplicación</b> y nos encargaremos de todo por ti!</string>

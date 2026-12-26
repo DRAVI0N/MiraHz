@@ -1656,7 +1656,18 @@
     <style name="CollapsingToolbarTheme" parent="@style/Widget.Design.CollapsingToolbar">
         <item name="android:textColorPrimary">?attr/colorOnSurface</item>
         <item name="colorControlNormal">?attr/colorOnSurface</item>
-        <item name="contentScrim">?colorPrimary</item>
+        <item name="contentScrim">?attr/drWindow</item>
+    </style>
+    <!-- Fix167: category header title colour must come from the
+         active theme overlay (colorOnSurface: dark on the pale
+         Light card, light on Dark/AMOLED cards), never from a
+         fixed style-resource colour. Parents are the Material
+         defaults, so size/font are unchanged. -->
+    <style name="DrCategoryTitleExpanded" parent="@style/TextAppearance.Design.CollapsingToolbar.Expanded">
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+    <style name="DrCategoryTitleCollapsed" parent="@style/TextAppearance.AppCompat.Widget.ActionBar.Title">
+        <item name="android:textColor">?attr/colorOnSurface</item>
     </style>
     <style name="EmptyTheme" />
     <style name="MaterialAlertDialog.MaterialComponents" parent="@style/AlertDialog.AppCompat">
@@ -2513,24 +2524,30 @@
         <item name="android:colorBackground">#FF000000</item>
         <item name="android:statusBarColor">#FF000000</item>
         <item name="android:navigationBarColor">#FF000000</item>
-        <item name="android:textColorPrimary">#FFE8EDE1</item>
-        <item name="android:textColorSecondary">#FFA8B09C</item>
-        <item name="android:textColorHint">#FFA8B09C</item>
-        <item name="colorOnBackground">#FFE8EDE1</item>
-        <item name="colorOnSurface">#FFE8EDE1</item>
-        <item name="colorControlNormal">#FFA8B09C</item>
+        <!-- Fix141: AMOLED surfaces neutral near-black (was greenish
+             #141810 sheet/cards, dock #070806 near-invisible vs
+             cards). Window pure black, sheet #050505, cards #0C0C0C,
+             dock/header #101010 lifted like Dark, inner/option
+             #171717. Accent stays on primary/pill/glow/selected. -->
+        <item name="android:textColorPrimary">#FFEDEDED</item>
+        <item name="android:textColorSecondary">#FFA6A6A6</item>
+        <item name="android:textColorHint">#FFA6A6A6</item>
+        <item name="colorOnBackground">#FFEDEDED</item>
+        <item name="colorOnSurface">#FFEDEDED</item>
+        <item name="colorControlNormal">#FFA6A6A6</item>
         <item name="drWindow">#FF000000</item>
-        <item name="drCard">#FF141810</item>
-        <item name="drSheet">#FF141810</item>
-        <item name="drCardInner">#FF1E2519</item>
-        <item name="drMono">#FFA8B09C</item>
-        <item name="drDock">#FF070806</item>
-        <item name="drSage">#FF2A3520</item>
+        <item name="drCard">#FF0C0C0C</item>
+        <item name="drSheet">#FF050505</item>
+        <item name="drCardInner">#FF171717</item>
+        <item name="drMono">#FFA6A6A6</item>
+        <item name="drDock">#FF101010</item>
+        <item name="drSage">#FF1E1E1E</item>
+        <item name="drRim">#1FFFFFFF</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
-        <item name="drOutline">#FF66755A</item>
-        <item name="drMuted">#FFA8B09C</item>
-        <item name="colorSurface">#FF141810</item>
+        <item name="drOutline">#FF4D4D4D</item>
+        <item name="drMuted">#FFA6A6A6</item>
+        <item name="colorSurface">#FF0C0C0C</item>
     </style>
     
     <style name="ThemeOverlay.Dravion.Dynamic" parent="" />
@@ -3700,8 +3717,12 @@
         <item name="android:windowExitAnimation">@anim/dr_sheet_slide_out</item>
     </style>
     <style name="Widget.Dravion.BottomSheet" parent="@style/Widget.MaterialComponents.BottomSheet.Modal">
-        <item name="android:background">@drawable/dr_bottom_sheet_bg</item>
-        <item name="backgroundTint">?attr/drSheet</item>
+        <!-- Fix139: container transparent, ONE sheet surface = content
+             root (dr_bottom_sheet_bg). Container bg+elevation was the
+             square duplicate layer behind rounded sheet corners. -->
+        <item name="android:background">@android:color/transparent</item>
+        <item name="backgroundTint">@android:color/transparent</item>
+        <item name="android:elevation">0dp</item>
     </style>
     <style name="ThemeOverlay.Dravion.BottomSheetDialog" parent="@style/ThemeOverlay.MaterialComponents.BottomSheetDialog">
         <!-- Fix43: BottomSheetBehavior animates the sheet; window slide
@@ -3821,6 +3842,25 @@
         <item name="drRim">#14000000</item>
         <item name="drSage">#D6E4F5</item>
         <item name="drLime">#BBDEFB</item>
+            <!-- Fix130: accent-tinted surfaces, same system as cards -->
+        <item name="drWindow">#F1F6FB</item>
+        <item name="drCard">#E1EBF7</item>
+        <item name="drSheet">#E1EBF7</item>
+        <item name="drDock">#E8F0F9</item>
+        <item name="drCardInner">#F8FAFD</item>
+        <item name="drOutline">#ADC9E9</item>
+        <item name="colorSurface">#E1EBF7</item>
+        <item name="android:textColorPrimary">#17272B</item>
+        <item name="colorOnBackground">#17272B</item>
+        <item name="colorOnSurface">#17272B</item>
+        <item name="android:textColorSecondary">#496676</item>
+        <item name="android:textColorHint">#496676</item>
+        <item name="drMono">#16364E</item>
+        <item name="drMuted">#496676</item>
+        <item name="android:windowBackground">#F1F6FB</item>
+        <item name="android:colorBackground">#F1F6FB</item>
+        <item name="android:statusBarColor">#F1F6FB</item>
+        <item name="android:navigationBarColor">#F1F6FB</item>
     </style>
     <style name="ThemeOverlay.Dravion.Accent.Teal" parent="">
         <item name="colorPrimary">#00796B</item>
@@ -3835,6 +3875,25 @@
         <item name="drRim">#14000000</item>
         <item name="drSage">#CCE8E2</item>
         <item name="drLime">#B2DFDB</item>
+            <!-- Fix130: accent-tinted surfaces, same system as cards -->
+        <item name="drWindow">#F0F7F6</item>
+        <item name="drCard">#DEEEEC</item>
+        <item name="drSheet">#DEEEEC</item>
+        <item name="drDock">#E6F2F0</item>
+        <item name="drCardInner">#F7FBFB</item>
+        <item name="drOutline">#A6D0CB</item>
+        <item name="colorSurface">#DEEEEC</item>
+        <item name="android:textColorPrimary">#142A1E</item>
+        <item name="colorOnBackground">#142A1E</item>
+        <item name="colorOnSurface">#142A1E</item>
+        <item name="android:textColorSecondary">#426C5C</item>
+        <item name="android:textColorHint">#426C5C</item>
+        <item name="drMono">#0F3D30</item>
+        <item name="drMuted">#426C5C</item>
+        <item name="android:windowBackground">#F0F7F6</item>
+        <item name="android:colorBackground">#F0F7F6</item>
+        <item name="android:statusBarColor">#F0F7F6</item>
+        <item name="android:navigationBarColor">#F0F7F6</item>
     </style>
     <style name="ThemeOverlay.Dravion.Accent.Purple" parent="">
         <item name="colorPrimary">#673AB7</item>
@@ -3849,6 +3908,25 @@
         <item name="drRim">#14000000</item>
         <item name="drSage">#E3D9F6</item>
         <item name="drLime">#D1C4E9</item>
+            <!-- Fix130: accent-tinted surfaces, same system as cards -->
+        <item name="drWindow">#F6F3FB</item>
+        <item name="drCard">#EBE5F6</item>
+        <item name="drSheet">#EBE5F6</item>
+        <item name="drDock">#F0EBF8</item>
+        <item name="drCardInner">#FAF9FD</item>
+        <item name="drOutline">#CABAE6</item>
+        <item name="colorSurface">#EBE5F6</item>
+        <item name="android:textColorPrimary">#23202A</item>
+        <item name="colorOnBackground">#23202A</item>
+        <item name="colorOnSurface">#23202A</item>
+        <item name="android:textColorSecondary">#615973</item>
+        <item name="android:textColorHint">#615973</item>
+        <item name="drMono">#33264B</item>
+        <item name="drMuted">#615973</item>
+        <item name="android:windowBackground">#F6F3FB</item>
+        <item name="android:colorBackground">#F6F3FB</item>
+        <item name="android:statusBarColor">#F6F3FB</item>
+        <item name="android:navigationBarColor">#F6F3FB</item>
     </style>
     <style name="ThemeOverlay.Dravion.Accent.Pink" parent="">
         <item name="colorPrimary">#C2185B</item>
@@ -3863,6 +3941,25 @@
         <item name="drRim">#14000000</item>
         <item name="drSage">#F8D7E3</item>
         <item name="drLime">#F8BBD0</item>
+            <!-- Fix130: accent-tinted surfaces, same system as cards -->
+        <item name="drWindow">#FBF1F5</item>
+        <item name="drCard">#F7E1EA</item>
+        <item name="drSheet">#F7E1EA</item>
+        <item name="drDock">#F9E8EF</item>
+        <item name="drCardInner">#FDF8FA</item>
+        <item name="drOutline">#EAAEC6</item>
+        <item name="colorSurface">#F7E1EA</item>
+        <item name="android:textColorPrimary">#311B1C</item>
+        <item name="colorOnBackground">#311B1C</item>
+        <item name="colorOnSurface">#311B1C</item>
+        <item name="android:textColorSecondary">#7D4F58</item>
+        <item name="android:textColorHint">#7D4F58</item>
+        <item name="drMono">#531B2B</item>
+        <item name="drMuted">#7D4F58</item>
+        <item name="android:windowBackground">#FBF1F5</item>
+        <item name="android:colorBackground">#FBF1F5</item>
+        <item name="android:statusBarColor">#FBF1F5</item>
+        <item name="android:navigationBarColor">#FBF1F5</item>
     </style>
     <style name="ThemeOverlay.Dravion.Accent.Orange" parent="">
         <item name="colorPrimary">#E65100</item>
@@ -3877,6 +3974,25 @@
         <item name="drRim">#14000000</item>
         <item name="drSage">#FBE3D3</item>
         <item name="drLime">#FFCCBC</item>
+            <!-- Fix130: accent-tinted surfaces, same system as cards -->
+        <item name="drWindow">#FEF5F0</item>
+        <item name="drCard">#FCE8DE</item>
+        <item name="drSheet">#FCE8DE</item>
+        <item name="drDock">#FCEEE6</item>
+        <item name="drCardInner">#FEFAF7</item>
+        <item name="drOutline">#F6C2A6</item>
+        <item name="colorSurface">#FCE8DE</item>
+        <item name="android:textColorPrimary">#36240E</item>
+        <item name="colorOnBackground">#36240E</item>
+        <item name="colorOnSurface">#36240E</item>
+        <item name="android:textColorSecondary">#88603C</item>
+        <item name="android:textColorHint">#88603C</item>
+        <item name="drMono">#5F2F0B</item>
+        <item name="drMuted">#88603C</item>
+        <item name="android:windowBackground">#FEF5F0</item>
+        <item name="android:colorBackground">#FEF5F0</item>
+        <item name="android:statusBarColor">#FEF5F0</item>
+        <item name="android:navigationBarColor">#FEF5F0</item>
     </style>
     <style name="ThemeOverlay.Dravion.Accent.Custom" parent="">
         <item name="colorPrimary">#4F6430</item>
@@ -3992,6 +4108,20 @@
         <item name="drRim">#1FFFFFFF</item>
         <item name="drSage">#1D3A56</item>
         <item name="drLime">#90CAF9</item>
+            <!-- Fix130: accent-tinted surfaces, same system as cards -->
+        <item name="drCard">#243033</item>
+        <item name="drSheet">#243033</item>
+        <item name="drDock">#1E2727</item>
+        <item name="drCardInner">#2F3F46</item>
+        <item name="drOutline">#4A6577</item>
+        <item name="colorSurface">#243033</item>
+        <item name="android:textColorPrimary">#C5E0EA</item>
+        <item name="colorOnBackground">#C5E0EA</item>
+        <item name="colorOnSurface">#C5E0EA</item>
+        <item name="android:textColorSecondary">#AFC8C4</item>
+        <item name="android:textColorHint">#AFC8C4</item>
+        <item name="drMono">#B0CBCC</item>
+        <item name="drMuted">#AFC8C4</item>
     </style>
 <style name="ThemeOverlay.Dravion.AccentDark.Teal" parent="">
         <item name="colorPrimary">#80CBC4</item>
@@ -4006,6 +4136,20 @@
         <item name="drRim">#1FFFFFFF</item>
         <item name="drSage">#17403A</item>
         <item name="drLime">#80CBC4</item>
+            <!-- Fix130: accent-tinted surfaces, same system as cards -->
+        <item name="drCard">#22302A</item>
+        <item name="drSheet">#22302A</item>
+        <item name="drDock">#1C2721</item>
+        <item name="drCardInner">#2B3F39</item>
+        <item name="drOutline">#42665F</item>
+        <item name="colorSurface">#22302A</item>
+        <item name="android:textColorPrimary">#BFE1D5</item>
+        <item name="colorOnBackground">#BFE1D5</item>
+        <item name="colorOnSurface">#BFE1D5</item>
+        <item name="android:textColorSecondary">#AAC8B4</item>
+        <item name="android:textColorHint">#AAC8B4</item>
+        <item name="drMono">#ABCCBA</item>
+        <item name="drMuted">#AAC8B4</item>
     </style>
 <style name="ThemeOverlay.Dravion.AccentDark.Purple" parent="">
         <item name="colorPrimary">#B39DDB</item>
@@ -4020,6 +4164,20 @@
         <item name="drRim">#1FFFFFFF</item>
         <item name="drSage">#372A52</item>
         <item name="drLime">#B39DDB</item>
+            <!-- Fix130: accent-tinted surfaces, same system as cards -->
+        <item name="drCard">#2A292E</item>
+        <item name="drSheet">#2A292E</item>
+        <item name="drDock">#222224</item>
+        <item name="drCardInner">#37343E</item>
+        <item name="drOutline">#59516A</item>
+        <item name="colorSurface">#2A292E</item>
+        <item name="android:textColorPrimary">#D3CEDE</item>
+        <item name="colorOnBackground">#D3CEDE</item>
+        <item name="colorOnSurface">#D3CEDE</item>
+        <item name="android:textColorSecondary">#B9BABB</item>
+        <item name="android:textColorHint">#B9BABB</item>
+        <item name="drMono">#BDBCC2</item>
+        <item name="drMuted">#B9BABB</item>
     </style>
 <style name="ThemeOverlay.Dravion.AccentDark.Pink" parent="">
         <item name="colorPrimary">#F48FB1</item>
@@ -4034,6 +4192,20 @@
         <item name="drRim">#1FFFFFFF</item>
         <item name="drSage">#52243A</item>
         <item name="drLime">#F48FB1</item>
+            <!-- Fix130: accent-tinted surfaces, same system as cards -->
+        <item name="drCard">#342727</item>
+        <item name="drSheet">#342727</item>
+        <item name="drDock">#29211F</item>
+        <item name="drCardInner">#473134</item>
+        <item name="drOutline">#774B57</item>
+        <item name="colorSurface">#342727</item>
+        <item name="android:textColorPrimary">#EDC9CD</item>
+        <item name="colorOnBackground">#EDC9CD</item>
+        <item name="colorOnSurface">#EDC9CD</item>
+        <item name="android:textColorSecondary">#CDB6AE</item>
+        <item name="android:textColorHint">#CDB6AE</item>
+        <item name="drMono">#D4B7B3</item>
+        <item name="drMuted">#CDB6AE</item>
     </style>
 <style name="ThemeOverlay.Dravion.AccentDark.Orange" parent="">
         <item name="colorPrimary">#FFB74D</item>
@@ -4048,6 +4220,20 @@
         <item name="drRim">#1FFFFFFF</item>
         <item name="drSage">#54341A</item>
         <item name="drLime">#FFB74D</item>
+            <!-- Fix130: accent-tinted surfaces, same system as cards -->
+        <item name="drCard">#362D17</item>
+        <item name="drSheet">#362D17</item>
+        <item name="drDock">#2A2514</item>
+        <item name="drCardInner">#493A1C</item>
+        <item name="drOutline">#7C5D2A</item>
+        <item name="colorSurface">#362D17</item>
+        <item name="android:textColorPrimary">#F2D9A5</item>
+        <item name="colorOnBackground">#F2D9A5</item>
+        <item name="colorOnSurface">#F2D9A5</item>
+        <item name="android:textColorSecondary">#D0C290</item>
+        <item name="android:textColorHint">#D0C290</item>
+        <item name="drMono">#D7C590</item>
+        <item name="drMuted">#D0C290</item>
     </style>
 <style name="ThemeOverlay.Dravion.AccentDark.Custom" parent="">
         <item name="colorPrimary">#B9D693</item>

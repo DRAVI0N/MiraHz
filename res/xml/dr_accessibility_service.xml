@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Fix87 optional Accessibility engine. Window events only;
-     canRetrieveWindowContent=false means Dravion cannot read screen
-     text or view content. It only receives the foreground package
-     and window class name. -->
+<!-- Optional Accessibility engine. Normally only the foreground
+     package and window class name are used. Fix191: only after the
+     user starts easy wireless pairing, and only for 3 minutes on
+     the system Settings pairing screen, MiraHz reads the 6-digit
+     pairing code so the user does not have to type it. The code
+     and screen text are never logged or stored. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:notificationTimeout="100"
-    android:canRetrieveWindowContent="false"
+    android:notificationTimeout="300"
+    android:canRetrieveWindowContent="true"
     android:description="@string/dr_accessibility_desc" />
