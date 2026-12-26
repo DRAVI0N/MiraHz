@@ -153,13 +153,43 @@
     goto :goto_1
 
     :cond_3
+    invoke-static {v0}, Lb3/a;->c(Ljava/util/List;)Ljava/util/List;
+    move-result-object v0
     return-object v0
 
     :cond_4
     :goto_2
     iget-object p0, p0, Lb3/a;->e:Ljava/util/List;
-
+    invoke-static {p0}, Lb3/a;->c(Ljava/util/List;)Ljava/util/List;
+    move-result-object p0
     return-object p0
+.end method
+
+# Fix174: one row per package for category lists
+.method public static c(Ljava/util/List;)Ljava/util/List;
+    .locals 5
+    new-instance v0, Ljava/util/ArrayList;
+    invoke-direct {v0}, Ljava/util/ArrayList;-><init>()V
+    if-eqz p0, :fix174_cat_done
+    new-instance v1, Ljava/util/HashSet;
+    invoke-direct {v1}, Ljava/util/HashSet;-><init>()V
+    invoke-interface {p0}, Ljava/util/List;->iterator()Ljava/util/Iterator;
+    move-result-object v2
+    :fix174_cat_loop
+    invoke-interface {v2}, Ljava/util/Iterator;->hasNext()Z
+    move-result v3
+    if-eqz v3, :fix174_cat_done
+    invoke-interface {v2}, Ljava/util/Iterator;->next()Ljava/lang/Object;
+    move-result-object v3
+    check-cast v3, Ld3/a;
+    iget-object v4, v3, Ld3/a;->b:Ljava/lang/String;
+    invoke-virtual {v1, v4}, Ljava/util/HashSet;->add(Ljava/lang/Object;)Z
+    move-result v4
+    if-eqz v4, :fix174_cat_loop
+    invoke-virtual {v0, v3}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z
+    goto :fix174_cat_loop
+    :fix174_cat_done
+    return-object v0
 .end method
 
 .method public getCount()I
@@ -209,7 +239,7 @@
 
 .method public getItemViewType(I)I
     .locals 0
-
+    const/4 p1, 0x0
     return p1
 .end method
 
@@ -585,6 +615,14 @@
 
     :have_row_click
     invoke-virtual {p0, p1}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    # Fix173: clickable rows consume the touch, so the
+    # ListView pull-to-refresh listener never saw the pull
+    # on category pages. Forward row touches (Motion press
+    # chained inside, returns false, click unchanged).
+    new-instance p1, Lcom/rrs/dravion/ui/DravionPullRefresh$RowTouch;
+    invoke-direct {p1}, Lcom/rrs/dravion/ui/DravionPullRefresh$RowTouch;-><init>()V
+    invoke-virtual {p0, p1}, Landroid/view/View;->setOnTouchListener(Landroid/view/View$OnTouchListener;)V
 
     return-object p0
 .end method
