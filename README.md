@@ -2,6 +2,8 @@
 
 Per-app refresh-rate control for Android. Set 60/90/120 Hz or Auto per app or per category, with instant application.
 
+**No internet connection needed** — MiraHz works fully offline, with no account, no ads, no servers and no analytics. The INTERNET permission is used only for local loopback Wireless debugging on your own phone (127.0.0.1).
+
 **Latest version: 0.9.178**
 
 ## Features
