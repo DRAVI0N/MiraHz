@@ -31,6 +31,12 @@
     const/4 v2, 0x0
     iget v0, p0, Lm3/d;->b:I
     invoke-interface {v1, v2, v0}, Landroid/widget/RadioGroup$OnCheckedChangeListener;->onCheckedChanged(Landroid/widget/RadioGroup;I)V
+    # Fix219: rate pill info category/refresh sheet se bhi
+    if-eqz p1, :done
+    invoke-virtual {p1}, Landroid/view/View;->getContext()Landroid/content/Context;
+    move-result-object v1
+    iget v0, p0, Lm3/d;->b:I
+    invoke-static {v1, v0}, Lcom/rrs/dravion/ui/DravionPillToast;->showRate(Landroid/content/Context;I)V
     :done
     return-void
 .end method

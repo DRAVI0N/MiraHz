@@ -170,7 +170,9 @@
     :goto_1
     const-string v4, " Hz"
 
-    if-eqz v3, :cond_2
+    # Fix139: always list ALL panel rates (60/90/120). Override
+    # mode previously showed only first+last, hiding 90 Hz.
+    goto :cond_2
 
     # Fix65 bug hunt: no detected rates yet; do not crash on first/last.
     if-eqz p2, :cond_3
@@ -249,6 +251,10 @@
     goto :goto_3
 
     :cond_2
+    if-eqz p2, :cond_3
+    invoke-interface {p2}, Ljava/util/List;->isEmpty()Z
+    move-result v6
+    if-nez v6, :cond_3
     invoke-interface {p2}, Ljava/lang/Iterable;->iterator()Ljava/util/Iterator;
 
     move-result-object v6
@@ -298,13 +304,33 @@
 
     if-nez v4, :cond_4
 
-    const v1, 0x7f100047
+    # Fix139: category off = note under title, NOT a selectable
+    # duplicate of Auto. One Auto row below; saved -1/MAX maps
+    # to Auto checked (see checked mapping), tap Auto saves 0,
+    # both mean auto/default in engine/backup (unchanged).
+    const v7, 0x7f090228
 
-    invoke-virtual {p0, v1}, Lw0/f;->t(I)Ljava/lang/String;
+    invoke-virtual {p1, v7}, Landroid/view/View;->findViewById(I)Landroid/view/View;
 
-    move-result-object v1
+    move-result-object v7
 
-    goto :goto_4
+    if-eqz v7, :cond_5
+
+    check-cast v7, Landroid/widget/TextView;
+
+    const v8, 0x7f100047
+
+    invoke-virtual {p0, v8}, Lw0/f;->t(I)Ljava/lang/String;
+
+    move-result-object v8
+
+    invoke-virtual {v7, v8}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    const/4 v8, 0x0
+
+    invoke-virtual {v7, v8}, Landroid/view/View;->setVisibility(I)V
+
+    goto :cond_5
 
     :cond_4
     const v7, 0x7f100041
@@ -387,6 +413,17 @@
     move v6, v0
 
     :goto_5
+    # Fix139: saved category-default (MAX, stored -1) with no
+    # category row (off or hidden) checks the single Auto row.
+    iget-boolean v4, p0, Lm3/c;->q0:Z
+    if-nez v4, :map_auto
+    iget v4, p0, Lm3/c;->p0:I
+    if-nez v4, :checked_start
+    :map_auto
+    const v4, 0x7fffffff
+    if-ne v6, v4, :checked_start
+    const/4 v6, 0x0
+    :checked_start
     # Fix65: checked pass over the shared option rows (row id = value)
     const/4 v0, 0x0
 
@@ -495,6 +532,8 @@
     iget-object v0, p0, Lw0/d;->j0:Landroid/app/Dialog;
     if-eqz v0, :done
     invoke-static {v0}, Lcom/rrs/dravion/ui/DravionUi;->applySheetDim(Landroid/app/Dialog;)V
+    iget-object v0, p0, Lw0/d;->j0:Landroid/app/Dialog;
+    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionUi;->guardSheet(Landroid/app/Dialog;)V
     iget-object v0, p0, Lw0/d;->j0:Landroid/app/Dialog;
     invoke-static {v0}, Lcom/rrs/dravion/ui/DravionAccent;->retintDialog(Landroid/app/Dialog;)V
     iget-object v0, p0, Lw0/d;->j0:Landroid/app/Dialog;
