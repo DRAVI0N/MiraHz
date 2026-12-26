@@ -7,7 +7,7 @@
 #   type 1  ACTIVITY_RESUMED  (= legacy MOVE_TO_FOREGROUND)  -> current = (package, class)
 #   type 2  ACTIVITY_PAUSED   (= legacy MOVE_TO_BACKGROUND)  -> clear current if it matches
 #   type 23 ACTIVITY_STOPPED                                  -> clear current if it matches
-# Interval: 1 s while the screen is interactive, 4 s (no query) while it is off.
+# Interval: 500 ms while the screen is interactive, 4 s (no query) while it is off.
 
 # interfaces
 .implements Ljava/lang/Runnable;
@@ -45,6 +45,12 @@
 .field private wasInteractive:Z
 
 .field private lastOverride:I
+
+# Fix187: last dispatch; dedupe expires after 3s (turant retry).
+.field private lastDispatch:J
+
+# Fix187: writer state -1 unknown, 0 none, 1 modify, 2 shizuku, 3 both
+.field private lastWriter:I
 
 
 # direct methods
@@ -94,6 +100,10 @@
     const/4 v0, 0x1
 
     iput-boolean v0, p0, Lcom/rrs/dravion/usage/UsagePoller;->wasInteractive:Z
+
+    const/4 v0, -0x1
+
+    iput v0, p0, Lcom/rrs/dravion/usage/UsagePoller;->lastWriter:I
 
     return-void
 .end method
@@ -285,6 +295,10 @@
     iget-object v7, p0, Lcom/rrs/dravion/usage/UsagePoller;->heldCls:Ljava/lang/String;
     if-eqz v7, :check_current
     iget-object v8, p0, Lcom/rrs/dravion/usage/UsagePoller;->service:Lcom/rrs/dravion/services/ForegroundDetectorService;
+    invoke-static {}, Ljava/lang/System;->currentTimeMillis()J
+    move-result-wide v8
+    iput-wide v8, p0, Lcom/rrs/dravion/usage/UsagePoller;->lastDispatch:J
+    iget-object v8, p0, Lcom/rrs/dravion/usage/UsagePoller;->service:Lcom/rrs/dravion/services/ForegroundDetectorService;
     invoke-virtual {v8, v6, v7}, Lcom/rrs/dravion/services/ForegroundDetectorService;->d(Ljava/lang/String;Ljava/lang/String;)V
     iput-object v6, p0, Lcom/rrs/dravion/usage/UsagePoller;->appliedPkg:Ljava/lang/String;
     iput-object v7, p0, Lcom/rrs/dravion/usage/UsagePoller;->appliedCls:Ljava/lang/String;
@@ -313,7 +327,22 @@
 
     move-result v9
 
-    if-nez v9, :cond_return
+    if-eqz v9, :cond_apply
+
+    # Fix187 watchdog: re-dispatch same app every 3s max.
+    invoke-static {}, Ljava/lang/System;->currentTimeMillis()J
+
+    move-result-wide v10
+
+    iget-wide v8, p0, Lcom/rrs/dravion/usage/UsagePoller;->lastDispatch:J
+
+    sub-long/2addr v10, v8
+
+    const-wide/16 v8, 0xbb8
+
+    cmp-long v9, v10, v8
+
+    if-ltz v9, :cond_return
 
     :cond_apply
     # pop-up / floating window: keep the held app's rate while it is still on screen
@@ -347,6 +376,12 @@
     goto :cond_return
 
     :do_apply
+    invoke-static {}, Ljava/lang/System;->currentTimeMillis()J
+
+    move-result-wide v10
+
+    iput-wide v10, p0, Lcom/rrs/dravion/usage/UsagePoller;->lastDispatch:J
+
     iput-object v6, p0, Lcom/rrs/dravion/usage/UsagePoller;->appliedPkg:Ljava/lang/String;
 
     iput-object v7, p0, Lcom/rrs/dravion/usage/UsagePoller;->appliedCls:Ljava/lang/String;
@@ -484,7 +519,7 @@
     return-void
 
     :cond_active
-    const-wide/16 v0, 0x3e8
+    const-wide/16 v0, 0x1f4
 
     :try_start_0
     iget-object v2, p0, Lcom/rrs/dravion/usage/UsagePoller;->service:Lcom/rrs/dravion/services/ForegroundDetectorService;
@@ -558,6 +593,7 @@
     goto :cond_post
 
     :cond_poll
+    invoke-direct {p0}, Lcom/rrs/dravion/usage/UsagePoller;->checkWriter()V
     invoke-direct {p0}, Lcom/rrs/dravion/usage/UsagePoller;->checkOverride()V
     invoke-direct {p0}, Lcom/rrs/dravion/usage/UsagePoller;->poll()V
 
@@ -649,7 +685,22 @@
     const/4 v2, 0x0
     :join_loop
     :try_start_join
+    # Fix202 ANR guard: stop() can run on the main thread (service
+    # stop / UI toggle) while an in-flight poll waits on shell or
+    # wireless connect for tens of seconds. Bound the join on the
+    # main thread; background callers still drain fully.
+    invoke-static {}, Landroid/os/Looper;->myLooper()Landroid/os/Looper;
+    move-result-object v1
+    invoke-static {}, Landroid/os/Looper;->getMainLooper()Landroid/os/Looper;
+    move-result-object v2
+    if-ne v1, v2, :anr202_join_full
+    const-wide/16 v1, 0x5dc
+    invoke-virtual {v0, v1, v2}, Ljava/lang/Thread;->join(J)V
+    goto :anr202_join_done
+    :anr202_join_full
     invoke-virtual {v0}, Ljava/lang/Thread;->join()V
+    :anr202_join_done
+    const/4 v2, 0x0
     :try_end_join
     goto :join_done
 
@@ -669,12 +720,40 @@
 .end method
 
 .method public clearApplied()V
-    .locals 1
+    # Fix188: .locals 2 (was 1): const-wide v0 pair is v0/v1;
+    # with 1 local v1 was p0/this, so the wide constant's high
+    # half overwrote this -> VerifyError on iput-wide (Fix187
+    # phone crash at app open / FGS onStartCommand).
+    .locals 2
     # Fix65 bug hunt: force re-apply on next poll after tile/battery
     # transitions or preference changes.
     const/4 v0, 0x0
     iput-object v0, p0, Lcom/rrs/dravion/usage/UsagePoller;->appliedPkg:Ljava/lang/String;
     iput-object v0, p0, Lcom/rrs/dravion/usage/UsagePoller;->appliedCls:Ljava/lang/String;
+    const-wide/16 v0, 0x0
+    iput-wide v0, p0, Lcom/rrs/dravion/usage/UsagePoller;->lastDispatch:J
+    return-void
+.end method
+
+
+.method private checkWriter()V
+    .locals 3
+    # Fix187: writer change (Modify/Shizuku on/off) resets dedupe
+    # so current app re-dispatches on this same poll, turant.
+    iget-object v0, p0, Lcom/rrs/dravion/usage/UsagePoller;->service:Lcom/rrs/dravion/services/ForegroundDetectorService;
+    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionDirectWrite;->canWrite(Landroid/content/Context;)Z
+    move-result v1
+    invoke-static {}, Lcom/rrs/dravion/ui/DravionEngine;->isShizukuAuthorized()Z
+    move-result v2
+    if-eqz v2, :no_shizuku
+    add-int/lit8 v1, v1, 0x2
+    :no_shizuku
+    iget v2, p0, Lcom/rrs/dravion/usage/UsagePoller;->lastWriter:I
+    if-eq v1, v2, :done
+    iput v1, p0, Lcom/rrs/dravion/usage/UsagePoller;->lastWriter:I
+    if-ltz v2, :done
+    invoke-virtual {p0}, Lcom/rrs/dravion/usage/UsagePoller;->clearApplied()V
+    :done
     return-void
 .end method
 

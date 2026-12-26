@@ -24,6 +24,10 @@
 
 .field private pendingLog:Ljava/lang/String;
 
+.field public static host209:Landroid/app/Activity;
+.field public static instance209:Lcom/rrs/dravion/views/DiagnosticsActivity;
+.field public content209:Landroid/view/View;
+
 .method public constructor <init>()V
     .locals 0
     invoke-direct {p0}, Lh/e;-><init>()V
@@ -39,31 +43,53 @@
 .end method
 
 .method public finish()V
-    .locals 0
+    .locals 1
+    sget-object v0, Lcom/rrs/dravion/views/DiagnosticsActivity;->host209:Landroid/app/Activity;
+    if-eqz v0, :diag_finish_normal
+    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionSmooth;->closeInAppPage(Landroid/app/Activity;)Z
+    return-void
+    :diag_finish_normal
     invoke-super {p0}, Lh/e;->finish()V
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->applyBackTransition(Landroid/app/Activity;)V
     return-void
 .end method
 
+.method private ctx212()Landroid/app/Activity;
+    .locals 1
+    # Fix212: in-app Diagnostics instance is unattached (no theme/
+    # window); every view/drawable/colour must be built with the
+    # real host Activity or the page renders white/plain. The
+    # DiagnosticsActivity itself stays the click/checked listener.
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSmooth;->host211(Landroid/app/Activity;)Landroid/app/Activity;
+    move-result-object v0
+    return-object v0
+.end method
+
 .method private dp(I)I
-    .locals 0
-    invoke-static {p0, p1}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    .locals 1
+    invoke-direct {p0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->ctx212()Landroid/app/Activity;
+    move-result-object v0
+    invoke-static {v0, p1}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
     move-result p1
     return p1
 .end method
 
 .method private col(Ljava/lang/String;I)I
-    .locals 1
+    .locals 2
+    invoke-direct {p0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->ctx212()Landroid/app/Activity;
+    move-result-object v1
     const/4 v0, 0x0
-    invoke-static {p0, p1, v0, p2}, Lcom/rrs/dravion/ui/DravionUi;->colorAttr(Landroid/content/Context;Ljava/lang/String;II)I
+    invoke-static {v1, p1, v0, p2}, Lcom/rrs/dravion/ui/DravionUi;->colorAttr(Landroid/content/Context;Ljava/lang/String;II)I
     move-result p1
     return p1
 .end method
 
 .method private text(Ljava/lang/String;I)Landroid/widget/TextView;
-    .locals 3
+    .locals 4
+    invoke-direct {p0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->ctx212()Landroid/app/Activity;
+    move-result-object v3
     new-instance v0, Landroid/widget/TextView;
-    invoke-direct {v0, p0}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
+    invoke-direct {v0, v3}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
     invoke-virtual {v0, p1}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
     int-to-float p2, p2
     invoke-virtual {v0, p2}, Landroid/widget/TextView;->setTextSize(F)V
@@ -93,9 +119,11 @@
 .end method
 
 .method private card()Landroid/widget/LinearLayout;
-    .locals 4
+    .locals 5
+    invoke-direct {p0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->ctx212()Landroid/app/Activity;
+    move-result-object v4
     new-instance v0, Landroid/widget/LinearLayout;
-    invoke-direct {v0, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+    invoke-direct {v0, v4}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
     const/4 v1, 0x1
     invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setOrientation(I)V
     const/16 v1, 0x14
@@ -103,7 +131,7 @@
     move-result v1
     invoke-virtual {v0, v1, v1, v1, v1}, Landroid/widget/LinearLayout;->setPadding(IIII)V
     const-string v1, "dr_card_full_bg"
-    invoke-static {p0, v1}, Lcom/rrs/dravion/ui/DravionUi;->drawable(Landroid/content/Context;Ljava/lang/String;)Landroid/graphics/drawable/Drawable;
+    invoke-static {v4, v1}, Lcom/rrs/dravion/ui/DravionUi;->drawable(Landroid/content/Context;Ljava/lang/String;)Landroid/graphics/drawable/Drawable;
     move-result-object v1
     invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setBackground(Landroid/graphics/drawable/Drawable;)V
     # Fix106: id name contains _card so DravionMotion gives the
@@ -158,17 +186,26 @@
 .end method
 
 .method private button(Ljava/lang/String;I)Landroid/widget/Button;
-    .locals 5
+    .locals 6
+    invoke-direct {p0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->ctx212()Landroid/app/Activity;
+    move-result-object v5
     new-instance v0, Landroid/widget/Button;
-    invoke-direct {v0, p0}, Landroid/widget/Button;-><init>(Landroid/content/Context;)V
+    invoke-direct {v0, v5}, Landroid/widget/Button;-><init>(Landroid/content/Context;)V
     invoke-virtual {v0, p1}, Landroid/widget/Button;->setText(Ljava/lang/CharSequence;)V
-    const-string v1, "dr_pill_selected"
-    invoke-static {p0, v1}, Lcom/rrs/dravion/ui/DravionUi;->drawable(Landroid/content/Context;Ljava/lang/String;)Landroid/graphics/drawable/Drawable;
-    move-result-object v1
-    invoke-virtual {v0, v1}, Landroid/widget/Button;->setBackground(Landroid/graphics/drawable/Drawable;)V
-    const-string v1, "colorOnPrimary"
-    const/4 v2, -0x1
-    invoke-direct {p0, v1, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->col(Ljava/lang/String;I)I
+    # Fix213: accent pill (runtime primary + onPrimary), app
+    # Apply-button jaisa; preset olive + dark text mismatch band.
+    invoke-static {v5}, Lcom/rrs/dravion/ui/DravionAccent;->primary(Landroid/content/Context;)I
+    move-result v1
+    new-instance v2, Landroid/graphics/drawable/GradientDrawable;
+    invoke-direct {v2}, Landroid/graphics/drawable/GradientDrawable;-><init>()V
+    invoke-virtual {v2, v1}, Landroid/graphics/drawable/GradientDrawable;->setColor(I)V
+    const/16 v1, 0x64
+    invoke-static {v5, v1}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    move-result v1
+    int-to-float v1, v1
+    invoke-virtual {v2, v1}, Landroid/graphics/drawable/GradientDrawable;->setCornerRadius(F)V
+    invoke-virtual {v0, v2}, Landroid/widget/Button;->setBackground(Landroid/graphics/drawable/Drawable;)V
+    invoke-static {v5}, Lcom/rrs/dravion/ui/DravionAccent;->onPrimary(Landroid/content/Context;)I
     move-result v1
     invoke-virtual {v0, v1}, Landroid/widget/Button;->setTextColor(I)V
     invoke-static {p2}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
@@ -274,9 +311,11 @@
 .end method
 
 .method private header()Landroid/widget/LinearLayout;
-    .locals 9
+    .locals 10
+    invoke-direct {p0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->ctx212()Landroid/app/Activity;
+    move-result-object v9
     new-instance v0, Landroid/widget/LinearLayout;
-    invoke-direct {v0, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+    invoke-direct {v0, v9}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
     const/4 v1, 0x1
     invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setOrientation(I)V
     # Fix108: EXACT main header (activity_tab dr_header) metrics:
@@ -286,26 +325,30 @@
     # clipChildren true, clipToPadding false. No id/clickable, so
     # DravionMotion leaves it like dr_header (motion OFF zeroes
     # elevation+translationZ for both), no ripple.
-    const/16 v1, 0x10
+    const/16 v1, 0xc
     invoke-direct {p0, v1}, Lcom/rrs/dravion/views/DiagnosticsActivity;->dp(I)I
     move-result v1
-    const/16 v2, 0xe
+    const/16 v2, 0x8
     invoke-direct {p0, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->dp(I)I
     move-result v2
     invoke-virtual {v0, v1, v2, v1, v2}, Landroid/widget/LinearLayout;->setPadding(IIII)V
+    # Fix221: status bar matches slim pill (drDock), no dark shadow
+    invoke-virtual {v9}, Landroid/app/Activity;->getWindow()Landroid/view/Window;
+    move-result-object v1
+    if-eqz v1, :status_done221
+    const-string v2, "drDock"
+    const/4 v3, -0x1
+    invoke-direct {p0, v2, v3}, Lcom/rrs/dravion/views/DiagnosticsActivity;->col(Ljava/lang/String;I)I
+    move-result v2
+    invoke-virtual {v1, v2}, Landroid/view/Window;->setStatusBarColor(I)V
+    :status_done221
     const-string v1, "dr_dock_bg"
-    invoke-static {p0, v1}, Lcom/rrs/dravion/ui/DravionUi;->drawable(Landroid/content/Context;Ljava/lang/String;)Landroid/graphics/drawable/Drawable;
+    invoke-static {v9, v1}, Lcom/rrs/dravion/ui/DravionUi;->drawable(Landroid/content/Context;Ljava/lang/String;)Landroid/graphics/drawable/Drawable;
     move-result-object v1
     invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setBackground(Landroid/graphics/drawable/Drawable;)V
-    const/4 v1, 0x2
-    invoke-direct {p0, v1}, Lcom/rrs/dravion/views/DiagnosticsActivity;->dp(I)I
-    move-result v1
+    const/4 v1, 0x0
     int-to-float v1, v1
     invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setElevation(F)V
-    const/16 v1, 0xa
-    invoke-direct {p0, v1}, Lcom/rrs/dravion/views/DiagnosticsActivity;->dp(I)I
-    move-result v1
-    int-to-float v1, v1
     invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setTranslationZ(F)V
     const/4 v1, 0x1
     invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setClipChildren(Z)V
@@ -331,16 +374,28 @@
     # tinted colorOnPrimary, so accent recolors it. One shared
     # header() serves Diagnostics + Backup + Schedules.
     new-instance v5, Landroid/widget/LinearLayout;
-    invoke-direct {v5, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+    invoke-direct {v5, v9}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
     const/4 v1, 0x0
     invoke-virtual {v5, v1}, Landroid/widget/LinearLayout;->setOrientation(I)V
     const/16 v1, 0x10
     invoke-virtual {v5, v1}, Landroid/widget/LinearLayout;->setGravity(I)V
     invoke-virtual {v0, v5}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+    # Fix221: back vector icon button (48dp), tag 3 = finish()
+    move-object v8, v5
+    move-object v1, v9
+    const-string v2, "dr_ic_back"
+    const-string v3, "Back"
+    const/4 v4, 0x3
+    move-object v5, p0
+    const/4 v6, 0x0
+    invoke-static/range {v1 .. v6}, Lcom/rrs/dravion/ui/DravionDiag221;->iconBtn(Landroid/app/Activity;Ljava/lang/String;Ljava/lang/String;ILandroid/view/View$OnClickListener;I)Landroid/widget/ImageButton;
+    move-result-object v1
+    invoke-virtual {v8, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+    move-object v5, v8
     new-instance v6, Landroid/widget/FrameLayout;
-    invoke-direct {v6, p0}, Landroid/widget/FrameLayout;-><init>(Landroid/content/Context;)V
+    invoke-direct {v6, v9}, Landroid/widget/FrameLayout;-><init>(Landroid/content/Context;)V
     const-string v1, "dr_logo_circle_bg"
-    invoke-static {p0, v1}, Lcom/rrs/dravion/ui/DravionUi;->drawable(Landroid/content/Context;Ljava/lang/String;)Landroid/graphics/drawable/Drawable;
+    invoke-static {v9, v1}, Lcom/rrs/dravion/ui/DravionUi;->drawable(Landroid/content/Context;Ljava/lang/String;)Landroid/graphics/drawable/Drawable;
     move-result-object v1
     invoke-virtual {v6, v1}, Landroid/widget/FrameLayout;->setBackground(Landroid/graphics/drawable/Drawable;)V
     const/16 v1, 0x26
@@ -350,9 +405,9 @@
     invoke-direct {v2, v1, v1}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
     invoke-virtual {v6, v2}, Landroid/widget/FrameLayout;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
     new-instance v7, Landroid/widget/ImageView;
-    invoke-direct {v7, p0}, Landroid/widget/ImageView;-><init>(Landroid/content/Context;)V
+    invoke-direct {v7, v9}, Landroid/widget/ImageView;-><init>(Landroid/content/Context;)V
     const-string v1, "dr_launcher_foreground"
-    invoke-static {p0, v1}, Lcom/rrs/dravion/ui/DravionUi;->drawable(Landroid/content/Context;Ljava/lang/String;)Landroid/graphics/drawable/Drawable;
+    invoke-static {v9, v1}, Lcom/rrs/dravion/ui/DravionUi;->drawable(Landroid/content/Context;Ljava/lang/String;)Landroid/graphics/drawable/Drawable;
     move-result-object v1
     invoke-virtual {v7, v1}, Landroid/widget/ImageView;->setImageDrawable(Landroid/graphics/drawable/Drawable;)V
     const-string v1, "colorOnPrimary"
@@ -368,9 +423,12 @@
     invoke-direct {v2, v1, v1, v3}, Landroid/widget/FrameLayout$LayoutParams;-><init>(III)V
     invoke-virtual {v7, v2}, Landroid/widget/ImageView;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
     invoke-virtual {v6, v7}, Landroid/widget/FrameLayout;->addView(Landroid/view/View;)V
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSmooth;->host211(Landroid/app/Activity;)Landroid/app/Activity;
+    move-result-object v1
+    invoke-static {v1, v6, v7}, Lcom/rrs/dravion/ui/DravionAccent;->tintLogo211(Landroid/content/Context;Landroid/view/View;Landroid/view/View;)V
     invoke-virtual {v5, v6}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
     new-instance v8, Landroid/widget/LinearLayout;
-    invoke-direct {v8, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+    invoke-direct {v8, v9}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
     const/4 v1, 0x1
     invoke-virtual {v8, v1}, Landroid/widget/LinearLayout;->setOrientation(I)V
     new-instance v1, Landroid/widget/LinearLayout$LayoutParams;
@@ -424,24 +482,31 @@
     move-result-object v1
     invoke-direct {p0, v1}, Lcom/rrs/dravion/views/DiagnosticsActivity;->muted(Landroid/widget/TextView;)Landroid/widget/TextView;
     move-result-object v1
+    const-string v3, "diagnostics"
+    invoke-direct {p0, v3}, Lcom/rrs/dravion/views/DiagnosticsActivity;->isMode(Ljava/lang/String;)Z
+    move-result v3
+    if-nez v3, :sub_skip221
     invoke-virtual {v8, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+    :sub_skip221
     return-object v0
 .end method
 
 .method private infoCard()Landroid/widget/LinearLayout;
-    .locals 6
+    .locals 9
+    invoke-direct {p0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->ctx212()Landroid/app/Activity;
+    move-result-object v8
     invoke-direct {p0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->card()Landroid/widget/LinearLayout;
     move-result-object v0
     const-string v1, "FOREGROUND APP (LAST SEEN)"
     const-string v2, "fg"
     const-string v3, "No app seen yet - open an app with monitoring on"
-    invoke-static {p0, v2, v3}, Lcom/rrs/dravion/ui/DravionEventLog;->get(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    invoke-static {v8, v2, v3}, Lcom/rrs/dravion/ui/DravionEventLog;->get(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
     move-result-object v2
     invoke-direct {p0, v0, v1, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->addRow(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;)V
     const-string v1, "REQUESTED"
     const-string v2, "req"
     const/4 v3, 0x0
-    invoke-static {p0, v2, v3}, Lcom/rrs/dravion/ui/DravionEventLog;->getInt(Landroid/content/Context;Ljava/lang/String;I)I
+    invoke-static {v8, v2, v3}, Lcom/rrs/dravion/ui/DravionEventLog;->getInt(Landroid/content/Context;Ljava/lang/String;I)I
     move-result v2
     const v3, 0x7fffffff
     if-ne v2, v3, :not_category_off
@@ -471,9 +536,9 @@
     move-result-object v2
     invoke-direct {p0, v0, v1, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->addRow(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;)V
     const-string v1, "ENGINE"
-    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionEngine;->preference(Landroid/content/Context;)Ljava/lang/String;
+    invoke-static {v8}, Lcom/rrs/dravion/ui/DravionEngine;->preference(Landroid/content/Context;)Ljava/lang/String;
     move-result-object v2
-    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionEngine;->detectorMode(Landroid/content/Context;)Ljava/lang/String;
+    invoke-static {v8}, Lcom/rrs/dravion/ui/DravionEngine;->detectorMode(Landroid/content/Context;)Ljava/lang/String;
     move-result-object v3
     new-instance v4, Ljava/lang/StringBuilder;
     invoke-direct {v4}, Ljava/lang/StringBuilder;-><init>()V
@@ -487,7 +552,7 @@
     const-string v2, ")  accessibility: "
     invoke-virtual {v4, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
     move-result-object v4
-    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionEngine;->isAccessibilityEnabled(Landroid/content/Context;)Z
+    invoke-static {v8}, Lcom/rrs/dravion/ui/DravionEngine;->isAccessibilityEnabled(Landroid/content/Context;)Z
     move-result v2
     if-eqz v2, :accessibility_off
     const-string v2, "on"
@@ -510,34 +575,62 @@
     :accessibility_run_state
     invoke-virtual {v4, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
     move-result-object v4
-    const-string v2, "  writer: shizuku "
+    const-string v2, "  writer: modify/shizuku "
     invoke-virtual {v4, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
     move-result-object v4
-    invoke-static {}, Lcom/rrs/dravion/ui/DravionEngine;->isShizukuAuthorized()Z
+    invoke-static {v8}, Lcom/rrs/dravion/ui/DravionDirectWrite;->writerReady(Landroid/content/Context;)Z
     move-result v2
     if-eqz v2, :writer_off
-    const-string v2, "authorized"
+    const-string v2, "ready"
     goto :writer_state
     :writer_off
-    const-string v2, "not authorized"
+    const-string v2, "not ready"
     :writer_state
     invoke-virtual {v4, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
     move-result-object v4
     invoke-virtual {v4}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
     move-result-object v2
     invoke-direct {p0, v0, v1, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->addRow(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;)V
+    # Fix129: last Accessibility event age (ON-but-dead evidence).
+    const-string v1, "ACCESSIBILITY EVENT"
+    sget-wide v6, Lcom/rrs/dravion/services/DravionAccessibilityService;->lastEventAtMs:J
+    const-wide/16 v4, 0x0
+    cmp-long v2, v6, v4
+    if-gtz v2, :event_age
+    const-string v2, "none this process"
+    goto :event_row
+    :event_age
+    invoke-static {}, Landroid/os/SystemClock;->elapsedRealtime()J
+    move-result-wide v4
+    sub-long/2addr v4, v6
+    const-wide/16 v6, 0x3e8
+    div-long/2addr v4, v6
+    new-instance v2, Ljava/lang/StringBuilder;
+    invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
+    const-string v3, "last event "
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v2
+    invoke-virtual {v2, v4, v5}, Ljava/lang/StringBuilder;->append(J)Ljava/lang/StringBuilder;
+    move-result-object v2
+    const-string v3, "s ago"
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v2
+    invoke-virtual {v2}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v2
+    :event_row
+    invoke-direct {p0, v0, v1, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->addRow(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;)V
     const-string v1, "REFRESH METHOD"
-    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionRefreshMethod;->diagnosticsLabel(Landroid/content/Context;)Ljava/lang/String;
+    invoke-static {v8}, Lcom/rrs/dravion/ui/DravionRefreshMethod;->diagnosticsLabel(Landroid/content/Context;)Ljava/lang/String;
     move-result-object v2
     invoke-direct {p0, v0, v1, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->addRow(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;)V
     const-string v1, "LAST CHANGE"
     const-string v2, "time"
     const-string v3, "-"
-    invoke-static {p0, v2, v3}, Lcom/rrs/dravion/ui/DravionEventLog;->get(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    invoke-static {v8, v2, v3}, Lcom/rrs/dravion/ui/DravionEventLog;->get(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
     move-result-object v2
     const-string v3, "reason"
     const-string v4, "-"
-    invoke-static {p0, v3, v4}, Lcom/rrs/dravion/ui/DravionEventLog;->get(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    invoke-static {v8, v3, v4}, Lcom/rrs/dravion/ui/DravionEventLog;->get(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
     move-result-object v3
     new-instance v4, Ljava/lang/StringBuilder;
     invoke-direct {v4}, Ljava/lang/StringBuilder;-><init>()V
@@ -551,20 +644,40 @@
     invoke-virtual {v4}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
     move-result-object v2
     invoke-direct {p0, v0, v1, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->addRow(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;)V
+    const-string v1, "SELF-CHECK"
+    invoke-static {}, Lcom/rrs/dravion/ui/DravionSelfCheck;->summary()Ljava/lang/String;
+    move-result-object v2
+    invoke-direct {p0, v0, v1, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->addRow(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;)V
     const-string v1, "LAST ERROR"
     const-string v2, "err"
     const-string v3, "None recorded"
-    invoke-static {p0, v2, v3}, Lcom/rrs/dravion/ui/DravionEventLog;->get(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    invoke-static {v8, v2, v3}, Lcom/rrs/dravion/ui/DravionEventLog;->get(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
     move-result-object v2
     invoke-direct {p0, v0, v1, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->addRow(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;)V
     return-object v0
 .end method
 
 .method private backupCard()Landroid/widget/LinearLayout;
-    .locals 5
+    .locals 6
+    invoke-direct {p0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->ctx212()Landroid/app/Activity;
+    move-result-object v5
     invoke-direct {p0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->card()Landroid/widget/LinearLayout;
     move-result-object v0
-    # Fix107: duplicate card title removed, header shows it
+    # Fix107: duplicate card title removed, header shows it.
+    # Fix227: on the Diagnostics page the card needs its own
+    # title (the backup sheet already titles it, no duplicate).
+    const-string v1, "diagnostics"
+    invoke-direct {p0, v1}, Lcom/rrs/dravion/views/DiagnosticsActivity;->isMode(Ljava/lang/String;)Z
+    move-result v1
+    if-eqz v1, :backup_no_title227
+    const-string v1, "Backup and restore"
+    const/16 v2, 0xf
+    invoke-direct {p0, v1, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->text(Ljava/lang/String;I)Landroid/widget/TextView;
+    move-result-object v1
+    invoke-direct {p0, v1}, Lcom/rrs/dravion/views/DiagnosticsActivity;->bold(Landroid/widget/TextView;)Landroid/widget/TextView;
+    move-result-object v1
+    invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+    :backup_no_title227
     const-string v1, "Per-app + category rates, appearance and battery settings to a JSON file you choose."
     const/16 v2, 0xd
     invoke-direct {p0, v1, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->text(Ljava/lang/String;I)Landroid/widget/TextView;
@@ -573,7 +686,7 @@
     move-result-object v1
     invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
     new-instance v1, Landroid/widget/LinearLayout;
-    invoke-direct {v1, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+    invoke-direct {v1, v5}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
     const/4 v2, 0x0
     invoke-virtual {v1, v2}, Landroid/widget/LinearLayout;->setOrientation(I)V
     const/16 v2, 0xc
@@ -597,9 +710,11 @@
 
 
 .method private switchRow(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;I)V
-    .locals 6
+    .locals 7
+    invoke-direct {p0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->ctx212()Landroid/app/Activity;
+    move-result-object v6
     new-instance v0, Landroid/widget/LinearLayout;
-    invoke-direct {v0, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+    invoke-direct {v0, v6}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
     const/4 v1, 0x0
     invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setOrientation(I)V
     const/16 v1, 0xe
@@ -613,8 +728,8 @@
     invoke-virtual {v1, v2}, Landroid/widget/TextView;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
     invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
     new-instance v1, Landroid/widget/Switch;
-    invoke-direct {v1, p0}, Landroid/widget/Switch;-><init>(Landroid/content/Context;)V
-    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionRules;->prefs(Landroid/content/Context;)Landroid/content/SharedPreferences;
+    invoke-direct {v1, v6}, Landroid/widget/Switch;-><init>(Landroid/content/Context;)V
+    invoke-static {v6}, Lcom/rrs/dravion/ui/DravionRules;->prefs(Landroid/content/Context;)Landroid/content/SharedPreferences;
     move-result-object v2
     const/4 v3, 0x0
     invoke-interface {v2, p3, v3}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
@@ -624,15 +739,36 @@
     move-result-object v2
     invoke-virtual {v1, v2}, Landroid/widget/Switch;->setTag(Ljava/lang/Object;)V
     invoke-virtual {v1, p0}, Landroid/widget/Switch;->setOnCheckedChangeListener(Landroid/widget/CompoundButton$OnCheckedChangeListener;)V
+    # Fix130: same jelly switch as everywhere (was stock Switch)
+    const-string v2, "dr_switch_track"
+    const-string v3, "drawable"
+    invoke-virtual {v6}, Landroid/content/Context;->getPackageName()Ljava/lang/String;
+    move-result-object v4
+    invoke-virtual {v6}, Landroid/content/Context;->getResources()Landroid/content/res/Resources;
+    move-result-object v5
+    invoke-virtual {v5, v2, v3, v4}, Landroid/content/res/Resources;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
+    move-result v2
+    invoke-virtual {v1, v2}, Landroid/widget/Switch;->setTrackResource(I)V
+    const-string v2, "dr_gooey_thumb"
+    invoke-virtual {v6}, Landroid/content/Context;->getPackageName()Ljava/lang/String;
+    move-result-object v4
+    invoke-virtual {v6}, Landroid/content/Context;->getResources()Landroid/content/res/Resources;
+    move-result-object v5
+    invoke-virtual {v5, v2, v3, v4}, Landroid/content/res/Resources;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
+    move-result v2
+    invoke-virtual {v1, v2}, Landroid/widget/Switch;->setThumbResource(I)V
+    invoke-static {v6, v1}, Lcom/rrs/dravion/ui/DravionMotion;->applyLeaf(Landroid/content/Context;Landroid/view/View;)V
     invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
     invoke-virtual {p1, v0}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
     return-void
 .end method
 
 .method private cycleRow(Landroid/widget/LinearLayout;Ljava/lang/String;I)V
-    .locals 4
+    .locals 5
+    invoke-direct {p0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->ctx212()Landroid/app/Activity;
+    move-result-object v4
     new-instance v0, Landroid/widget/LinearLayout;
-    invoke-direct {v0, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+    invoke-direct {v0, v4}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
     const/4 v1, 0x0
     invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setOrientation(I)V
     const/16 v1, 0x8
@@ -648,8 +784,10 @@
 .end method
 
 .method private ruleInt(Ljava/lang/String;I)I
-    .locals 2
-    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionRules;->prefs(Landroid/content/Context;)Landroid/content/SharedPreferences;
+    .locals 3
+    invoke-direct {p0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->ctx212()Landroid/app/Activity;
+    move-result-object v2
+    invoke-static {v2}, Lcom/rrs/dravion/ui/DravionRules;->prefs(Landroid/content/Context;)Landroid/content/SharedPreferences;
     move-result-object v0
     invoke-interface {v0, p1, p2}, Landroid/content/SharedPreferences;->getInt(Ljava/lang/String;I)I
     move-result v0
@@ -772,58 +910,12 @@
 .end method
 
 .method private logCard()Landroid/widget/LinearLayout;
-    .locals 6
-    invoke-direct {p0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->card()Landroid/widget/LinearLayout;
+    .locals 1
+    # Fix178: detailed log card (level/tag/search/filters/count/
+    # pause-play) lives in DravionDiagLog; Copy/Export keep the
+    # existing onClick tags 6/7.
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionDiagLog;->buildCard(Landroid/app/Activity;)Landroid/widget/LinearLayout;
     move-result-object v0
-    const-string v1, "Event log (newest last, capped)"
-    const/16 v2, 0x10
-    invoke-direct {p0, v1, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->text(Ljava/lang/String;I)Landroid/widget/TextView;
-    move-result-object v1
-    invoke-direct {p0, v1}, Lcom/rrs/dravion/views/DiagnosticsActivity;->bold(Landroid/widget/TextView;)Landroid/widget/TextView;
-    move-result-object v1
-    invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
-    const-string v1, "log"
-    const-string v2, ""
-    invoke-static {p0, v1, v2}, Lcom/rrs/dravion/ui/DravionEventLog;->get(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
-    move-result-object v1
-    invoke-virtual {v1}, Ljava/lang/String;->length()I
-    move-result v2
-    if-nez v2, :have_log
-    const-string v1, "No events yet. Switch apps with monitoring on, then refresh."
-    :have_log
-    const/16 v2, 0xc
-    invoke-direct {p0, v1, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->text(Ljava/lang/String;I)Landroid/widget/TextView;
-    move-result-object v1
-    sget-object v2, Landroid/graphics/Typeface;->MONOSPACE:Landroid/graphics/Typeface;
-    invoke-virtual {v1, v2}, Landroid/widget/TextView;->setTypeface(Landroid/graphics/Typeface;)V
-    const/4 v2, 0x1
-    invoke-virtual {v1, v2}, Landroid/widget/TextView;->setTextIsSelectable(Z)V
-    const/16 v2, 0xa
-    invoke-direct {p0, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->dp(I)I
-    move-result v2
-    const/4 v3, 0x0
-    invoke-virtual {v1, v3, v2, v3, v3}, Landroid/widget/TextView;->setPadding(IIII)V
-    invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
-    new-instance v1, Landroid/widget/LinearLayout;
-    invoke-direct {v1, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
-    const/4 v2, 0x0
-    invoke-virtual {v1, v2}, Landroid/widget/LinearLayout;->setOrientation(I)V
-    const/16 v2, 0xc
-    invoke-direct {p0, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->dp(I)I
-    move-result v2
-    const/4 v3, 0x0
-    invoke-virtual {v1, v3, v2, v3, v3}, Landroid/widget/LinearLayout;->setPadding(IIII)V
-    const-string v2, "Copy log"
-    const/4 v3, 0x6
-    invoke-direct {p0, v2, v3}, Lcom/rrs/dravion/views/DiagnosticsActivity;->button(Ljava/lang/String;I)Landroid/widget/Button;
-    move-result-object v2
-    invoke-virtual {v1, v2}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
-    const-string v2, "Export log"
-    const/4 v3, 0x7
-    invoke-direct {p0, v2, v3}, Lcom/rrs/dravion/views/DiagnosticsActivity;->button(Ljava/lang/String;I)Landroid/widget/Button;
-    move-result-object v2
-    invoke-virtual {v1, v2}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
-    invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
     return-object v0
 .end method
 
@@ -840,6 +932,18 @@
     invoke-static {p0, v1, v0}, Lcom/rrs/dravion/ui/DravionDiag;->logError(Landroid/content/Context;Ljava/lang/String;Ljava/lang/Throwable;)V
     :super_create
     invoke-super {p0, p1}, Lh/e;->onCreate(Landroid/os/Bundle;)V
+
+    # Fix227: standalone Diagnostics (crash recovery launch).
+    # Clear stale in-app host/instance so views, pickers and
+    # Backup/Restore use this real Activity, and consume the
+    # pending-crash flag so the next launch is normal.
+    const/4 v0, 0x0
+
+    sput-object v0, Lcom/rrs/dravion/views/DiagnosticsActivity;->host209:Landroid/app/Activity;
+
+    sput-object v0, Lcom/rrs/dravion/views/DiagnosticsActivity;->instance209:Lcom/rrs/dravion/views/DiagnosticsActivity;
+
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionCrash227;->clearPending227(Landroid/content/Context;)V
     :try_after_start
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->applyAfterCreate(Landroid/app/Activity;)V
     :try_after_end
@@ -944,6 +1048,11 @@
 # card and logs the stack; the rest of the page still opens.
 .method private addSafe(Landroid/widget/LinearLayout;I)V
     .locals 4
+    if-nez p2, :diag_addsafe_go
+    sget-object v3, Lcom/rrs/dravion/views/DiagnosticsActivity;->host209:Landroid/app/Activity;
+    if-eqz v3, :diag_addsafe_go
+    return-void
+    :diag_addsafe_go
     :try_start
     const/4 v0, 0x0
     if-ne p2, v0, :k1
@@ -1014,9 +1123,11 @@
 .end method
 
 .method private buttonsRow()Landroid/widget/LinearLayout;
-    .locals 4
+    .locals 5
+    invoke-direct {p0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->ctx212()Landroid/app/Activity;
+    move-result-object v4
     new-instance v0, Landroid/widget/LinearLayout;
-    invoke-direct {v0, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+    invoke-direct {v0, v4}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
     const/4 v1, 0x0
     invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setOrientation(I)V
     new-instance v1, Landroid/widget/LinearLayout$LayoutParams;
@@ -1034,33 +1145,26 @@
     const-string v1, "diagnostics"
     invoke-direct {p0, v1}, Lcom/rrs/dravion/views/DiagnosticsActivity;->isMode(Ljava/lang/String;)Z
     move-result v1
-    if-eqz v1, :only_back
-    const-string v1, "Refresh"
-    const/4 v2, 0x1
-    invoke-direct {p0, v1, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->button(Ljava/lang/String;I)Landroid/widget/Button;
+    if-eqz v1, :buttons_done220
+    # Fix221: one row 48dp vector icon toolbar Refresh/Copy/Export/Delete(red)
+    invoke-static {v4, p0}, Lcom/rrs/dravion/ui/DravionDiag221;->toolbar(Landroid/app/Activity;Landroid/view/View$OnClickListener;)Landroid/widget/LinearLayout;
     move-result-object v1
     invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
-    const-string v1, "Clear log"
-    const/4 v2, 0x2
-    invoke-direct {p0, v1, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->button(Ljava/lang/String;I)Landroid/widget/Button;
-    move-result-object v1
-    invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
-    :only_back
-    const-string v1, "Back"
-    const/4 v2, 0x3
-    invoke-direct {p0, v1, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->button(Ljava/lang/String;I)Landroid/widget/Button;
-    move-result-object v1
-    invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+    # Fix220: Back button hata (Backup/Rules bada BACK, Diagnostics
+    # redundant) - system Back / dock se wapas, Refresh/Clear rahe.
+    :buttons_done220
     return-object v0
 .end method
 
 # Fix81: last-resort page if building the full page fails, so the
 # user sees the error and can go Back instead of the app closing.
 .method private fallbackContent(Ljava/lang/Throwable;)V
-    .locals 4
+    .locals 5
+    invoke-direct {p0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->ctx212()Landroid/app/Activity;
+    move-result-object v4
     :try_start
     new-instance v0, Landroid/widget/LinearLayout;
-    invoke-direct {v0, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+    invoke-direct {v0, v4}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
     const/4 v1, 0x1
     invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setOrientation(I)V
     const/16 v1, 0x18
@@ -1080,12 +1184,29 @@
     invoke-direct {p0, v1, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->text(Ljava/lang/String;I)Landroid/widget/TextView;
     move-result-object v1
     invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+    # Fix227: even the fallback page keeps Backup/Restore.
+    const-string v1, "Backup"
+    const/4 v2, 0x4
+    invoke-direct {p0, v1, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->button(Ljava/lang/String;I)Landroid/widget/Button;
+    move-result-object v1
+    invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+    const-string v1, "Restore"
+    const/4 v2, 0x5
+    invoke-direct {p0, v1, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->button(Ljava/lang/String;I)Landroid/widget/Button;
+    move-result-object v1
+    invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
     const-string v1, "Back"
     const/4 v2, 0x3
     invoke-direct {p0, v1, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->button(Ljava/lang/String;I)Landroid/widget/Button;
     move-result-object v1
     invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+    sget-object v2, Lcom/rrs/dravion/views/DiagnosticsActivity;->host209:Landroid/app/Activity;
+    if-eqz v2, :diag_fallback_set
+    iput-object v0, p0, Lcom/rrs/dravion/views/DiagnosticsActivity;->content209:Landroid/view/View;
+    goto :diag_fallback_done
+    :diag_fallback_set
     invoke-virtual {p0, v0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->setContentView(Landroid/view/View;)V
+    :diag_fallback_done
     :try_end
     .catchall {:try_start .. :try_end} :catch
     return-void
@@ -1113,9 +1234,11 @@
 .end method
 
 .method private buildContent()V
-    .locals 4
+    .locals 5
+    invoke-direct {p0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->ctx212()Landroid/app/Activity;
+    move-result-object v4
     new-instance v0, Landroid/widget/ScrollView;
-    invoke-direct {v0, p0}, Landroid/widget/ScrollView;-><init>(Landroid/content/Context;)V
+    invoke-direct {v0, v4}, Landroid/widget/ScrollView;-><init>(Landroid/content/Context;)V
     const-string v1, "drWindow"
     const v2, -0x1
     invoke-direct {p0, v1, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->col(Ljava/lang/String;I)I
@@ -1125,14 +1248,14 @@
     invoke-virtual {v0, v1}, Landroid/widget/ScrollView;->setClipChildren(Z)V
     invoke-virtual {v0, v1}, Landroid/widget/ScrollView;->setClipToPadding(Z)V
     new-instance v1, Landroid/widget/LinearLayout;
-    invoke-direct {v1, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+    invoke-direct {v1, v4}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
     const/4 v2, 0x1
     invoke-virtual {v1, v2}, Landroid/widget/LinearLayout;->setOrientation(I)V
     # Fix106: let card shadows draw outside card bounds.
     const/4 v2, 0x0
     invoke-virtual {v1, v2}, Landroid/widget/LinearLayout;->setClipChildren(Z)V
     invoke-virtual {v1, v2}, Landroid/widget/LinearLayout;->setClipToPadding(Z)V
-    const/16 v2, 0x20
+    const/16 v2, 0x60
     invoke-direct {p0, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->dp(I)I
     move-result v2
     const/4 v3, 0x0
@@ -1145,7 +1268,7 @@
     if-eqz v2, :not_backup_page
     const/4 v2, 0x2
     invoke-direct {p0, v1, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->addSafe(Landroid/widget/LinearLayout;I)V
-    goto :page_buttons
+    goto :page_done
     :not_backup_page
     const-string v2, "rules"
     invoke-direct {p0, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->isMode(Ljava/lang/String;)Z
@@ -1153,20 +1276,26 @@
     if-eqz v2, :diag_page
     const/4 v2, 0x3
     invoke-direct {p0, v1, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->addSafe(Landroid/widget/LinearLayout;I)V
-    goto :page_buttons
+    goto :page_done
     :diag_page
     const/4 v2, 0x1
+    invoke-direct {p0, v1, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->addSafe(Landroid/widget/LinearLayout;I)V
+    # Fix227: Backup/Restore options on the Diagnostics page
+    # itself (crash recovery must reach backup without Settings).
+    const/4 v2, 0x2
     invoke-direct {p0, v1, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->addSafe(Landroid/widget/LinearLayout;I)V
     const/4 v2, 0x5
     invoke-direct {p0, v1, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->addSafe(Landroid/widget/LinearLayout;I)V
     const/4 v2, 0x4
     invoke-direct {p0, v1, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->addSafe(Landroid/widget/LinearLayout;I)V
     goto :page_done
-    :page_buttons
-    const/4 v2, 0x5
-    invoke-direct {p0, v1, v2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->addSafe(Landroid/widget/LinearLayout;I)V
     :page_done
     invoke-virtual {v0, v1}, Landroid/widget/ScrollView;->addView(Landroid/view/View;)V
+    sget-object v1, Lcom/rrs/dravion/views/DiagnosticsActivity;->host209:Landroid/app/Activity;
+    if-eqz v1, :diag_set_content
+    iput-object v0, p0, Lcom/rrs/dravion/views/DiagnosticsActivity;->content209:Landroid/view/View;
+    return-void
+    :diag_set_content
     invoke-virtual {p0, v0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->setContentView(Landroid/view/View;)V
     :try_content_start
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->onContent(Landroid/app/Activity;)V
@@ -1196,14 +1325,24 @@
     invoke-direct {p0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->rebuild()V
     return-void
     :not_refresh
+    const/16 v1, 0x15
+    if-ne v0, v1, :not_delete221
+    invoke-direct {p0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->ctx212()Landroid/app/Activity;
+    move-result-object v2
+    invoke-static {v2, p0}, Lcom/rrs/dravion/ui/DravionDiag221;->confirmDelete(Landroid/app/Activity;Landroid/view/View$OnClickListener;)V
+    return-void
+    :not_delete221
+    const/16 v1, 0x16
+    if-eq v0, v1, :clear221
     const/4 v1, 0x2
     if-ne v0, v1, :not_clear
+    :clear221
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionEventLog;->clear(Landroid/content/Context;)V
     const-string v0, "Event log cleared"
     const/4 v1, 0x0
-    invoke-static {p0, v0, v1}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
-    move-result-object v0
-    invoke-virtual {v0}, Landroid/widget/Toast;->show()V
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSmooth;->host211(Landroid/app/Activity;)Landroid/app/Activity;
+    move-result-object v2
+    invoke-static {v2, v0, v1}, Lcom/rrs/dravion/ui/DravionPillToast;->show(Landroid/content/Context;Ljava/lang/String;I)V
     invoke-direct {p0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->rebuild()V
     return-void
     :not_clear
@@ -1266,6 +1405,8 @@
     :try_start
     invoke-direct {p0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->logText()Ljava/lang/String;
     move-result-object v0
+    invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionDiagLog;->currentText(Landroid/content/Context;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v0
     invoke-virtual {v0}, Ljava/lang/String;->length()I
     move-result v1
     if-nez v1, :have
@@ -1282,7 +1423,14 @@
     invoke-static {v2, v0}, Landroid/content/ClipData;->newPlainText(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Landroid/content/ClipData;
     move-result-object v2
     invoke-virtual {v1, v2}, Landroid/content/ClipboardManager;->setPrimaryClip(Landroid/content/ClipData;)V
+    invoke-static {}, Lcom/rrs/dravion/ui/DravionDiagLog;->filterActive()Z
+    move-result v0
+    if-eqz v0, :copy_full
+    const-string v0, "Filtered log copied"
+    goto :copy_toast
+    :copy_full
     const-string v0, "Log copied"
+    :copy_toast
     invoke-direct {p0, v0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->toast(Ljava/lang/String;)V
     return-void
     :no_clip
@@ -1304,6 +1452,8 @@
     .locals 5
     :try_start
     invoke-direct {p0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->logText()Ljava/lang/String;
+    move-result-object v3
+    invoke-static {p0, v3}, Lcom/rrs/dravion/ui/DravionDiagLog;->currentText(Landroid/content/Context;Ljava/lang/String;)Ljava/lang/String;
     move-result-object v3
     invoke-virtual {v3}, Ljava/lang/String;->length()I
     move-result v4
@@ -1361,6 +1511,8 @@
     move-result-object v0
     if-eqz v0, :fail_try
     :opened
+    invoke-static {p2}, Lcom/rrs/dravion/ui/DravionEventLog;->capLog(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object p2
     const-string v1, "UTF-8"
     invoke-virtual {p2, v1}, Ljava/lang/String;->getBytes(Ljava/lang/String;)[B
     move-result-object v1
@@ -1370,7 +1522,14 @@
     array-length v1, v1
     new-instance v2, Ljava/lang/StringBuilder;
     invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
+    invoke-static {}, Lcom/rrs/dravion/ui/DravionDiagLog;->filterActive()Z
+    move-result v3
+    if-eqz v3, :export_full
+    const-string v3, "Filtered log exported ("
+    goto :export_label
+    :export_full
     const-string v3, "Log exported ("
+    :export_label
     invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
     move-result-object v2
     invoke-virtual {v2, v1}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
@@ -1493,9 +1652,9 @@
     .locals 2
     :try_start
     const/4 v0, 0x0
-    invoke-static {p0, p1, v0}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
-    move-result-object v0
-    invoke-virtual {v0}, Landroid/widget/Toast;->show()V
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSmooth;->host211(Landroid/app/Activity;)Landroid/app/Activity;
+    move-result-object v1
+    invoke-static {v1, p1, v0}, Lcom/rrs/dravion/ui/DravionPillToast;->show(Landroid/content/Context;Ljava/lang/String;I)V
     :try_end
     .catchall {:try_start .. :try_end} :catch
     return-void
@@ -1706,6 +1865,18 @@
     invoke-interface {v0, v1, v2}, Landroid/content/SharedPreferences$Editor;->putInt(Ljava/lang/String;I)Landroid/content/SharedPreferences$Editor;
     move-result-object v0
     invoke-interface {v0}, Landroid/content/SharedPreferences$Editor;->apply()V
+    invoke-direct {p0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->ctx212()Landroid/app/Activity;
+    move-result-object v0
+    const/16 v3, 0xc
+    if-eq p1, v3, :rate219
+    const/16 v3, 0xd
+    if-eq p1, v3, :rate219
+    const-string v3, "Schedule/power setting applied"
+    invoke-static {v0, v3}, Lcom/rrs/dravion/ui/DravionUi;->toast(Landroid/content/Context;Ljava/lang/String;)V
+    goto :pill_done219
+    :rate219
+    invoke-static {v0, v2}, Lcom/rrs/dravion/ui/DravionPillToast;->showRate(Landroid/content/Context;I)V
+    :pill_done219
     const-string v0, "Schedule/power setting changed"
     invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionEventLog;->log(Landroid/content/Context;Ljava/lang/String;)V
     invoke-direct {p0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->rebuild()V
@@ -1738,6 +1909,18 @@
     invoke-interface {v1, v0, p2}, Landroid/content/SharedPreferences$Editor;->putBoolean(Ljava/lang/String;Z)Landroid/content/SharedPreferences$Editor;
     move-result-object v1
     invoke-interface {v1}, Landroid/content/SharedPreferences$Editor;->apply()V
+    const-string v1, "sched_on"
+    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v1
+    if-eqz v1, :power219
+    const-string v3, "Schedule"
+    goto :label219
+    :power219
+    const-string v3, "Power saver"
+    :label219
+    invoke-direct {p0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->ctx212()Landroid/app/Activity;
+    move-result-object v1
+    invoke-static {v1, v3, p2}, Lcom/rrs/dravion/ui/DravionPillToast;->showOnOff(Landroid/content/Context;Ljava/lang/String;Z)V
     const-string v0, "Schedule/power switch changed"
     invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionEventLog;->log(Landroid/content/Context;Ljava/lang/String;)V
     invoke-direct {p0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->refreshStatus()V
@@ -1755,14 +1938,16 @@
 # Fix75: schedule/power status text, refreshed in place when a
 # switch changes and on resume (was stale until recreate).
 .method private statusText()Ljava/lang/String;
-    .locals 5
-    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionRules;->overrideHz(Landroid/content/Context;)I
+    .locals 6
+    invoke-direct {p0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->ctx212()Landroid/app/Activity;
+    move-result-object v5
+    invoke-static {v5}, Lcom/rrs/dravion/ui/DravionRules;->overrideHz(Landroid/content/Context;)I
     move-result v1
     if-gtz v1, :active
     const-string v1, "No override now. Power > schedule > per-app. Tap a value to change it."
     return-object v1
     :active
-    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionRules;->overrideReason(Landroid/content/Context;)Ljava/lang/String;
+    invoke-static {v5}, Lcom/rrs/dravion/ui/DravionRules;->overrideReason(Landroid/content/Context;)Ljava/lang/String;
     move-result-object v2
     new-instance v3, Ljava/lang/StringBuilder;
     invoke-direct {v3}, Ljava/lang/StringBuilder;-><init>()V
@@ -1830,5 +2015,95 @@
     :catch
     move-exception v0
     :done
+    return-void
+.end method
+
+
+# Fix223: Backup bottom card (page hata). Same instance machinery:
+# host209/instance209 set, backupCard buttons (tags 4/5) onClick,
+# picker host se, result handleResult209 se. Restore confirm same.
+.method public static showBackupSheet223(Landroid/app/Activity;)V
+    .locals 4
+    if-eqz p0, :done223
+    :try_start223
+    new-instance v0, Lcom/rrs/dravion/views/DiagnosticsActivity;
+    invoke-direct {v0}, Lcom/rrs/dravion/views/DiagnosticsActivity;-><init>()V
+    sput-object p0, Lcom/rrs/dravion/views/DiagnosticsActivity;->host209:Landroid/app/Activity;
+    sput-object v0, Lcom/rrs/dravion/views/DiagnosticsActivity;->instance209:Lcom/rrs/dravion/views/DiagnosticsActivity;
+    invoke-virtual {v0, p0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->attachBaseContext(Landroid/content/Context;)V
+    const-string v1, "backup"
+    iput-object v1, v0, Lcom/rrs/dravion/views/DiagnosticsActivity;->pageMode:Ljava/lang/String;
+    new-instance v1, Landroid/app/AlertDialog$Builder;
+    invoke-direct {v1, p0}, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;)V
+    const-string v2, "Backup and restore"
+    invoke-virtual {v1, v2}, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
+    invoke-direct {v0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->backupCard()Landroid/widget/LinearLayout;
+    move-result-object v2
+    invoke-virtual {v1, v2}, Landroid/app/AlertDialog$Builder;->setView(Landroid/view/View;)Landroid/app/AlertDialog$Builder;
+    const-string v2, "Close"
+    const/4 v3, 0x0
+    invoke-virtual {v1, v2, v3}, Landroid/app/AlertDialog$Builder;->setNegativeButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
+    invoke-static {v1}, Lcom/rrs/dravion/ui/DravionUi;->showBottomDialog(Landroid/app/AlertDialog$Builder;)Landroid/app/AlertDialog;
+    :try_end223
+    .catchall {:try_start223 .. :try_end223} :catch223
+    return-void
+    :catch223
+    move-exception v0
+    const-string v1, "open backup sheet"
+    invoke-static {p0, v1, v0}, Lcom/rrs/dravion/ui/DravionDiag;->logError(Landroid/content/Context;Ljava/lang/String;Ljava/lang/Throwable;)V
+    const-string v1, "Backup failed to open"
+    const/4 v2, 0x0
+    invoke-static {p0, v1, v2}, Lcom/rrs/dravion/ui/DravionPillToast;->show(Landroid/content/Context;Ljava/lang/String;I)V
+    :done223
+    return-void
+.end method
+
+.method public static buildInApp209(Landroid/app/Activity;Ljava/lang/String;)Landroid/view/View;
+    .locals 3
+    new-instance v0, Lcom/rrs/dravion/views/DiagnosticsActivity;
+    invoke-direct {v0}, Lcom/rrs/dravion/views/DiagnosticsActivity;-><init>()V
+    sput-object p0, Lcom/rrs/dravion/views/DiagnosticsActivity;->host209:Landroid/app/Activity;
+    sput-object v0, Lcom/rrs/dravion/views/DiagnosticsActivity;->instance209:Lcom/rrs/dravion/views/DiagnosticsActivity;
+    invoke-virtual {v0, p0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->attachBaseContext(Landroid/content/Context;)V
+    iput-object p1, v0, Lcom/rrs/dravion/views/DiagnosticsActivity;->pageMode:Ljava/lang/String;
+    invoke-direct {v0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->rebuild()V
+    iget-object v1, v0, Lcom/rrs/dravion/views/DiagnosticsActivity;->content209:Landroid/view/View;
+    return-object v1
+.end method
+
+.method public static handleResult209(IILandroid/content/Intent;)Z
+    .locals 2
+    sget-object v0, Lcom/rrs/dravion/views/DiagnosticsActivity;->instance209:Lcom/rrs/dravion/views/DiagnosticsActivity;
+    if-eqz v0, :diag_result_none
+    invoke-virtual {v0, p0, p1, p2}, Lcom/rrs/dravion/views/DiagnosticsActivity;->onActivityResult(IILandroid/content/Intent;)V
+    const/4 v1, 0x1
+    return v1
+    :diag_result_none
+    const/4 v1, 0x0
+    return v1
+.end method
+
+.method public startActivityForResult(Landroid/content/Intent;I)V
+    .locals 1
+    sget-object v0, Lcom/rrs/dravion/views/DiagnosticsActivity;->host209:Landroid/app/Activity;
+    if-eqz v0, :diag_sar_super
+    invoke-virtual {v0, p1, p2}, Landroid/app/Activity;->startActivityForResult(Landroid/content/Intent;I)V
+    return-void
+    :diag_sar_super
+    invoke-super {p0, p1, p2}, Lh/e;->startActivityForResult(Landroid/content/Intent;I)V
+    return-void
+.end method
+
+
+
+.method public startActivity(Landroid/content/Intent;)V
+    .locals 1
+    sget-object v0, Lcom/rrs/dravion/views/DiagnosticsActivity;->host209:Landroid/app/Activity;
+    if-eqz v0, :diag_sa_super
+    invoke-virtual {v0, p1}, Landroid/app/Activity;->startActivity(Landroid/content/Intent;)V
+    return-void
+    :diag_sa_super
+    invoke-super {p0, p1}, Lh/e;->startActivity(Landroid/content/Intent;)V
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->applyForwardTransition(Landroid/app/Activity;)V
     return-void
 .end method

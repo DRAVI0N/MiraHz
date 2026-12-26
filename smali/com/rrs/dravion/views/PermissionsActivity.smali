@@ -496,6 +496,32 @@
     return-void
 
     :shizuku
+    const-string v1, "dr_perm_modify_btn"
+
+    invoke-static {p0, v1}, Lcom/rrs/dravion/ui/DravionUi;->id(Landroid/content/Context;Ljava/lang/String;)I
+
+    move-result v1
+
+    if-ne v0, v1, :wireless_btn214
+
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionDirectWrite;->openSettings(Landroid/content/Context;)V
+
+    return-void
+
+    :wireless_btn214
+    const-string v1, "dr_perm_wireless_btn"
+
+    invoke-static {p0, v1}, Lcom/rrs/dravion/ui/DravionUi;->id(Landroid/content/Context;Ljava/lang/String;)I
+
+    move-result v1
+
+    if-ne v0, v1, :shizuku_btn
+
+    invoke-static {p0}, Lcom/rrs/dravion/wireless/DravionWireless;->showDialog(Landroid/app/Activity;)V
+
+    return-void
+
+    :shizuku_btn
     const-string v1, "dr_perm_shizuku_btn"
 
     invoke-static {p0, v1}, Lcom/rrs/dravion/ui/DravionUi;->id(Landroid/content/Context;Ljava/lang/String;)I
@@ -566,14 +592,14 @@
 
     const-string v0, "dr_perm_need_detection"
 
-    const-string v1, "Grant Usage Access or turn on MiraHz Accessibility (one is enough), plus authorize Shizuku, to continue."
+    const-string v1, "Grant Usage Access or turn on MiraHz Accessibility for detection (one is enough), plus a rate writer: Modify system settings (main, no Shizuku needed) or optional Shizuku/Wireless debugging."
 
     goto :blocked_toast
 
     :need_writer
     const-string v0, "dr_perm_need_writer"
 
-    const-string v1, "Authorize Shizuku to continue. Shizuku permission writes the refresh rate."
+    const-string v1, "Turn on Modify system settings to write rates without Shizuku, or use optional Shizuku/Wireless debugging as backup."
 
     :blocked_toast
     invoke-static {p0, v0, v1}, Lcom/rrs/dravion/ui/DravionUi;->str(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
@@ -683,6 +709,14 @@
     invoke-direct {p0, v0}, Lcom/rrs/dravion/views/PermissionsActivity;->bind(Ljava/lang/String;)V
 
     const-string v0, "dr_perm_usage_btn"
+
+    invoke-direct {p0, v0}, Lcom/rrs/dravion/views/PermissionsActivity;->bind(Ljava/lang/String;)V
+
+    const-string v0, "dr_perm_modify_btn"
+
+    invoke-direct {p0, v0}, Lcom/rrs/dravion/views/PermissionsActivity;->bind(Ljava/lang/String;)V
+
+    const-string v0, "dr_perm_wireless_btn"
 
     invoke-direct {p0, v0}, Lcom/rrs/dravion/views/PermissionsActivity;->bind(Ljava/lang/String;)V
 
@@ -831,6 +865,71 @@
     xor-int/lit8 v0, v0, 0x1
 
     const-string v1, "dr_perm_usage_btn"
+
+    invoke-direct {p0, v1, v0}, Lcom/rrs/dravion/views/PermissionsActivity;->updateButton(Ljava/lang/String;Z)V
+
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionDirectWrite;->canWrite(Landroid/content/Context;)Z
+
+    move-result v0
+
+    if-eqz v0, :modify_off
+
+    const-string v1, "dr_perm_granted"
+
+    const-string v2, "Granted"
+
+    goto :modify_text
+
+    :modify_off
+    const-string v1, "dr_perm_not_granted"
+
+    const-string v2, "Not granted"
+
+    :modify_text
+    invoke-static {p0, v1, v2}, Lcom/rrs/dravion/ui/DravionUi;->str(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v1
+
+    const-string v2, "dr_perm_modify_status"
+
+    invoke-direct {p0, v2, v1, v0}, Lcom/rrs/dravion/views/PermissionsActivity;->updateStatus(Ljava/lang/String;Ljava/lang/String;Z)V
+
+    xor-int/lit8 v0, v0, 0x1
+
+    const-string v1, "dr_perm_modify_btn"
+
+    invoke-direct {p0, v1, v0}, Lcom/rrs/dravion/views/PermissionsActivity;->updateButton(Ljava/lang/String;Z)V
+
+    # Fix214: Wireless debugging in Writing engine section.
+    invoke-static {p0}, Lcom/rrs/dravion/wireless/DravionWireless;->writerReady(Landroid/content/Context;)Z
+
+    move-result v0
+
+    if-eqz v0, :wireless_off214
+
+    const-string v1, "dr_perm_ready"
+
+    const-string v2, "Ready"
+
+    goto :wireless_text214
+
+    :wireless_off214
+    const-string v1, "dr_perm_not_granted"
+
+    const-string v2, "Not granted"
+
+    :wireless_text214
+    invoke-static {p0, v1, v2}, Lcom/rrs/dravion/ui/DravionUi;->str(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v1
+
+    const-string v2, "dr_perm_wireless_status"
+
+    invoke-direct {p0, v2, v1, v0}, Lcom/rrs/dravion/views/PermissionsActivity;->updateStatus(Ljava/lang/String;Ljava/lang/String;Z)V
+
+    xor-int/lit8 v0, v0, 0x1
+
+    const-string v1, "dr_perm_wireless_btn"
 
     invoke-direct {p0, v1, v0}, Lcom/rrs/dravion/views/PermissionsActivity;->updateButton(Ljava/lang/String;Z)V
 

@@ -19,6 +19,27 @@
 # Usage Access settings were already opened in this process
 .field private static prompted:Z
 
+# Fix120: true while TabActivity is resumed. startForMode only
+# issues startForegroundService() from a foreground context
+# (activity caller or appForeground); boot/background starts are
+# deferred instead of risking DidNotStartInTime process crash.
+.field public static volatile appForeground:Z
+
+# Fix120: deferred-start Diagnostics line already written (dedupe
+# against Accessibility tick sync retries); reset on real start.
+.field private static deferredLogged:Z
+
+# Fix181: true only synchronously inside BootReceiver.onReceive
+# (FGS-exempt window); startForMode/startBootWait may start then.
+.field public static volatile bootWindow:Z
+
+# Fix181: true while the boot-wait FGS is waiting for Shizuku /
+# Accessibility; Engine.sync stop() must not kill it early.
+.field public static volatile bootWaitActive:Z
+
+# Fix221: last FGS start request (duplicate start guard)
+.field private static volatile lastStart221:J
+
 
 # direct methods
 .method public static isGranted(Landroid/content/Context;)Z
@@ -162,15 +183,123 @@
 
     const-string v0, "usage"
 
-    invoke-static {p0, v0}, Lcom/rrs/dravion/usage/UsageAccess;->startForMode(Landroid/content/Context;Ljava/lang/String;)V
+    invoke-static {p0, v0}, Lcom/rrs/dravion/usage/UsageAccess;->startForMode(Landroid/content/Context;Ljava/lang/String;)Z
+
+    move-result v0
 
     return-void
 .end method
 
-.method public static startForMode(Landroid/content/Context;Ljava/lang/String;)V
-    .locals 3
+.method public static startForMode(Landroid/content/Context;Ljava/lang/String;)Z
+    .locals 6
 
-    if-eqz p0, :end
+    # Fix119: returns true only if startForegroundService() was
+    # actually issued, so Engine.sync does not cache the mode as
+    # done after a refused start (boot/background restriction)
+    # and the next resume/sync retries. Only start the FGS when
+    # it will really poll: mode "usage" AND Usage Access granted
+    # (otherwise the service would promote then immediately stop,
+    # and in Accessibility mode polling must not run at all).
+    if-nez p0, :have_ctx
+
+    const/4 v0, 0x0
+
+    return v0
+
+    :have_ctx
+    const-string v0, "usage"
+
+    invoke-virtual {v0, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v0
+
+    if-nez v0, :usage_mode
+
+    const/4 v0, 0x0
+
+    return v0
+
+    :usage_mode
+    invoke-static {p0}, Lcom/rrs/dravion/usage/UsageAccess;->isGranted(Landroid/content/Context;)Z
+
+    move-result v0
+
+    if-nez v0, :granted
+
+    const-string v0, "Foreground monitor not started: Usage Access not granted"
+
+    invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionEventLog;->error(Landroid/content/Context;Ljava/lang/String;)V
+
+    const/4 v0, 0x0
+
+    return v0
+
+    :granted
+    # Fix120 gate: only start the FGS when promotion is expected to
+    # succeed promptly - caller is an Activity (resume/UI flow) or
+    # the app is in the foreground. BootReceiver no longer calls
+    # here at all, and Accessibility-tick fallback starts while the
+    # app is backgrounded are deferred to the next app open. A
+    # deferred start returns false so Engine.sync retries later;
+    # polling simply waits, the process cannot crash.
+    sget-boolean v0, Lcom/rrs/dravion/usage/UsageAccess;->appForeground:Z
+
+    if-nez v0, :allowed
+
+    # Fix181: boot receiver window is FGS-exempt.
+    sget-boolean v0, Lcom/rrs/dravion/usage/UsageAccess;->bootWindow:Z
+
+    if-nez v0, :allowed
+
+    instance-of v0, p0, Landroid/app/Activity;
+
+    if-nez v0, :allowed
+
+    sget-boolean v0, Lcom/rrs/dravion/usage/UsageAccess;->deferredLogged:Z
+
+    if-nez v0, :deferred_done
+
+    const/4 v0, 0x1
+
+    sput-boolean v0, Lcom/rrs/dravion/usage/UsageAccess;->deferredLogged:Z
+
+    const-string v0, "FGS start deferred: app not in foreground (boot/background); starts when MiraHz is opened"
+
+    invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionEventLog;->log(Landroid/content/Context;Ljava/lang/String;)V
+
+    :deferred_done
+    const/4 v0, 0x0
+
+    return v0
+
+    :allowed
+    sget-boolean v0, Lcom/rrs/dravion/usage/UsageAccess;->running:Z
+    if-eqz v0, :fgs_check221
+    const/4 v0, 0x1
+    return v0
+    :fgs_check221
+    invoke-static {}, Landroid/os/SystemClock;->uptimeMillis()J
+    move-result-wide v0
+    sget-wide v2, Lcom/rrs/dravion/usage/UsageAccess;->lastStart221:J
+    sub-long v2, v0, v2
+    const-wide/16 v4, 0x7d0
+    cmp-long v2, v2, v4
+    if-gez v2, :fgs_start221
+    sget-wide v2, Lcom/rrs/dravion/usage/UsageAccess;->lastStart221:J
+    const-wide/16 v4, 0x0
+    cmp-long v2, v2, v4
+    if-lez v2, :fgs_start221
+    const/4 v0, 0x1
+    return v0
+    :fgs_start221
+    sput-wide v0, Lcom/rrs/dravion/usage/UsageAccess;->lastStart221:J
+    const/4 v0, 0x0
+
+    sput-boolean v0, Lcom/rrs/dravion/usage/UsageAccess;->deferredLogged:Z
+
+    const-string v0, "FGS start requested"
+
+    invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionEventLog;->log(Landroid/content/Context;Ljava/lang/String;)V
 
     new-instance v0, Landroid/content/Intent;
 
@@ -187,12 +316,21 @@
     :try_start_0
     invoke-virtual {p0, v0}, Landroid/content/Context;->startForegroundService(Landroid/content/Intent;)Landroid/content/ComponentName;
     :try_end_0
-    .catch Ljava/lang/Exception; {:try_start_0 .. :try_end_0} :catch_0
+    .catchall {:try_start_0 .. :try_end_0} :catch_0
 
-    goto :end
+    const/4 v0, 0x1
+
+    return v0
 
     :catch_0
+    # Fix119: ForegroundServiceStartNotAllowedException (boot /
+    # background start restrictions, Android 12+/15 type rules),
+    # SecurityException etc. must never crash the app. Log to
+    # Diagnostics and report failure so sync retries later
+    # (app open / resume / Accessibility path).
     move-exception v0
+    const-wide/16 v1, 0x0
+    sput-wide v1, Lcom/rrs/dravion/usage/UsageAccess;->lastStart221:J
 
     const-string v1, "UsageAccess"
 
@@ -200,14 +338,58 @@
 
     invoke-static {v1, v2, v0}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
 
-    :end
-    return-void
+    new-instance v1, Ljava/lang/StringBuilder;
+
+    invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v2, "Foreground monitor start refused: "
+
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v1
+
+    invoke-virtual {v1, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+
+    move-result-object v1
+
+    invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v1
+
+    invoke-static {p0, v1}, Lcom/rrs/dravion/ui/DravionEventLog;->error(Landroid/content/Context;Ljava/lang/String;)V
+
+    const/4 v0, 0x0
+
+    return v0
 .end method
 
 .method public static stop(Landroid/content/Context;)V
     .locals 3
 
     if-eqz p0, :end
+
+    # Fix181: never kill the boot-wait FGS from a sync while it is
+    # still legitimately waiting (toggle ON, Service ON, engine
+    # not yet Accessibility). Service OFF / toggle OFF / healthy
+    # Accessibility still stop it.
+    sget-boolean v0, Lcom/rrs/dravion/usage/UsageAccess;->bootWaitActive:Z
+    if-eqz v0, :do_stop
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionBootStart;->enabled(Landroid/content/Context;)Z
+    move-result v0
+    if-eqz v0, :do_stop
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSmart;->serviceOn(Landroid/content/Context;)Z
+    move-result v0
+    if-eqz v0, :do_stop
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionEngine;->detectorMode(Landroid/content/Context;)Ljava/lang/String;
+    move-result-object v0
+    const-string v1, "accessibility"
+    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-nez v0, :do_stop
+    return-void
+    :do_stop
+    const-wide/16 v0, 0x0
+    sput-wide v0, Lcom/rrs/dravion/usage/UsageAccess;->lastStart221:J
 
     new-instance v0, Landroid/content/Intent;
 
@@ -280,4 +462,38 @@
 
     :cond_done
     return-void
+.end method
+
+.method public static startBootWait(Landroid/content/Context;)Z
+    .locals 3
+
+    # Fix181: start the monitor FGS in boot-wait mode. Only inside
+    # the boot receiver window (exempt); anywhere else refused so
+    # no background FGS start can crash the process.
+    if-eqz p0, :refused
+    sget-boolean v0, Lcom/rrs/dravion/usage/UsageAccess;->bootWindow:Z
+    if-eqz v0, :refused
+    const-string v0, "Boot auto-start: waiting for Shizuku/Accessibility in background"
+    invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionEventLog;->log(Landroid/content/Context;Ljava/lang/String;)V
+    new-instance v0, Landroid/content/Intent;
+    const-class v1, Lcom/rrs/dravion/services/ForegroundDetectorService;
+    invoke-direct {v0, p0, v1}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V
+    const-string v1, "dr_boot_wait"
+    const/4 v2, 0x1
+    invoke-virtual {v0, v1, v2}, Landroid/content/Intent;->putExtra(Ljava/lang/String;Z)Landroid/content/Intent;
+    move-result-object v0
+    :try_start
+    invoke-virtual {p0, v0}, Landroid/content/Context;->startForegroundService(Landroid/content/Intent;)Landroid/content/ComponentName;
+    :try_end
+    .catchall {:try_start .. :try_end} :catch
+    const/4 v0, 0x1
+    return v0
+    :catch
+    move-exception v0
+    const-string v1, "UsageAccess"
+    const-string v2, "Boot-wait FGS start refused"
+    invoke-static {v1, v2, v0}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+    :refused
+    const/4 v0, 0x0
+    return v0
 .end method

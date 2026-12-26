@@ -68,6 +68,9 @@
 
     # invokes: Lcom/rrs/dravion/ui/DravionSettingsUi;->updateDynamic(Landroid/app/Activity;)V
     invoke-static {p1}, Lcom/rrs/dravion/ui/DravionSettingsUi;->access$300(Landroid/app/Activity;)V
+    iget-object p1, p0, Lcom/rrs/dravion/ui/DravionSettingsUi$6;->val$a:Landroid/app/Activity;
+    const-string v0, "Battery saver"
+    invoke-static {p1, v0, p2}, Lcom/rrs/dravion/ui/DravionPillToast;->showOnOff(Landroid/content/Context;Ljava/lang/String;Z)V
 
     .line 150
     return-void

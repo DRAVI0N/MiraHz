@@ -112,24 +112,66 @@
     return-void
 .end method
 
-.method public static accent(Landroid/content/Context;)Ljava/lang/String;
-    .registers 4
 
-    # Fix24: selected accent color name, default lime (unchanged look).
+.method public static freshInstall(Landroid/content/Context;)Z
+    .registers 7
+    # Fix192: fresh install (firstInstallTime == lastUpdateTime)
+    # gets new defaults; updated existing installs keep old
+    # behaviour when a key was never explicitly saved.
+    :try_start
+    invoke-virtual {p0}, Landroid/content/Context;->getPackageManager()Landroid/content/pm/PackageManager;
+    move-result-object v0
+    invoke-virtual {p0}, Landroid/content/Context;->getPackageName()Ljava/lang/String;
+    move-result-object v1
+    const/4 v2, 0x0
+    invoke-virtual {v0, v1, v2}, Landroid/content/pm/PackageManager;->getPackageInfo(Ljava/lang/String;I)Landroid/content/pm/PackageInfo;
+    move-result-object v1
+    iget-wide v2, v1, Landroid/content/pm/PackageInfo;->firstInstallTime:J
+    iget-wide v4, v1, Landroid/content/pm/PackageInfo;->lastUpdateTime:J
+    cmp-long v0, v2, v4
+    if-nez v0, :not_fresh
+    const/4 v0, 0x1
+    return v0
+    :not_fresh
+    const/4 v0, 0x0
+    return v0
+    :try_end
+    .catchall {:try_start .. :try_end} :fresh_catch
+    :fresh_catch
+    move-exception v0
+    const/4 v0, 0x0
+    return v0
+.end method
+
+.method public static accent(Landroid/content/Context;)Ljava/lang/String;
+    .registers 5
+    # Fix192: fresh install default accent = custom #ABFF19;
+    # saved choice respected; existing install with no saved
+    # accent keeps old lime default.
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->prefs(Landroid/content/Context;)Landroid/content/SharedPreferences;
-    move-result-object p0
-    const-string v0, "dr_accent"
-    const-string v1, "lime"
-    invoke-interface {p0, v0, v1}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
-    move-result-object p0
-    if-eqz p0, :default_accent
-    invoke-virtual {p0}, Ljava/lang/String;->length()I
-    move-result v0
-    if-nez v0, :accent_ready
-    :default_accent
-    const-string p0, "lime"
+    move-result-object v0
+    const-string v1, "dr_accent"
+    invoke-interface {v0, v1}, Landroid/content/SharedPreferences;->contains(Ljava/lang/String;)Z
+    move-result v2
+    if-eqz v2, :no_saved_accent
+    const-string v1, "dr_accent"
+    const-string v2, "lime"
+    invoke-interface {v0, v1, v2}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v0
+    if-eqz v0, :lime_accent
+    invoke-virtual {v0}, Ljava/lang/String;->length()I
+    move-result v1
+    if-nez v1, :accent_ready
+    :lime_accent
+    const-string v0, "lime"
     :accent_ready
-    return-object p0
+    return-object v0
+    :no_saved_accent
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->freshInstall(Landroid/content/Context;)Z
+    move-result v0
+    if-eqz v0, :lime_accent
+    const-string v0, "custom"
+    return-object v0
 .end method
 
 .method public static amoled(Landroid/content/Context;)Z
@@ -592,6 +634,52 @@
     # forced Dark/Light/DynamicDark/AMOLED/Accent overlays win.
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->applyOverlays(Landroid/app/Activity;)V
     invoke-static {}, Lcom/rrs/dravion/ui/DravionAccent;->invalidatePalette()V
+    # Fix127: Diagnostics proof line for accent apply on device.
+    :try_accent_log
+    new-instance v0, Ljava/lang/StringBuilder;
+    invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
+    const-string v1, "Theme applied accent="
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->accent(Landroid/content/Context;)Ljava/lang/String;
+    move-result-object v1
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    const-string v1, " dynamic="
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->dynamic(Landroid/content/Context;)Z
+    move-result v1
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;
+    move-result-object v0
+    const-string v1, " dark="
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->effectiveDark(Landroid/content/Context;)Z
+    move-result v1
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;
+    move-result-object v0
+    const-string v1, " primary=#"
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionAccent;->primary(Landroid/content/Context;)I
+    move-result v1
+    invoke-static {v1}, Ljava/lang/Integer;->toHexString(I)Ljava/lang/String;
+    move-result-object v1
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v0
+    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionSmooth;->shouldLogTheme(Ljava/lang/String;)Z
+    move-result v1
+    if-eqz v1, :try_accent_log_end
+    invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionEventLog;->log(Landroid/content/Context;Ljava/lang/String;)V
+    :try_accent_log_end
+    .catchall {:try_accent_log .. :try_accent_log_end} :accent_log_catch
+    goto :accent_log_done
+    :accent_log_catch
+    move-exception v0
+    :accent_log_done
     :try_diag_start
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->theme(Landroid/content/Context;)Ljava/lang/String;
     move-result-object v0
@@ -816,11 +904,12 @@
 .method private static applyOverlays(Landroid/app/Activity;)V
     .registers 6
 
-    # Fix64 round2 order: Dark/Light -> Dynamic (if on) -> AMOLED ->
-    # Accent/AccentDark (only if Dynamic is off, so Dynamic Colors
-    # overrides the manual palette/custom accent while enabled;
-    # choosing an accent in Appearance turns Dynamic off). Accent runs
-    # after AMOLED so its colors win while the pure-black bg stays.
+    # Fix141 order: Dark/Light -> Dynamic (if on) -> Accent (only
+    # if Dynamic off) -> AMOLED LAST. Accent/Dynamic dark overlays
+    # carry tinted drSheet/drCard/drDock surfaces; applied after
+    # AMOLED they made sheets greenish/teal-dark and dock style
+    # inconsistent in AMOLED (user screenshots). AMOLED overlay
+    # sets only surfaces/text, so accent primary/pill/glow stay.
     :try_start_0
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->dynamic(Landroid/content/Context;)Z
     move-result v0
@@ -876,14 +965,7 @@
     invoke-static {p0, v1}, Lcom/rrs/dravion/ui/DravionUi;->applyOverlayByName(Landroid/app/Activity;Ljava/lang/String;)V
 
     :after_dynamic
-    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->amoledActive(Landroid/content/Context;)Z
-    move-result v1
-    if-eqz v1, :after_amoled
-    const-string v1, "ThemeOverlay.Dravion.Amoled"
-    invoke-static {p0, v1}, Lcom/rrs/dravion/ui/DravionUi;->applyOverlayByName(Landroid/app/Activity;Ljava/lang/String;)V
-
-    :after_amoled
-    if-nez v0, :done
+    if-nez v0, :amoled_last
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->accent(Landroid/content/Context;)Ljava/lang/String;
     move-result-object v1
     invoke-static {v1}, Lcom/rrs/dravion/ui/DravionUi;->capitalize(Ljava/lang/String;)Ljava/lang/String;
@@ -905,6 +987,13 @@
     invoke-virtual {v2}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
     move-result-object v1
     invoke-static {p0, v1}, Lcom/rrs/dravion/ui/DravionUi;->applyOverlayByName(Landroid/app/Activity;Ljava/lang/String;)V
+    :amoled_last
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->amoledActive(Landroid/content/Context;)Z
+    move-result v1
+    if-eqz v1, :done_try
+    const-string v1, "ThemeOverlay.Dravion.Amoled"
+    invoke-static {p0, v1}, Lcom/rrs/dravion/ui/DravionUi;->applyOverlayByName(Landroid/app/Activity;Ljava/lang/String;)V
+    :done_try
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catch_0
 
@@ -1350,23 +1439,29 @@
 .end method
 
 .method public static dynamic(Landroid/content/Context;)Z
-    .registers 3
-    # Fix101: Dynamic colours default ON on first install; saved choice preserved.
-
-    .line 66
+    .registers 5
+    # Fix192: Dynamic default OFF on fresh install (default
+    # colour #ABFF19 shows); saved choice respected; existing
+    # install with no saved key keeps old default ON.
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->prefs(Landroid/content/Context;)Landroid/content/SharedPreferences;
-
-    move-result-object p0
-
-    const-string v0, "dr_dynamic"
-
-    const/4 v1, 0x1
-
-    invoke-interface {p0, v0, v1}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
-
-    move-result p0
-
-    return p0
+    move-result-object v0
+    const-string v1, "dr_dynamic"
+    invoke-interface {v0, v1}, Landroid/content/SharedPreferences;->contains(Ljava/lang/String;)Z
+    move-result v2
+    if-eqz v2, :no_saved_dynamic
+    const/4 v2, 0x0
+    invoke-interface {v0, v1, v2}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
+    move-result v0
+    return v0
+    :no_saved_dynamic
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->freshInstall(Landroid/content/Context;)Z
+    move-result v0
+    if-nez v0, :dynamic_off
+    const/4 v0, 0x1
+    return v0
+    :dynamic_off
+    const/4 v0, 0x0
+    return v0
 .end method
 
 
@@ -1747,21 +1842,25 @@
 .method public static gridColumns(Landroid/content/Context;)I
     .registers 5
 
-    # Fix39 responsive: density base columns on phone portrait (<=480dp
-    # unchanged), +1 column per extra 110dp width, capped at 12. Guards
+    # Fix121 (user-approved Option A): grid smaller, +1 column per
+    # density. Fix39 responsive: density base columns on phone portrait
+    # (<=480dp), +1 column per extra 110dp width, capped at 12. Guards
     # undefined/0 screenWidthDp.
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->grid(Landroid/content/Context;)Ljava/lang/String;    # Fix44: restore invoke removed by Fix43 script (stray move-result crash)
     move-result-object v0
     const-string v1, "large"
     invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
     move-result v1
-    const/4 v2, 0x3
+    const/4 v2, 0x4
     if-nez v1, :base_ready
     const-string v1, "default"
     invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
     move-result v1
-    const/4 v2, 0x4
+    const/4 v2, 0x5
     if-nez v1, :base_ready
+    # Fix162: compact is 5 columns too (was 6); single-word app
+    # names broke across two lines at 6. Large stays 4 (user
+    # density choice), default/compact 5 on phone portrait.
     const/4 v2, 0x5
     :base_ready
     invoke-virtual {p0}, Landroid/content/Context;->getResources()Landroid/content/res/Resources;
@@ -1910,10 +2009,23 @@
 
     move-result-object p0
 
+    move-object v3, p0
+
     invoke-virtual {v2, p2, p1, p0}, Landroid/content/res/Resources;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
 
     move-result p0
 
+    # Fix161: resId(ctx, type, name). Fix160 tile/filter passed
+    # (name, type), getIdentifier returned 0, inflate(0) crashed.
+    # If the normal lookup misses, retry swapped so a swapped
+    # caller can never hand inflate/setContentView a 0 id again.
+    if-nez p0, :cache_put
+
+    invoke-virtual {v2, p1, p2, v3}, Landroid/content/res/Resources;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
+
+    move-result p0
+
+    :cache_put
     if-eqz v1, :done
 
     invoke-static {p0}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
@@ -2374,16 +2486,20 @@
     iput v2, v1, Landroid/view/ViewGroup$LayoutParams;->width:I
     instance-of v2, v1, Landroidx/coordinatorlayout/widget/CoordinatorLayout$LayoutParams;
     if-eqz v2, :apply_params
-    check-cast v1, Landroidx/coordinatorlayout/widget/CoordinatorLayout$LayoutParams;
+    # Fix118: cast a COPY in v3; v1 must stay LayoutParams for the
+    # setLayoutParams merge below (same register-reuse trap as
+    # updateDynamic: cast on one path only widens the join type).
+    move-object v3, v1
+    check-cast v3, Landroidx/coordinatorlayout/widget/CoordinatorLayout$LayoutParams;
     const/16 v2, 0x51
-    iput v2, v1, Landroidx/coordinatorlayout/widget/CoordinatorLayout$LayoutParams;->gravity:I
+    iput v2, v3, Landroidx/coordinatorlayout/widget/CoordinatorLayout$LayoutParams;->gravity:I
     :apply_params
     invoke-virtual {v0, v1}, Landroid/view/View;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
     return-void
 .end method
 
 .method public static onContent(Landroid/app/Activity;)V
-    .registers 4
+    .registers 9
 
     # Fix24: edge-to-edge (targetSdk 35+) system-bar insets for main screens.
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionInsets;->apply(Landroid/app/Activity;)V
@@ -2442,6 +2558,67 @@
     const/4 v0, 0x0
     invoke-virtual {v1, v0}, Landroid/view/Window;->setStatusBarContrastEnforced(Z)V
     invoke-virtual {v1, v0}, Landroid/view/Window;->setNavigationBarContrastEnforced(Z)V
+
+    # Fix169: edge-to-edge top. Transparent status bar with the
+    # exact page background (drWindow, accent-mapped the same way
+    # retintActivity maps surfaces) as the window background, so
+    # the page colour continues behind the clock/icons. Header
+    # clearance still comes from DravionInsets (real status-bar
+    # inset, nothing hardcoded); icon light/dark flags below
+    # follow isNight (dark icons in Light, light in Dark/AMOLED).
+    # The dr_top_fade view (App List header) gets a soft vertical
+    # gradient of that same colour: opaque through the header
+    # corner zone, fading to transparent below, no elevation or
+    # shadow of its own. v1 (window) is preserved for decor below.
+    const-string v0, "drWindow"
+    const v2, 0x1010031
+    const v3, -0xb0a12
+    invoke-static {p0, v0, v2, v3}, Lcom/rrs/dravion/ui/DravionUi;->colorAttr(Landroid/content/Context;Ljava/lang/String;II)I
+    move-result v0
+    const/4 v2, 0x0
+    invoke-static {p0, v0, v2}, Lcom/rrs/dravion/ui/DravionAccent;->mapColor(Landroid/content/Context;II)I
+    move-result v0
+    new-instance v2, Landroid/graphics/drawable/ColorDrawable;
+    invoke-direct {v2, v0}, Landroid/graphics/drawable/ColorDrawable;-><init>(I)V
+    invoke-virtual {v1, v2}, Landroid/view/Window;->setBackgroundDrawable(Landroid/graphics/drawable/Drawable;)V
+    const/4 v2, 0x0
+    invoke-virtual {v1, v2}, Landroid/view/Window;->setStatusBarColor(I)V
+    const-string v2, "dr_top_fade"
+    invoke-static {p0, v2}, Lcom/rrs/dravion/ui/DravionUi;->id(Landroid/content/Context;Ljava/lang/String;)I
+    move-result v2
+    if-eqz v2, :fade_done_169
+    invoke-virtual {p0, v2}, Landroid/app/Activity;->findViewById(I)Landroid/view/View;
+    move-result-object v2
+    if-eqz v2, :fade_done_169
+    const/4 v3, 0x3
+    new-array v7, v3, [I
+    const/4 v4, 0x0
+    aput v0, v7, v4
+    const/4 v4, 0x1
+    aput v0, v7, v4
+    const v4, 0xffffff
+    and-int/2addr v4, v0
+    const/4 v5, 0x2
+    aput v4, v7, v5
+    new-instance v4, Landroid/graphics/drawable/GradientDrawable;
+    sget-object v5, Landroid/graphics/drawable/GradientDrawable$Orientation;->TOP_BOTTOM:Landroid/graphics/drawable/GradientDrawable$Orientation;
+    invoke-direct {v4, v5, v7}, Landroid/graphics/drawable/GradientDrawable;-><init>(Landroid/graphics/drawable/GradientDrawable$Orientation;[I)V
+    const/4 v3, 0x3
+    new-array v3, v3, [F
+    const/4 v5, 0x0
+    const/4 v6, 0x0
+    aput v6, v3, v5
+    const/4 v5, 0x1
+    const v6, 0x3f000000
+    aput v6, v3, v5
+    const/4 v5, 0x2
+    const v6, 0x3f800000
+    aput v6, v3, v5
+    invoke-virtual {v4, v7, v3}, Landroid/graphics/drawable/GradientDrawable;->setColors([I[F)V
+    invoke-virtual {v2, v4}, Landroid/view/View;->setBackground(Landroid/graphics/drawable/Drawable;)V
+    const/4 v3, 0x0
+    invoke-virtual {v2, v3}, Landroid/view/View;->setElevation(F)V
+    :fade_done_169
 
     .line 318
     invoke-virtual {v1}, Landroid/view/Window;->getDecorView()Landroid/view/View;
@@ -2530,7 +2707,61 @@
 # BottomSheetBehavior expanded/skipCollapsed/fitToContents via
 # reflection (obfuscated Material class), decor+sheet alpha=1,
 # sheet container background = opaque dr_bottom_sheet_bg, dim.
+# Fix140: install the slider touch lock (see SeekLock). Safe on
+# null; Motion never overwrites SeekBar touch listeners
+# (applyOne SeekBar exclusion), so the lock survives styling.
+.method public static lockSeek(Landroid/widget/SeekBar;)V
+    .locals 1
+    if-eqz p0, :done
+    :try_start
+    new-instance v0, Lcom/rrs/dravion/ui/DravionUi$SeekLock;
+    invoke-direct {v0}, Lcom/rrs/dravion/ui/DravionUi$SeekLock;-><init>()V
+    invoke-virtual {p0, v0}, Landroid/widget/SeekBar;->setOnTouchListener(Landroid/view/View$OnTouchListener;)V
+    :try_end
+    .catchall {:try_start .. :try_end} :catch
+    goto :done
+    :catch
+    move-exception v0
+    :done
+    return-void
+.end method
+
+# Fix140: requestDisallowInterceptTouchEvent on every ancestor.
+.method public static lockSeekParents(Landroid/view/View;Z)V
+    .locals 2
+    if-eqz p0, :done
+    :try_start
+    invoke-virtual {p0}, Landroid/view/View;->getParent()Landroid/view/ViewParent;
+    move-result-object v0
+    :loop
+    if-eqz v0, :done_try
+    invoke-interface {v0, p1}, Landroid/view/ViewParent;->requestDisallowInterceptTouchEvent(Z)V
+    instance-of v1, v0, Landroid/view/View;
+    if-eqz v1, :done_try
+    check-cast v0, Landroid/view/View;
+    invoke-virtual {v0}, Landroid/view/View;->getParent()Landroid/view/ViewParent;
+    move-result-object v0
+    goto :loop
+    :done_try
+    :try_end
+    .catchall {:try_start .. :try_end} :catch
+    goto :done
+    :catch
+    move-exception v0
+    :done
+    return-void
+.end method
+
 .method public static guardSheet(Landroid/app/Dialog;)V
+    .locals 1
+    const/4 v0, 0x0
+    invoke-static {p0, v0}, Lcom/rrs/dravion/ui/DravionUi;->guardSheet(Landroid/app/Dialog;Z)V
+    return-void
+.end method
+
+# Fix160: draggable=true only for the filter sheet (swipe down
+# discards pending choices). Every other sheet keeps drag OFF.
+.method public static guardSheet(Landroid/app/Dialog;Z)V
     .locals 6
     if-eqz p0, :done
     :try_prev
@@ -2555,89 +2786,31 @@
     :prev_catch
     move-exception v0
     :behavior
+    # Fix126: Material is obfuscated, reflection on getBehavior/
+    # setDraggable never matched, drag stayed ON on every sheet
+    # (filter/confirm/permissions/rate). Direct access instead:
+    # dialog = bottomsheet/a, field f = BottomSheetBehavior;
+    # behavior fields from styleable attr order in constructor:
+    # b=fitToContents(idx5) D=skipCollapsed(idx10)
+    # E=draggable(idx3, gated in intercept/nested pre-scroll)
+    # B(Z)=setHideable, D(I)=setState. All callers setContentView
+    # before guardSheet, so behavior exists; null/instanceof
+    # guards + catchall keep opaque/dim fallback if it does not.
     :try_b
-    invoke-virtual {p0}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
-    move-result-object v0
-    const-string v1, "getBehavior"
-    const/4 v2, 0x0
-    new-array v2, v2, [Ljava/lang/Class;
-    invoke-virtual {v0, v1, v2}, Ljava/lang/Class;->getMethod(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;
-    move-result-object v0
-    const/4 v1, 0x0
-    new-array v1, v1, [Ljava/lang/Object;
-    invoke-virtual {v0, p0, v1}, Ljava/lang/reflect/Method;->invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;
-    move-result-object v0
+    instance-of v0, p0, Lcom/google/android/material/bottomsheet/a;
     if-eqz v0, :b_done
-    invoke-virtual {v0}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
-    move-result-object v1
-    const-string v2, "setSkipCollapsed"
-    const/4 v3, 0x1
-    new-array v3, v3, [Ljava/lang/Class;
-    sget-object v4, Ljava/lang/Boolean;->TYPE:Ljava/lang/Class;
-    const/4 v5, 0x0
-    aput-object v4, v3, v5
-    invoke-virtual {v1, v2, v3}, Ljava/lang/Class;->getMethod(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;
-    move-result-object v2
-    const/4 v3, 0x1
-    new-array v3, v3, [Ljava/lang/Object;
-    sget-object v4, Ljava/lang/Boolean;->TRUE:Ljava/lang/Boolean;
-    aput-object v4, v3, v5
-    invoke-virtual {v2, v0, v3}, Ljava/lang/reflect/Method;->invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;
-    const-string v2, "setFitToContents"
-    const/4 v3, 0x1
-    new-array v3, v3, [Ljava/lang/Class;
-    aput-object v4, v3, v5
-    # v4 now Boolean.TRUE not TYPE; reload TYPE
-    sget-object v4, Ljava/lang/Boolean;->TYPE:Ljava/lang/Class;
-    aput-object v4, v3, v5
-    invoke-virtual {v1, v2, v3}, Ljava/lang/Class;->getMethod(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;
-    move-result-object v2
-    const/4 v3, 0x1
-    new-array v3, v3, [Ljava/lang/Object;
-    sget-object v4, Ljava/lang/Boolean;->TRUE:Ljava/lang/Boolean;
-    aput-object v4, v3, v5
-    invoke-virtual {v2, v0, v3}, Ljava/lang/reflect/Method;->invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;
-    const-string v2, "setState"
-    const/4 v3, 0x1
-    new-array v3, v3, [Ljava/lang/Class;
-    sget-object v4, Ljava/lang/Integer;->TYPE:Ljava/lang/Class;
-    aput-object v4, v3, v5
-    invoke-virtual {v1, v2, v3}, Ljava/lang/Class;->getMethod(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;
-    move-result-object v2
-    const/4 v3, 0x1
-    new-array v3, v3, [Ljava/lang/Object;
-    const/4 v4, 0x3
-    invoke-static {v4}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
-    move-result-object v4
-    aput-object v4, v3, v5
-    invoke-virtual {v2, v0, v3}, Ljava/lang/reflect/Method;->invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;
-    # Fix112: drag OFF. BottomSheetBehavior was intercepting row
-    # taps as drag-dismiss (pressed ripple, sheet closed, click
-    # cancelled) so NO filter/rate option ever applied on device.
-    const-string v2, "setDraggable"
-    const/4 v3, 0x1
-    new-array v3, v3, [Ljava/lang/Class;
-    sget-object v4, Ljava/lang/Boolean;->TYPE:Ljava/lang/Class;
-    aput-object v4, v3, v5
-    invoke-virtual {v1, v2, v3}, Ljava/lang/Class;->getMethod(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;
-    move-result-object v2
-    const/4 v3, 0x1
-    new-array v3, v3, [Ljava/lang/Object;
-    sget-object v4, Ljava/lang/Boolean;->FALSE:Ljava/lang/Boolean;
-    aput-object v4, v3, v5
-    invoke-virtual {v2, v0, v3}, Ljava/lang/reflect/Method;->invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;
-    const-string v2, "setHideable"
-    const/4 v3, 0x1
-    new-array v3, v3, [Ljava/lang/Class;
-    sget-object v4, Ljava/lang/Boolean;->TYPE:Ljava/lang/Class;
-    aput-object v4, v3, v5
-    invoke-virtual {v1, v2, v3}, Ljava/lang/Class;->getMethod(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;
-    move-result-object v2
-    const/4 v3, 0x1
-    new-array v3, v3, [Ljava/lang/Object;
-    sget-object v4, Ljava/lang/Boolean;->FALSE:Ljava/lang/Boolean;
-    aput-object v4, v3, v5
-    invoke-virtual {v2, v0, v3}, Ljava/lang/reflect/Method;->invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;
+    move-object v0, p0
+    check-cast v0, Lcom/google/android/material/bottomsheet/a;
+    iget-object v0, v0, Lcom/google/android/material/bottomsheet/a;->f:Lcom/google/android/material/bottomsheet/BottomSheetBehavior;
+    if-eqz v0, :b_done
+    const/4 v1, 0x1
+    iput-boolean v1, v0, Lcom/google/android/material/bottomsheet/BottomSheetBehavior;->D:Z
+    iput-boolean p1, v0, Lcom/google/android/material/bottomsheet/BottomSheetBehavior;->E:Z
+    const/4 v1, 0x1
+    iput-boolean v1, v0, Lcom/google/android/material/bottomsheet/BottomSheetBehavior;->b:Z
+    invoke-virtual {v0, p1}, Lcom/google/android/material/bottomsheet/BottomSheetBehavior;->B(Z)V
+    const/4 v1, 0x3
+    invoke-virtual {v0, v1}, Lcom/google/android/material/bottomsheet/BottomSheetBehavior;->D(I)V
     :b_done
     :try_end_b
     .catchall {:try_b .. :try_end_b} :b_catch
@@ -2673,18 +2846,16 @@
     const/4 v1, 0x0
     invoke-virtual {v5, v1}, Landroid/view/ViewGroup;->setClipChildren(Z)V
     invoke-virtual {v5, v1}, Landroid/view/ViewGroup;->setClipToPadding(Z)V
-    invoke-virtual {p0}, Landroid/app/Dialog;->getContext()Landroid/content/Context;
-    move-result-object v1
-    invoke-virtual {v1}, Landroid/content/Context;->getResources()Landroid/content/res/Resources;
-    move-result-object v2
-    const-string v3, "dr_bottom_sheet_bg"
-    const-string v4, "drawable"
-    invoke-virtual {v1}, Landroid/content/Context;->getPackageName()Ljava/lang/String;
-    move-result-object v5
-    invoke-virtual {v2, v3, v4, v5}, Landroid/content/res/Resources;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
-    move-result v1
-    if-eqz v1, :o_done
+    # Fix139: design_bottom_sheet container transparent + no
+    # elevation. It previously got dr_bottom_sheet_bg too, so two
+    # rounded surfaces stacked and a square/duplicate edge showed
+    # behind the sheet corners. Content root is the ONE surface
+    # (dr_rate_sheet / permissions root both carry the bg).
+    const/4 v1, 0x0
     invoke-virtual {v0, v1}, Landroid/view/View;->setBackgroundResource(I)V
+    int-to-float v1, v1
+    invoke-virtual {v0, v1}, Landroid/view/View;->setElevation(F)V
+    invoke-virtual {v0, v1}, Landroid/view/View;->setTranslationZ(F)V
     :o_done
     :try_end_o
     .catchall {:try_o .. :try_end_o} :o_catch
@@ -2815,8 +2986,166 @@
     const-string v3, "bottom dialog retint failed"
     invoke-static {v2, v3, v1}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
     :done
+    # Fix224: title/message/button text explicit readable colour
+    # (dialog theme attrs resolved pale-on-pale in light app on a
+    # dark phone: Delete/Backup bottom card title + buttons
+    # invisible). Immediate + posted (after retint post).
+    const/4 v1, 0x1
+    invoke-static {v0, v1}, Lcom/rrs/dravion/ui/DravionUi;->fixDialogText224(Landroid/app/AlertDialog;Z)V
     invoke-static {v0}, Lcom/rrs/dravion/ui/DravionMotion;->applyDialog(Landroid/app/Dialog;)V
     return-object v0
+.end method
+
+# Fix224: bottom-card title/message/button text colour from the
+# actual sheet background luminance, not dialog theme attrs (night
+# config mismatch made them pale on a pale sheet). Light sheet =
+# dark text + darkened accent buttons; dark/AMOLED sheet = pale
+# text + lightened accent buttons. Custom content untouched:
+# only alertTitle/message entry-name views + dialog buttons.
+.method public static fixDialogText224(Landroid/app/AlertDialog;Z)V
+    .locals 9
+    if-eqz p0, :done224
+    :try_start224
+    invoke-virtual {p0}, Landroid/app/Dialog;->getContext()Landroid/content/Context;
+    move-result-object v0
+    invoke-virtual {p0}, Landroid/app/Dialog;->getWindow()Landroid/view/Window;
+    move-result-object v1
+    if-eqz v1, :done224
+    invoke-virtual {v1}, Landroid/view/Window;->getDecorView()Landroid/view/View;
+    move-result-object v1
+    if-eqz v1, :done224
+    const-string v2, "drSheet"
+    const/4 v3, 0x0
+    const v4, -0x181225
+    invoke-static {v0, v2, v3, v4}, Lcom/rrs/dravion/ui/DravionUi;->colorAttr(Landroid/content/Context;Ljava/lang/String;II)I
+    move-result v2
+    invoke-static {v2}, Landroid/graphics/Color;->luminance(I)F
+    move-result v2
+    const v3, 0x3eb33333
+    cmpl-float v2, v2, v3
+    if-lez v2, :dark_sheet224
+    const v5, -0xe8e3ef
+    const v6, -0xbbbfc6
+    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionAccent;->primary(Landroid/content/Context;)I
+    move-result v7
+    const v8, -0x1000000
+    const v2, 0x3f1eb852
+    invoke-static {v7, v8, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v7
+    goto :apply224
+    :dark_sheet224
+    const v5, -0x161020
+    const v6, -0x362f44
+    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionAccent;->primary(Landroid/content/Context;)I
+    move-result v7
+    const/4 v8, -0x1
+    const v2, 0x3f4ccccd
+    invoke-static {v7, v8, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v7
+    :apply224
+    invoke-static {v0, v1, v5, v6}, Lcom/rrs/dravion/ui/DravionUi;->dialogTextWalk224(Landroid/content/Context;Landroid/view/View;II)V
+    const/4 v2, -0x1
+    invoke-static {p0, v2, v7}, Lcom/rrs/dravion/ui/DravionUi;->dialogButton224(Landroid/app/AlertDialog;II)V
+    const/4 v2, -0x2
+    invoke-static {p0, v2, v7}, Lcom/rrs/dravion/ui/DravionUi;->dialogButton224(Landroid/app/AlertDialog;II)V
+    const/4 v2, -0x3
+    invoke-static {p0, v2, v7}, Lcom/rrs/dravion/ui/DravionUi;->dialogButton224(Landroid/app/AlertDialog;II)V
+    if-eqz p1, :try_end224
+    new-instance v2, Lcom/rrs/dravion/ui/DravionUi$DialogText224;
+    invoke-direct {v2, p0}, Lcom/rrs/dravion/ui/DravionUi$DialogText224;-><init>(Landroid/app/AlertDialog;)V
+    invoke-virtual {v1, v2}, Landroid/view/View;->post(Ljava/lang/Runnable;)Z
+    :try_end224
+    .catchall {:try_start224 .. :try_end224} :catch224
+    return-void
+    :catch224
+    move-exception v0
+    :done224
+    return-void
+.end method
+
+.method private static dialogButton224(Landroid/app/AlertDialog;II)V
+    .locals 2
+    :try_start224
+    invoke-virtual {p0, p1}, Landroid/app/AlertDialog;->getButton(I)Landroid/widget/Button;
+    move-result-object v0
+    if-eqz v0, :try_end224
+    invoke-virtual {v0, p2}, Landroid/widget/Button;->setTextColor(I)V
+    const/4 v1, 0x0
+    invoke-virtual {v0, v1}, Landroid/widget/Button;->setAllCaps(Z)V
+    const v1, 0x3f800000
+    invoke-virtual {v0, v1}, Landroid/widget/Button;->setAlpha(F)V
+    :try_end224
+    .catchall {:try_start224 .. :try_end224} :catch224
+    return-void
+    :catch224
+    move-exception v0
+    return-void
+.end method
+
+.method private static dialogTextWalk224(Landroid/content/Context;Landroid/view/View;II)V
+    .locals 6
+    if-eqz p1, :done224
+    :try_start224
+    instance-of v0, p1, Landroid/widget/TextView;
+    if-eqz v0, :check_group224
+    invoke-virtual {p1}, Landroid/view/View;->getId()I
+    move-result v0
+    const/4 v1, -0x1
+    if-eq v0, v1, :check_group224
+    invoke-virtual {p0}, Landroid/content/Context;->getResources()Landroid/content/res/Resources;
+    move-result-object v1
+    invoke-virtual {v1, v0}, Landroid/content/res/Resources;->getResourceEntryName(I)Ljava/lang/String;
+    move-result-object v0
+    const-string v1, "alertTitle"
+    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v1
+    if-eqz v1, :check_message224
+    move-object v1, p1
+    check-cast v1, Landroid/widget/TextView;
+    invoke-virtual {v1, p2}, Landroid/widget/TextView;->setTextColor(I)V
+    # Fix225: bottom-card head (alertTitle) bold, app bold font +
+    # BOLD style so fallback DEFAULT bhi bold rahe. Message normal.
+    const/4 v2, 0x0
+    const/16 v3, 0x2bc
+    invoke-static {p0, v2, v3}, Lcom/rrs/dravion/ui/DravionUi;->font(Landroid/content/Context;ZI)Landroid/graphics/Typeface;
+    move-result-object v2
+    const/4 v3, 0x1
+    invoke-virtual {v1, v2, v3}, Landroid/widget/TextView;->setTypeface(Landroid/graphics/Typeface;I)V
+    const v1, 0x3f800000
+    invoke-virtual {p1, v1}, Landroid/view/View;->setAlpha(F)V
+    goto :check_group224
+    :check_message224
+    const-string v1, "message"
+    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v1
+    if-eqz v1, :check_group224
+    move-object v1, p1
+    check-cast v1, Landroid/widget/TextView;
+    invoke-virtual {v1, p3}, Landroid/widget/TextView;->setTextColor(I)V
+    const v1, 0x3f800000
+    invoke-virtual {p1, v1}, Landroid/view/View;->setAlpha(F)V
+    :check_group224
+    instance-of v0, p1, Landroid/view/ViewGroup;
+    if-eqz v0, :try_end224
+    move-object v0, p1
+    check-cast v0, Landroid/view/ViewGroup;
+    invoke-virtual {v0}, Landroid/view/ViewGroup;->getChildCount()I
+    move-result v1
+    const/4 v2, 0x0
+    :child_loop224
+    if-ge v2, v1, :try_end224
+    invoke-virtual {v0, v2}, Landroid/view/ViewGroup;->getChildAt(I)Landroid/view/View;
+    move-result-object v3
+    invoke-static {p0, v3, p2, p3}, Lcom/rrs/dravion/ui/DravionUi;->dialogTextWalk224(Landroid/content/Context;Landroid/view/View;II)V
+    add-int/lit8 v2, v2, 0x1
+    goto :child_loop224
+    :try_end224
+    .catchall {:try_start224 .. :try_end224} :catch224
+    return-void
+    :catch224
+    move-exception v0
+    :done224
+    return-void
 .end method
 
 .method public static permissionsReady(Landroid/content/Context;)Z
@@ -2826,7 +3155,10 @@
     # detection permission. Usage Access and Accessibility are each
     # optional individually; neither alone blocks Continue if the
     # other is granted. Existing ready users (Usage + Shizuku) stay ready.
-    invoke-static {}, Lcom/rrs/dravion/ui/DravionEngine;->isShizukuAuthorized()Z
+    # Fix191: writer is Modify OR Shizuku OR paired Wireless;
+    # Modify alone cannot write peak/min (Fix190), so a shell
+    # writer (Shizuku/Wireless) is needed for reliable rates.
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionDirectWrite;->writerReady(Landroid/content/Context;)Z
 
     move-result v0
 
@@ -3570,23 +3902,28 @@
 .end method
 
 .method public static theme(Landroid/content/Context;)Ljava/lang/String;
-    .registers 3
-    # Fix101: theme default System on first install; saved choice preserved.
-
-    .line 50
+    .registers 5
+    # Fix192: Light theme default on fresh install; saved choice
+    # respected; existing install with no saved key keeps System.
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->prefs(Landroid/content/Context;)Landroid/content/SharedPreferences;
-
-    move-result-object p0
-
-    const-string v0, "dr_theme"
-
-    const-string v1, "system"
-
-    invoke-interface {p0, v0, v1}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
-
-    move-result-object p0
-
-    return-object p0
+    move-result-object v0
+    const-string v1, "dr_theme"
+    invoke-interface {v0, v1}, Landroid/content/SharedPreferences;->contains(Ljava/lang/String;)Z
+    move-result v2
+    if-eqz v2, :no_saved_theme
+    const-string v2, "system"
+    invoke-interface {v0, v1, v2}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v0
+    return-object v0
+    :no_saved_theme
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->freshInstall(Landroid/content/Context;)Z
+    move-result v0
+    if-eqz v0, :system_theme
+    const-string v0, "light"
+    return-object v0
+    :system_theme
+    const-string v0, "system"
+    return-object v0
 .end method
 
 .method public static themeLabel(Landroid/content/Context;)Ljava/lang/String;
@@ -3656,11 +3993,7 @@
     const/4 v0, 0x0
 
     :try_start_1
-    invoke-static {p0, p1, v0}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
-
-    move-result-object p0
-
-    invoke-virtual {p0}, Landroid/widget/Toast;->show()V
+    invoke-static {p0, p1, v0}, Lcom/rrs/dravion/ui/DravionPillToast;->show(Landroid/content/Context;Ljava/lang/String;I)V
     :try_end_8
     .catchall {:try_start_1 .. :try_end_8} :catchall_9
 

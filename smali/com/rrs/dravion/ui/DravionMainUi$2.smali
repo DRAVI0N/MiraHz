@@ -37,52 +37,24 @@
 # virtual methods
 .method public run()V
     .registers 5
-
-    .line 170
     iget-object v0, p0, Lcom/rrs/dravion/ui/DravionMainUi$2;->this$0:Lcom/rrs/dravion/ui/DravionMainUi;
-
-    # getter for: Lcom/rrs/dravion/ui/DravionMainUi;->header:Landroid/view/View;
+    # Fix168: this runnable is posted after layout from
+    # applyPage (every page switch and onResume, which
+    # re-applies the current page) and from the grid/list
+    # toggle. On the App List page, re-apply the collapse
+    # fraction after layout so card height and contents are
+    # re-synced from the one fraction value, then measure.
+    # Fix170: re-apply this page collapse fraction after
+    # layout on every page, and attach scroll watchers for
+    # pages whose views were just created.
+    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionMainUi;->access$1300(Lcom/rrs/dravion/ui/DravionMainUi;)V
+    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionMainUi;->access$1500(Lcom/rrs/dravion/ui/DravionMainUi;)V
     invoke-static {v0}, Lcom/rrs/dravion/ui/DravionMainUi;->access$000(Lcom/rrs/dravion/ui/DravionMainUi;)Landroid/view/View;
-
     move-result-object v0
-
+    if-eqz v0, :done
     invoke-virtual {v0}, Landroid/view/View;->getHeight()I
-
     move-result v0
-
-    .line 171
-    if-lez v0, :cond_20
-
-    .line 172
-    iget-object v1, p0, Lcom/rrs/dravion/ui/DravionMainUi$2;->this$0:Lcom/rrs/dravion/ui/DravionMainUi;
-
-    # setter for: Lcom/rrs/dravion/ui/DravionMainUi;->lastHeaderHeight:I
-    invoke-static {v1, v0}, Lcom/rrs/dravion/ui/DravionMainUi;->access$102(Lcom/rrs/dravion/ui/DravionMainUi;I)I
-
-    .line 173
-    iget-object v1, p0, Lcom/rrs/dravion/ui/DravionMainUi$2;->this$0:Lcom/rrs/dravion/ui/DravionMainUi;
-
-    # getter for: Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
-    invoke-static {v1}, Lcom/rrs/dravion/ui/DravionMainUi;->access$200(Lcom/rrs/dravion/ui/DravionMainUi;)Landroid/app/Activity;
-
-    move-result-object v2
-
-    # Fix69: pager top = header height + 20dp (8dp panel gap under
-    # status bar + 12dp below floating panel); viewport below panel.
-    const/16 v3, 0x14
-    invoke-static {v2, v3}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
-    move-result v3
-    add-int v0, v0, v3
-    const/16 v3, 0x58    # 88dp bottom (dock clearance, Fix68)
-
-    invoke-static {v2, v3}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
-
-    move-result v2
-
-    # invokes: Lcom/rrs/dravion/ui/DravionMainUi;->setPagerMargins(II)V
-    invoke-static {v1, v0, v2}, Lcom/rrs/dravion/ui/DravionMainUi;->access$300(Lcom/rrs/dravion/ui/DravionMainUi;II)V
-
-    .line 175
-    :cond_20
+    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionMainUi;->onHeaderMeasured(I)V
+    :done
     return-void
 .end method

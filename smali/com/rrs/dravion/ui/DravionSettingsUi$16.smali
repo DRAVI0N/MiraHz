@@ -24,6 +24,15 @@
     iget-object v0, p0, Lcom/rrs/dravion/ui/DravionSettingsUi$16;->val$a:Landroid/app/Activity;
     if-eqz v0, :done
     :try_start
+    # Fix223: Backup page hata, bottom card kholo
+    iget-object v1, p0, Lcom/rrs/dravion/ui/DravionSettingsUi$16;->val$mode:Ljava/lang/String;
+    const-string v2, "backup"
+    invoke-virtual {v2, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v1
+    if-eqz v1, :not_backup223
+    invoke-static {v0}, Lcom/rrs/dravion/views/DiagnosticsActivity;->showBackupSheet223(Landroid/app/Activity;)V
+    return-void
+    :not_backup223
     new-instance v1, Landroid/content/Intent;
     const-class v2, Lcom/rrs/dravion/views/DiagnosticsActivity;
     invoke-direct {v1, v0, v2}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V
@@ -43,9 +52,7 @@
     move-result-object v2
     const-string v3, "Diagnostics failed to open"
     const/4 v1, 0x0
-    invoke-static {v2, v3, v1}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
-    move-result-object v1
-    invoke-virtual {v1}, Landroid/widget/Toast;->show()V
+    invoke-static {v2, v3, v1}, Lcom/rrs/dravion/ui/DravionPillToast;->show(Landroid/content/Context;Ljava/lang/String;I)V
     :try_toast_end
     .catchall {:try_toast_start .. :try_toast_end} :toast_catch
     goto :done

@@ -53,6 +53,15 @@
     :haptic
     invoke-virtual {p1, v3}, Landroid/view/View;->performHapticFeedback(I)Z
     :scale_down
+    # Fix133: press cancels a running entrance/stagger animator;
+    # clear its alpha/translation so the row cannot freeze offset
+    # and translucent (ghost text) under the press scale.
+    const/high16 v1, 0x3f800000
+    invoke-virtual {p1, v1}, Landroid/view/View;->setAlpha(F)V
+    const/4 v1, 0x0
+    int-to-float v1, v1
+    invoke-virtual {p1, v1}, Landroid/view/View;->setTranslationX(F)V
+    invoke-virtual {p1, v1}, Landroid/view/View;->setTranslationY(F)V
     invoke-virtual {p1}, Landroid/view/View;->animate()Landroid/view/ViewPropertyAnimator;
     move-result-object v1
     invoke-virtual {v1}, Landroid/view/ViewPropertyAnimator;->cancel()V
@@ -63,16 +72,26 @@
     move-result-object v1
     invoke-virtual {v1, v2}, Landroid/view/ViewPropertyAnimator;->scaleY(F)Landroid/view/ViewPropertyAnimator;
     move-result-object v1
-    const-wide/16 v2, 0x6e
+    const-wide/16 v2, 0x64
     invoke-virtual {v1, v2, v3}, Landroid/view/ViewPropertyAnimator;->setDuration(J)Landroid/view/ViewPropertyAnimator;
     move-result-object v1
     invoke-virtual {v1}, Landroid/view/ViewPropertyAnimator;->start()V
+    # Fix141: non-clickable rows/tiles (Touch Adaptive LTPO row,
+    # adapter tiles) never receive UP/CANCEL because the touch
+    # target is dropped after DOWN -- pressed ripple + scale froze
+    # on screen (user: hang, ripple never disappears). Auto-release
+    # after 600ms; a real UP release runs first and this reset is
+    # then a harmless identity restore.
+    new-instance v1, Lcom/rrs/dravion/ui/DravionMotion$Reset;
+    invoke-direct {v1, p1}, Lcom/rrs/dravion/ui/DravionMotion$Reset;-><init>(Landroid/view/View;)V
+    const-wide/16 v2, 0x258
+    invoke-virtual {p1, v1, v2, v3}, Landroid/view/View;->postDelayed(Ljava/lang/Runnable;J)Z
     goto :done_try
     :check_up
     const/4 v2, 0x1
     if-eq v1, v2, :release
     const/4 v2, 0x3
-    if-eq v1, v2, :release
+    if-eq v1, v2, :cancel_release
     const/4 v2, 0x2
     if-ne v1, v2, :done_try
     # Fix56: ACTION_MOVE releases only after real movement
@@ -86,7 +105,7 @@
     move-result v2
     const/high16 v3, 0x42400000    # 48.0f
     cmpg-float v2, v2, v3
-    if-gtz v2, :release
+    if-gtz v2, :cancel_release
     invoke-virtual {p2}, Landroid/view/MotionEvent;->getY()F
     move-result v2
     iget v3, p0, Lcom/rrs/dravion/ui/DravionMotion$Touch;->downY:F
@@ -96,6 +115,12 @@
     const/high16 v3, 0x42400000    # 48.0f
     cmpg-float v2, v2, v3
     if-lez v2, :done_try
+    :cancel_release
+    # Fix141: scroll intercept / cancel = instant reset, NO
+    # overshoot animator. The animated release ran while the page
+    # scrolled, drawing the row twice (ghost duplicate text).
+    invoke-static {p1}, Lcom/rrs/dravion/ui/DravionMotion;->resetView(Landroid/view/View;)V
+    goto :done_try
     :release
     const/4 v1, 0x0
     invoke-virtual {p1, v1}, Landroid/view/View;->setPressed(Z)V
@@ -109,7 +134,15 @@
     move-result-object v1
     invoke-virtual {v1, v2}, Landroid/view/ViewPropertyAnimator;->scaleY(F)Landroid/view/ViewPropertyAnimator;
     move-result-object v1
-    const-wide/16 v2, 0x78
+    invoke-virtual {v1, v2}, Landroid/view/ViewPropertyAnimator;->alpha(F)Landroid/view/ViewPropertyAnimator;
+    move-result-object v1
+    const/4 v2, 0x0
+    int-to-float v2, v2
+    invoke-virtual {v1, v2}, Landroid/view/ViewPropertyAnimator;->translationX(F)Landroid/view/ViewPropertyAnimator;
+    move-result-object v1
+    invoke-virtual {v1, v2}, Landroid/view/ViewPropertyAnimator;->translationY(F)Landroid/view/ViewPropertyAnimator;
+    move-result-object v1
+    const-wide/16 v2, 0x64
     invoke-virtual {v1, v2, v3}, Landroid/view/ViewPropertyAnimator;->setDuration(J)Landroid/view/ViewPropertyAnimator;
     move-result-object v1
     new-instance v2, Landroid/view/animation/OvershootInterpolator;

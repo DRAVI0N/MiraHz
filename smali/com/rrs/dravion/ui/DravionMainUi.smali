@@ -17,11 +17,37 @@
 
 .field private final chips:[Landroid/widget/TextView;
 
+.field private dockBg:Lcom/rrs/dravion/ui/DravionDockBg;
+
+.field private dockLayout:Lcom/rrs/dravion/ui/DravionMainUi$DockLayout;
+
+.field private final dockView:Landroid/view/View;
+
 .field private final chipsScroll:Landroid/view/View;
 
 .field private final header:Landroid/view/View;
 
 .field private lastHeaderHeight:I
+
+# Fix162: 0 expanded .. 1 collapsed, tied to App List scroll.
+.field private headerFraction:F
+.field private expandedHeaderHeight:I
+
+# Fix170: every page collapses like the App List, each with
+# its own fraction + expanded height so scroll position and
+# header state survive page switches / back navigation.
+.field private fracCat:F
+.field private fracPerm:F
+.field private fracSettings:F
+.field private expCat:I
+.field private expPerm:I
+.field private expSettings:I
+.field private attachedCat:Z
+.field private attachedPerm:Z
+.field private attachedSettings:Z
+.field private savedAppQuery:Ljava/lang/String;
+.field private savedSettingsQuery:Ljava/lang/String;
+.field private syncingSearch:Z
 
 .field private final navApps:Landroid/widget/LinearLayout;
 
@@ -72,6 +98,10 @@
     const/4 v0, 0x0
 
     iput v0, p0, Lcom/rrs/dravion/ui/DravionMainUi;->page:I
+    const-string v0, ""
+    iput-object v0, p0, Lcom/rrs/dravion/ui/DravionMainUi;->savedAppQuery:Ljava/lang/String;
+    iput-object v0, p0, Lcom/rrs/dravion/ui/DravionMainUi;->savedSettingsQuery:Ljava/lang/String;
+    const/4 v0, 0x0
 
     .line 50
     iput-object p1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
@@ -84,6 +114,11 @@
     move-result-object p1
 
     iput-object p1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->header:Landroid/view/View;
+
+    const-string p1, "dr_dock"
+    invoke-direct {p0, p1}, Lcom/rrs/dravion/ui/DravionMainUi;->find(Ljava/lang/String;)Landroid/view/View;
+    move-result-object p1
+    iput-object p1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->dockView:Landroid/view/View;
 
     .line 52
     const-string p1, "view_pager"
@@ -579,20 +614,49 @@
     iget-object v4, p0, Lcom/rrs/dravion/ui/DravionMainUi;->navSettings:Landroid/widget/LinearLayout;
     :enter_ready
     if-eqz v3, :dock_pop
-    invoke-static {v0, v3, v2}, Lcom/rrs/dravion/ui/DravionMotion;->enter(Landroid/content/Context;Landroid/view/View;I)V
+    invoke-static {v3}, Lcom/rrs/dravion/ui/DravionSmooth;->fadeThrough(Landroid/view/View;)V
     :dock_pop
     if-eqz v4, :done
-    invoke-static {v0, v4}, Lcom/rrs/dravion/ui/DravionMotion;->pop(Landroid/content/Context;Landroid/view/View;)V
+    invoke-static {v4}, Lcom/rrs/dravion/ui/DravionMotion;->resetView(Landroid/view/View;)V
     :done
     return-void
 .end method
 
 .method private applyPage(I)V
-    .registers 9
+    .registers 12
+
+    # Fix220: in-app page (Backup/Diagnostics/Rules/Category) open
+    # ho to onResume applyPage title/search overwrite na kare
+    # (Settings title + search duplicate dikhta tha). Same page =
+    # kuch mat karo; page badla = in-app band karke aage badho.
+    invoke-static {}, Lcom/rrs/dravion/ui/DravionSmooth;->isInAppPageOpen()Z
+    move-result v0
+    if-eqz v0, :fix220_apply_go
+    iget v1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->page:I
+    if-ne v1, p1, :fix220_apply_close
+    return-void
+    :fix220_apply_close
+    iget-object v1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
+    invoke-static {v1}, Lcom/rrs/dravion/ui/DravionSmooth;->closeInAppPageNow(Landroid/app/Activity;)V
+    :fix220_apply_go
 
     .line 450
     iget v0, p0, Lcom/rrs/dravion/ui/DravionMainUi;->page:I
+    # Fix133: v7 = page actually changed. onResume re-applies the
+    # same page; entrance + settings scroll-reset must not replay
+    # then (ghosting / scroll jump on every resume).
+    const/4 v7, 0x0
     if-eq v0, p1, :page_history_done
+    const/4 v7, 0x1
+    # Fix172: leaving App List (page 0) resets pull offset
+    # and list position; no blank gap on return, and the
+    # in-flight load's late result is ignored as stale.
+    if-nez p1, :fix172_reset_pull
+    goto :fix172_pull_done
+    :fix172_reset_pull
+    if-nez v0, :fix172_pull_done
+    invoke-static {}, Lcom/rrs/dravion/ui/DravionPullRefresh;->resetAppPull()V
+    :fix172_pull_done
     const/4 v1, 0x2
     if-lt p1, v1, :page_history_done
     sput v0, Lcom/rrs/dravion/ui/DravionMainUi;->previousContentPage:I
@@ -619,6 +683,9 @@
     const/16 v2, 0x8
     :set_pager_visibility
     invoke-virtual {v1, v2}, Landroid/view/View;->setVisibility(I)V
+    # Fix133: outgoing page transform reset before it hides.
+    if-eqz v2, :pager_visibility_done
+    invoke-static {v1}, Lcom/rrs/dravion/ui/DravionMotion;->resetView(Landroid/view/View;)V
     :pager_visibility_done
 
     iget-object v1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->settingsPage:Landroid/view/View;
@@ -629,6 +696,9 @@
     const/4 v2, 0x0
     :set_settings_visibility
     invoke-virtual {v1, v2}, Landroid/view/View;->setVisibility(I)V
+    # Fix133: outgoing page transform reset before it hides.
+    if-eqz v2, :settings_visibility_done
+    invoke-static {v1}, Lcom/rrs/dravion/ui/DravionMotion;->resetView(Landroid/view/View;)V
     :settings_visibility_done
 
     iget-object v1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->permissionsPage:Landroid/view/View;
@@ -639,6 +709,9 @@
     const/4 v2, 0x0
     :set_permissions_visibility
     invoke-virtual {v1, v2}, Landroid/view/View;->setVisibility(I)V
+    # Fix133: outgoing page transform reset before it hides.
+    if-eqz v2, :permissions_visibility_done
+    invoke-static {v1}, Lcom/rrs/dravion/ui/DravionMotion;->resetView(Landroid/view/View;)V
     :permissions_visibility_done
 
     .line 451
@@ -746,18 +819,62 @@
 
     if-eqz v1, :cond_51
 
-    if-eqz p1, :cond_4d
+    # Fix170: search stays in the header on Settings too, so
+    # it is still visible when the header is collapsed.
+    move v3, v2
+    if-eqz v5, :search_visible
+    const/4 v4, 0x3
+    if-ne v5, v4, :search_vis_apply
+    :search_visible
     move v3, v0
-    goto :goto_4e
-
-    :cond_4d
-    move v3, v2
-
-    :goto_4e
-    if-eqz v6, :search_settings_done
-    move v3, v2
-    :search_settings_done
+    :search_vis_apply
     invoke-virtual {v1, v3}, Landroid/view/View;->setVisibility(I)V
+    # filter button only on App List
+    const-string v1, "dr_filter_frame"
+    invoke-direct {p0, v1}, Lcom/rrs/dravion/ui/DravionMainUi;->find(Ljava/lang/String;)Landroid/view/View;
+    move-result-object v1
+    if-eqz v1, :filter_frame_done
+    move v3, v2
+    if-nez v5, :filter_frame_apply
+    move v3, v0
+    :filter_frame_apply
+    invoke-virtual {v1, v3}, Landroid/view/View;->setVisibility(I)V
+    :filter_frame_done
+    # hint + saved query per page (App List / Settings)
+    iget-object v1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->searchEdit:Landroid/widget/EditText;
+    if-eqz v1, :cond_51
+    const/4 v4, 0x3
+    if-ne v5, v4, :hint_apps
+    iget-object v3, p0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
+    const-string v4, "dr_search_settings_hint"
+    const-string v8, "Search settings"
+    invoke-static {v3, v4, v8}, Lcom/rrs/dravion/ui/DravionUi;->str(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v3
+    goto :hint_apply
+    :hint_apps
+    iget-object v3, p0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
+    const-string v4, "dr_search_apps_hint"
+    const-string v8, "Search apps..."
+    invoke-static {v3, v4, v8}, Lcom/rrs/dravion/ui/DravionUi;->str(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v3
+    :hint_apply
+    invoke-virtual {v1, v3}, Landroid/widget/EditText;->setHint(Ljava/lang/CharSequence;)V
+    if-eqz v7, :cond_51
+    const/4 v4, 0x3
+    if-ne v5, v4, :sync_app_query
+    iget-object v3, p0, Lcom/rrs/dravion/ui/DravionMainUi;->savedSettingsQuery:Ljava/lang/String;
+    goto :sync_query
+    :sync_app_query
+    iget-object v3, p0, Lcom/rrs/dravion/ui/DravionMainUi;->savedAppQuery:Ljava/lang/String;
+    :sync_query
+    const/4 v4, 0x1
+    iput-boolean v4, p0, Lcom/rrs/dravion/ui/DravionMainUi;->syncingSearch:Z
+    invoke-virtual {v1, v3}, Landroid/widget/EditText;->setText(Ljava/lang/CharSequence;)V
+    invoke-virtual {v3}, Ljava/lang/String;->length()I
+    move-result v4
+    invoke-virtual {v1, v4}, Landroid/widget/EditText;->setSelection(I)V
+    const/4 v4, 0x0
+    iput-boolean v4, p0, Lcom/rrs/dravion/ui/DravionMainUi;->syncingSearch:Z
 
     .line 461
     :cond_51
@@ -782,6 +899,9 @@
 
     .line 462
     :cond_5d
+    # Fix122: Service button only on App List page (p1==1 there).
+    iget-object v4, p0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
+    invoke-static {v4, p1}, Lcom/rrs/dravion/ui/DravionSmart;->refreshServiceButton(Landroid/app/Activity;Z)V
     const-string v1, "dr_header_action"
 
     invoke-direct {p0, v1}, Lcom/rrs/dravion/ui/DravionMainUi;->find(Ljava/lang/String;)Landroid/view/View;
@@ -832,23 +952,16 @@
 
     .line 466
     :cond_7d
-    iget v3, p0, Lcom/rrs/dravion/ui/DravionMainUi;->page:I
-    const/4 v4, 0x3
-    if-ne v3, v4, :settings_scroll_done
-    iget-object v1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->settingsPage:Landroid/view/View;
-    if-eqz v1, :settings_scroll_done
-    iget-object v2, p0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
-    const-string v3, "dr_settings_root"
-    invoke-static {v2, v3}, Lcom/rrs/dravion/ui/DravionUi;->id(Landroid/content/Context;Ljava/lang/String;)I
-    move-result v2
-    invoke-virtual {v1, v2}, Landroid/view/View;->findViewById(I)Landroid/view/View;
-    move-result-object v1
-    instance-of v2, v1, Landroid/widget/ScrollView;
-    if-eqz v2, :settings_scroll_done
-    check-cast v1, Landroid/widget/ScrollView;
-    const/4 v2, 0x0
-    invoke-virtual {v1, v2, v2}, Landroid/widget/ScrollView;->scrollTo(II)V
-    :settings_scroll_done
+    # Fix170: keep each page scroll position when going back
+    # (Settings used to reset to the top on every entry).
+
+    # Fix162: collapse fraction survives page switches; only the
+    # App List page collapses. Other pages get full-height rows
+    # back (their visibility is page logic above) and a fully
+    # opaque subtitle.
+    # Fix170: every page applies its own collapse fraction.
+    invoke-direct {p0}, Lcom/rrs/dravion/ui/DravionMainUi;->applyHeaderFraction()V
+    invoke-direct {p0}, Lcom/rrs/dravion/ui/DravionMainUi;->attachScrollWatchers()V
 
     # Fix68: header height changes per page (search/chips GONE on
     # Settings/Permissions/Categories). Re-sync pager top margin to
@@ -865,7 +978,9 @@
     invoke-direct {p0}, Lcom/rrs/dravion/ui/DravionMainUi;->updateDock()V
 
     .line 467
+    if-eqz v7, :entrance_done
     invoke-direct {p0}, Lcom/rrs/dravion/ui/DravionMainUi;->animatePageEntrance()V
+    :entrance_done
 
     .line 468
     return-void
@@ -964,6 +1079,31 @@
 .method private applyQuery(Ljava/lang/String;)V
     .registers 10
 
+    # Fix170: header search routes by page. Settings typing
+    # writes into the (hidden) settings search field, whose
+    # watcher runs the existing settings filter; App List
+    # query is saved separately and restored on return.
+    iget-boolean v0, p0, Lcom/rrs/dravion/ui/DravionMainUi;->syncingSearch:Z
+    if-nez v0, :query_done
+    iget v0, p0, Lcom/rrs/dravion/ui/DravionMainUi;->page:I
+    const/4 v1, 0x3
+    if-ne v0, v1, :app_query
+    iput-object p1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->savedSettingsQuery:Ljava/lang/String;
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
+    if-eqz v0, :query_done
+    const-string v1, "dr_settings_search"
+    invoke-static {v0, v1}, Lcom/rrs/dravion/ui/DravionUi;->id(Landroid/content/Context;Ljava/lang/String;)I
+    move-result v1
+    if-eqz v1, :query_done
+    invoke-virtual {v0, v1}, Landroid/app/Activity;->findViewById(I)Landroid/view/View;
+    move-result-object v0
+    check-cast v0, Landroid/widget/EditText;
+    if-eqz v0, :query_done
+    invoke-virtual {v0, p1}, Landroid/widget/EditText;->setText(Ljava/lang/CharSequence;)V
+    :query_done
+    return-void
+    :app_query
+    iput-object p1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->savedAppQuery:Ljava/lang/String;
     .line 506
     invoke-static {p1}, Lcom/rrs/dravion/ui/DravionAppList;->setQuery(Ljava/lang/String;)V
 
@@ -1116,7 +1256,7 @@
 .end method
 
 .method private bind()V
-    .registers 7
+    .registers 9
 
     .line 155
     iget-object v0, p0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
@@ -1129,6 +1269,8 @@
     if-eqz v1, :settings_bind_done
     invoke-static {v0, v1}, Lcom/rrs/dravion/ui/DravionSettingsUi;->bindPage(Landroid/app/Activity;Landroid/view/View;)V
     :settings_bind_done
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
+    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionSmart;->bindServiceButton(Landroid/app/Activity;)V
 
     iget-object v0, p0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
     if-eqz v0, :permissions_bind_done
@@ -1239,7 +1381,25 @@
     const-string v3, "dr_app_extra_filter"
     invoke-interface {v2, v3, v4}, Landroid/content/SharedPreferences;->getInt(Ljava/lang/String;I)I
     move-result v3
+    # Fix160 migration: legacy 6 = sort A to Z, 7 = sort Z to A
+    # (show was All). Split into show + sort; new sort pref wins
+    # when present.
+    const/4 v5, 0x0
+    const/4 v6, 0x6
+    if-ne v3, v6, :restore_check_za
+    const/4 v3, 0x0
+    goto :restore_filter_set
+    :restore_check_za
+    const/4 v6, 0x7
+    if-ne v3, v6, :restore_filter_set
+    const/4 v3, 0x0
+    const/4 v5, 0x1
+    :restore_filter_set
     invoke-static {v3}, Lcom/rrs/dravion/ui/DravionAppList;->setExtraFilter(I)V
+    const-string v3, "dr_app_sort_filter"
+    invoke-interface {v2, v3, v5}, Landroid/content/SharedPreferences;->getInt(Ljava/lang/String;I)I
+    move-result v3
+    invoke-static {v3}, Lcom/rrs/dravion/ui/DravionAppList;->setSortFilter(I)V
 
     # Fix109: filter button (mode 1) opens filter sheet; header list icon (mode 0) toggles grid/list. Before, both shared one cycle-filter listener.
     if-eqz v0, :cond_5f
@@ -1925,7 +2085,93 @@
     return-void
 .end method
 
+.method static synthetic access$1300(Lcom/rrs/dravion/ui/DravionMainUi;)V
+    .registers 1
+    invoke-direct {p0}, Lcom/rrs/dravion/ui/DravionMainUi;->applyHeaderFraction()V
+    return-void
+.end method
+
+.method static synthetic access$1400(Lcom/rrs/dravion/ui/DravionMainUi;)I
+    .registers 1
+    iget p0, p0, Lcom/rrs/dravion/ui/DravionMainUi;->page:I
+    return p0
+.end method
+
 # Fix109: header list icon toggles grid/list (was cycling filter, same as filter button)
+.method static synthetic access$1500(Lcom/rrs/dravion/ui/DravionMainUi;)V
+    .registers 1
+    invoke-direct {p0}, Lcom/rrs/dravion/ui/DravionMainUi;->attachScrollWatchers()V
+    return-void
+.end method
+
+# Fix170: attach the shared collapse scroll watchers once
+# per page view (Categories grid, Permissions + Settings
+# ScrollViews). Views may not exist until the page is first
+# shown, so this runs on every page switch / resume post.
+.method private attachScrollWatchers()V
+    .registers 8
+    :try_start
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
+    if-eqz v0, :done_try
+    iget-boolean v1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->attachedCat:Z
+    if-nez v1, :cat_done
+    const-string v1, "gridView"
+    invoke-static {v0, v1}, Lcom/rrs/dravion/ui/DravionUi;->id(Landroid/content/Context;Ljava/lang/String;)I
+    move-result v1
+    if-eqz v1, :cat_done
+    invoke-virtual {v0, v1}, Landroid/app/Activity;->findViewById(I)Landroid/view/View;
+    move-result-object v1
+    instance-of v2, v1, Landroid/widget/AbsListView;
+    if-eqz v2, :cat_done
+    check-cast v1, Landroid/widget/AbsListView;
+    new-instance v2, Lcom/rrs/dravion/ui/DravionScrollWatch;
+    const/4 v3, 0x1
+    invoke-direct {v2, v3}, Lcom/rrs/dravion/ui/DravionScrollWatch;-><init>(I)V
+    invoke-virtual {v1, v2}, Landroid/widget/AbsListView;->setOnScrollListener(Landroid/widget/AbsListView$OnScrollListener;)V
+    const/4 v2, 0x1
+    iput-boolean v2, p0, Lcom/rrs/dravion/ui/DravionMainUi;->attachedCat:Z
+    :cat_done
+    iget-boolean v1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->attachedPerm:Z
+    if-nez v1, :perm_done
+    const-string v1, "dr_permissions_root"
+    invoke-static {v0, v1}, Lcom/rrs/dravion/ui/DravionUi;->id(Landroid/content/Context;Ljava/lang/String;)I
+    move-result v1
+    if-eqz v1, :perm_done
+    invoke-virtual {v0, v1}, Landroid/app/Activity;->findViewById(I)Landroid/view/View;
+    move-result-object v1
+    if-eqz v1, :perm_done
+    new-instance v2, Lcom/rrs/dravion/ui/DravionScrollWatch;
+    const/4 v3, 0x2
+    invoke-direct {v2, v3}, Lcom/rrs/dravion/ui/DravionScrollWatch;-><init>(I)V
+    invoke-virtual {v1, v2}, Landroid/view/View;->setOnScrollChangeListener(Landroid/view/View$OnScrollChangeListener;)V
+    const/4 v2, 0x1
+    iput-boolean v2, p0, Lcom/rrs/dravion/ui/DravionMainUi;->attachedPerm:Z
+    :perm_done
+    iget-boolean v1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->attachedSettings:Z
+    if-nez v1, :done_try
+    const-string v1, "dr_settings_root"
+    invoke-static {v0, v1}, Lcom/rrs/dravion/ui/DravionUi;->id(Landroid/content/Context;Ljava/lang/String;)I
+    move-result v1
+    if-eqz v1, :done_try
+    invoke-virtual {v0, v1}, Landroid/app/Activity;->findViewById(I)Landroid/view/View;
+    move-result-object v1
+    if-eqz v1, :done_try
+    new-instance v2, Lcom/rrs/dravion/ui/DravionScrollWatch;
+    const/4 v3, 0x3
+    invoke-direct {v2, v3}, Lcom/rrs/dravion/ui/DravionScrollWatch;-><init>(I)V
+    invoke-virtual {v1, v2}, Landroid/view/View;->setOnScrollChangeListener(Landroid/view/View$OnScrollChangeListener;)V
+    const/4 v2, 0x1
+    iput-boolean v2, p0, Lcom/rrs/dravion/ui/DravionMainUi;->attachedSettings:Z
+    :done_try
+    :try_end
+    .catchall {:try_start .. :try_end} :catch
+    goto :done
+    :catch
+    move-exception v0
+    :done
+    return-void
+.end method
+
 .method private toggleViewMode()V
     .registers 6
     invoke-static {}, Lcom/rrs/dravion/ui/DravionAppList;->getListView()Z
@@ -1946,6 +2192,26 @@
     iget-object v1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
     invoke-static {v1}, Lcom/rrs/dravion/ui/DravionAppList;->applyGridColumns(Landroid/app/Activity;)V
     invoke-direct {p0}, Lcom/rrs/dravion/ui/DravionMainUi;->updateFilterVisuals()V
+    # Fix168: grid/list switch re-applies the header collapse
+    # now and again after layout (posted $2), so the card
+    # height can never drift from its contents.
+    iget v1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->page:I
+    if-nez v1, :toggle_header_done
+    invoke-direct {p0}, Lcom/rrs/dravion/ui/DravionMainUi;->applyHeaderFraction()V
+    iget-object v3, p0, Lcom/rrs/dravion/ui/DravionMainUi;->header:Landroid/view/View;
+    if-eqz v3, :toggle_header_done
+    new-instance v2, Lcom/rrs/dravion/ui/DravionMainUi$2;
+    invoke-direct {v2, p0}, Lcom/rrs/dravion/ui/DravionMainUi$2;-><init>(Lcom/rrs/dravion/ui/DravionMainUi;)V
+    invoke-virtual {v3, v2}, Landroid/view/View;->post(Ljava/lang/Runnable;)Z
+    :toggle_header_done
+    iget-object v1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
+    if-eqz v0, :grid219
+    const-string v2, "List view applied"
+    goto :view_pill219
+    :grid219
+    const-string v2, "Grid view applied"
+    :view_pill219
+    invoke-static {v1, v2}, Lcom/rrs/dravion/ui/DravionUi;->toast(Landroid/content/Context;Ljava/lang/String;)V
     return-void
 .end method
 
@@ -1996,42 +2262,427 @@
     return-void
 .end method
 
-# Fix109: filter button opens shared-sheet filter options (was cycling All/System/Sideloaded)
+# Fix160: filter button opens the chip filter sheet (Show + Sort).
 .method private showFilterSheet()V
+    .registers 2
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
+    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionFilterSheet;->show(Landroid/app/Activity;)V
+    return-void
+.end method
+
+# Fix160: apply Show + Sort together, persist UI prefs only
+# (dr_app_extra_filter show 0..5, dr_app_sort_filter sort 0..2).
+.method public static applyFilterSort(II)V
     .registers 8
-    const/16 v0, 0x8
-    new-array v0, v0, [Ljava/lang/CharSequence;
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionAppList;->setExtraFilter(I)V
+    invoke-static {p1}, Lcom/rrs/dravion/ui/DravionAppList;->setSortFilter(I)V
+    sget-object v0, Lcom/rrs/dravion/ui/DravionMainUi;->current:Lcom/rrs/dravion/ui/DravionMainUi;
+    if-eqz v0, :done
+    iget-object v1, v0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
+    if-eqz v1, :visuals
+    invoke-static {v1}, Lcom/rrs/dravion/ui/DravionUi;->prefs(Landroid/content/Context;)Landroid/content/SharedPreferences;
+    move-result-object v1
+    invoke-interface {v1}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+    move-result-object v1
+    const-string v2, "dr_app_extra_filter"
+    invoke-interface {v1, v2, p0}, Landroid/content/SharedPreferences$Editor;->putInt(Ljava/lang/String;I)Landroid/content/SharedPreferences$Editor;
+    move-result-object v1
+    const-string v2, "dr_app_sort_filter"
+    invoke-interface {v1, v2, p1}, Landroid/content/SharedPreferences$Editor;->putInt(Ljava/lang/String;I)Landroid/content/SharedPreferences$Editor;
+    move-result-object v1
+    invoke-interface {v1}, Landroid/content/SharedPreferences$Editor;->commit()Z
+    :visuals
+    invoke-direct {v0}, Lcom/rrs/dravion/ui/DravionMainUi;->updateFilterVisuals()V
+    :done
+    return-void
+.end method
+
+# Fix170: collapsible header height per page. App List
+# collapses chips + Service (120dp); other pages collapse
+# the subtitle (20dp) and keep title + page icon (Settings
+# also keeps its search field in the header).
+.method public static collapsibleDp(I)I
+    .registers 2
+    if-nez p0, :other
+    const/16 p0, 0x78
+    return p0
+    :other
+    const/16 p0, 0x14
+    return p0
+.end method
+
+.method public static headerExpanded()Z
+    .registers 3
+    sget-object v0, Lcom/rrs/dravion/ui/DravionMainUi;->current:Lcom/rrs/dravion/ui/DravionMainUi;
     const/4 v1, 0x0
-    const-string v2, "All apps (clear filter, Sort A to Z)"
-    aput-object v2, v0, v1
+    if-eqz v0, :done
+    iget v0, v0, Lcom/rrs/dravion/ui/DravionMainUi;->page:I
+    if-nez v0, :done
+    sget-object v0, Lcom/rrs/dravion/ui/DravionMainUi;->current:Lcom/rrs/dravion/ui/DravionMainUi;
+    iget v0, v0, Lcom/rrs/dravion/ui/DravionMainUi;->headerFraction:F
+    int-to-float v1, v1
+    cmpl-float v2, v0, v1
+    const/4 v1, 0x0
+    if-nez v2, :done
     const/4 v1, 0x1
-    const-string v2, "Configured only"
-    aput-object v2, v0, v1
-    const/4 v1, 0x2
-    const-string v2, "Auto only (not configured)"
-    aput-object v2, v0, v1
-    const/4 v1, 0x3
-    const-string v2, "60 Hz"
-    aput-object v2, v0, v1
-    const/4 v1, 0x4
-    const-string v2, "90 Hz"
-    aput-object v2, v0, v1
-    const/4 v1, 0x5
-    const-string v2, "120 Hz"
-    aput-object v2, v0, v1
-    const/4 v1, 0x6
-    const-string v2, "Sort A to Z (default)"
-    aput-object v2, v0, v1
-    const/4 v1, 0x7
-    const-string v2, "Sort Z to A"
-    aput-object v2, v0, v1
-    new-instance v3, Lcom/rrs/dravion/ui/DravionMainUi$15;
-    invoke-direct {v3, p0}, Lcom/rrs/dravion/ui/DravionMainUi$15;-><init>(Lcom/rrs/dravion/ui/DravionMainUi;)V
-    iget-object v1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
-    const-string v2, "Filter apps"
-    invoke-static {}, Lcom/rrs/dravion/ui/DravionAppList;->getExtraFilter()I
+    :done
+    return v1
+.end method
+
+.method private fractionFor(I)F
+    .registers 3
+    if-nez p1, :check_cat
+    iget p1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->headerFraction:F
+    return p1
+    :check_cat
+    const/4 v0, 0x1
+    if-ne p1, v0, :check_perm
+    iget p1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->fracCat:F
+    return p1
+    :check_perm
+    const/4 v0, 0x2
+    if-ne p1, v0, :settings
+    iget p1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->fracPerm:F
+    return p1
+    :settings
+    iget p1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->fracSettings:F
+    return p1
+.end method
+
+.method private setFraction(IF)V
+    .registers 4
+    if-nez p1, :check_cat
+    iput p2, p0, Lcom/rrs/dravion/ui/DravionMainUi;->headerFraction:F
+    return-void
+    :check_cat
+    const/4 v0, 0x1
+    if-ne p1, v0, :check_perm
+    iput p2, p0, Lcom/rrs/dravion/ui/DravionMainUi;->fracCat:F
+    return-void
+    :check_perm
+    const/4 v0, 0x2
+    if-ne p1, v0, :settings
+    iput p2, p0, Lcom/rrs/dravion/ui/DravionMainUi;->fracPerm:F
+    return-void
+    :settings
+    iput p2, p0, Lcom/rrs/dravion/ui/DravionMainUi;->fracSettings:F
+    return-void
+.end method
+
+.method private expandedFor(I)I
+    .registers 3
+    if-nez p1, :check_cat
+    iget p1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->expandedHeaderHeight:I
+    return p1
+    :check_cat
+    const/4 v0, 0x1
+    if-ne p1, v0, :check_perm
+    iget p1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->expCat:I
+    return p1
+    :check_perm
+    const/4 v0, 0x2
+    if-ne p1, v0, :settings
+    iget p1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->expPerm:I
+    return p1
+    :settings
+    iget p1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->expSettings:I
+    return p1
+.end method
+
+.method private setExpanded(II)V
+    .registers 4
+    if-nez p1, :check_cat
+    iput p2, p0, Lcom/rrs/dravion/ui/DravionMainUi;->expandedHeaderHeight:I
+    return-void
+    :check_cat
+    const/4 v0, 0x1
+    if-ne p1, v0, :check_perm
+    iput p2, p0, Lcom/rrs/dravion/ui/DravionMainUi;->expCat:I
+    return-void
+    :check_perm
+    const/4 v0, 0x2
+    if-ne p1, v0, :settings
+    iput p2, p0, Lcom/rrs/dravion/ui/DravionMainUi;->expPerm:I
+    return-void
+    :settings
+    iput p2, p0, Lcom/rrs/dravion/ui/DravionMainUi;->expSettings:I
+    return-void
+.end method
+
+# Fix170: shared scroll offset -> collapse fraction for any
+# page (App List delegates here too).
+.method public static onPageScrollOffset(II)V
+    .registers 10
+    sget-object v0, Lcom/rrs/dravion/ui/DravionMainUi;->current:Lcom/rrs/dravion/ui/DravionMainUi;
+    if-eqz v0, :done
+    iget v1, v0, Lcom/rrs/dravion/ui/DravionMainUi;->page:I
+    if-ne v1, p0, :done
+    iget-object v5, v0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
+    if-eqz v5, :done
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionMainUi;->collapsibleDp(I)I
+    move-result v1
+    invoke-static {v5, v1}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    move-result v1
+    if-lez v1, :done
+    int-to-float v2, p1
+    int-to-float v7, v1
+    div-float/2addr v2, v7
+    const/4 v7, 0x0
+    int-to-float v7, v7
+    cmpl-float v6, v2, v7
+    if-gez v6, :clamp_high
+    move v2, v7
+    :clamp_high
+    const/high16 v7, 0x3f800000
+    cmpl-float v6, v2, v7
+    if-lez v6, :clamp_done
+    move v2, v7
+    :clamp_done
+    invoke-direct {v0, p0}, Lcom/rrs/dravion/ui/DravionMainUi;->fractionFor(I)F
+    move-result v3
+    sub-float v4, v2, v3
+    invoke-static {v4}, Ljava/lang/Math;->abs(F)F
     move-result v4
-    invoke-static {v1, v2, v0, v4, v3}, Lcom/rrs/dravion/ui/DravionRatePicker;->show(Landroid/app/Activity;Ljava/lang/String;[Ljava/lang/CharSequence;ILandroid/content/DialogInterface$OnClickListener;)V
+    const v7, 0x3a83126f
+    cmpl-float v6, v4, v7
+    if-ltz v6, :done
+    invoke-direct {v0, p0, v2}, Lcom/rrs/dravion/ui/DravionMainUi;->setFraction(IF)V
+    invoke-direct {v0}, Lcom/rrs/dravion/ui/DravionMainUi;->applyHeaderFraction()V
+    :done
+    return-void
+.end method
+
+# Fix162: App List scroll offset (px) -> header fraction over
+# the collapsible height (chips 56dp + Service 64dp = 120dp),
+# so the header bottom tracks the finger 1:1 and the gap to
+# the first row stays constant until fully collapsed.
+.method public static onAppListScrollOffset(I)V
+    .registers 3
+    const/4 v0, 0x0
+    invoke-static {v0, p0}, Lcom/rrs/dravion/ui/DravionMainUi;->onPageScrollOffset(II)V
+    return-void
+.end method
+
+# Fix162: header measured (global layout / posted sync). On the
+# App List page at the top this is the expanded height: fix the
+# grid top padding from it. Pager margin sync goes through
+# setPagerMargins, which keeps the App List pager at top 0.
+.method public static onHeaderMeasured(I)V
+    .registers 12
+    if-lez p0, :done
+    sget-object v0, Lcom/rrs/dravion/ui/DravionMainUi;->current:Lcom/rrs/dravion/ui/DravionMainUi;
+    if-eqz v0, :done
+    iput p0, v0, Lcom/rrs/dravion/ui/DravionMainUi;->lastHeaderHeight:I
+    iget-object v3, v0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
+    if-eqz v3, :done
+    iget v1, v0, Lcom/rrs/dravion/ui/DravionMainUi;->page:I
+    # Fix170: capture this page's expanded height at the top,
+    # then fix its content top padding from it (expanded +
+    # 32dp, same spacing as the App List) so collapsing the
+    # header never resizes the scrolling content.
+    invoke-direct {v0, v1}, Lcom/rrs/dravion/ui/DravionMainUi;->fractionFor(I)F
+    move-result v2
+    const/4 v4, 0x0
+    int-to-float v4, v4
+    cmpl-float v6, v2, v4
+    if-nez v6, :padding
+    invoke-direct {v0, v1, p0}, Lcom/rrs/dravion/ui/DravionMainUi;->setExpanded(II)V
+    :padding
+    invoke-direct {v0, v1}, Lcom/rrs/dravion/ui/DravionMainUi;->expandedFor(I)I
+    move-result v2
+    if-gtz v2, :expanded_ready
+    move v2, p0
+    :expanded_ready
+    const/16 v4, 0x20
+    invoke-static {v3, v4}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    move-result v4
+    add-int v4, v2, v4
+    if-nez v1, :check_cat_pad
+    invoke-static {v4}, Lcom/rrs/dravion/ui/DravionAppList;->setTopPaddingPx(I)V
+    goto :margins
+    :check_cat_pad
+    const/4 v5, 0x1
+    if-ne v1, v5, :check_perm_pad
+    const-string v5, "gridView"
+    goto :pad_view
+    :check_perm_pad
+    const/4 v5, 0x2
+    if-ne v1, v5, :settings_pad
+    const-string v5, "dr_permissions_root"
+    goto :pad_view
+    :settings_pad
+    const-string v5, "dr_settings_root"
+    :pad_view
+    invoke-static {v3, v5}, Lcom/rrs/dravion/ui/DravionUi;->id(Landroid/content/Context;Ljava/lang/String;)I
+    move-result v5
+    if-eqz v5, :margins
+    invoke-virtual {v3, v5}, Landroid/app/Activity;->findViewById(I)Landroid/view/View;
+    move-result-object v5
+    if-eqz v5, :margins
+    invoke-virtual {v5}, Landroid/view/View;->getPaddingTop()I
+    move-result v6
+    if-eq v6, v4, :margins
+    invoke-virtual {v5}, Landroid/view/View;->getPaddingLeft()I
+    move-result v6
+    invoke-virtual {v5}, Landroid/view/View;->getPaddingRight()I
+    move-result v7
+    invoke-virtual {v5}, Landroid/view/View;->getPaddingBottom()I
+    move-result v8
+    invoke-virtual {v5, v6, v4, v7, v8}, Landroid/view/View;->setPadding(IIII)V
+    :margins
+    const/16 v4, 0x14
+    invoke-static {v3, v4}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    move-result v4
+    add-int v5, p0, v4
+    const/16 v4, 0x60
+    invoke-static {v3, v4}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    move-result v6
+    invoke-direct {v0, v5, v6}, Lcom/rrs/dravion/ui/DravionMainUi;->setPagerMargins(II)V
+    :done
+    return-void
+.end method
+
+.method private applyHeaderFraction()V
+    .registers 5
+    iget v1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->page:I
+    invoke-direct {p0, v1}, Lcom/rrs/dravion/ui/DravionMainUi;->fractionFor(I)F
+    move-result v1
+    const/4 v2, 0x1
+    invoke-direct {p0, v1, v2}, Lcom/rrs/dravion/ui/DravionMainUi;->applyHeaderRows(FZ)V
+    return-void
+.end method
+
+.method private resetHeaderRows()V
+    .registers 4
+    const/4 v1, 0x0
+    int-to-float v1, v1
+    const/4 v2, 0x0
+    invoke-direct {p0, v1, v2}, Lcom/rrs/dravion/ui/DravionMainUi;->applyHeaderRows(FZ)V
+    return-void
+.end method
+
+# Shrink only the header: chips + Service row heights/margins
+# and alpha scale with (1 - fraction); title/search rows never
+# move. Visibility toggles only at fraction 1 where the rows
+# are already 0 height, and the list never resizes (pager top
+# margin fixed 0 on App List, grid top padding fixed), so
+# there is no snap, blank gap or list jump while scrolling.
+.method private applyHeaderRows(FZ)V
+    .registers 16
+    const/high16 v0, 0x3f800000
+    sub-float/2addr v0, p1
+    const/high16 v7, 0x3f800000
+    cmpl-float v8, p1, v7
+    if-ltz v8, :vis_visible
+    const/16 v1, 0x8
+    goto :vis_ready
+    :vis_visible
+    const/4 v1, 0x0
+    :vis_ready
+    iget-object v6, p0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
+    if-eqz v6, :done
+    # Fix168: ONE collapse fraction sets BOTH the header card
+    # height and its contents (chips/Service/subtitle below).
+    # Before, the card was wrap_content while row heights,
+    # visibility and alpha were set in three places across page
+    # switches (applyPage visibility, refreshServiceButton,
+    # resetHeaderRows full heights on other pages), so after
+    # App List -> Settings -> App List the contents could be
+    # collapsed inside a card still measured at expanded
+    # height, covering the apps (empty header box). Now, on
+    # the App List page with fraction > 0 the card height is
+    # explicit: expandedHeight - fraction * 120dp collapsible,
+    # the same 120dp the rows below shrink by. At fraction 0
+    # and on other pages the card wraps its (full) contents.
+    # Fix170: shared DravionHeaderCollapse sets card height +
+    # subtitle from the one fraction (expandedHeaderHeight on
+    # the App List, per-page expanded height elsewhere).
+    iget v3, p0, Lcom/rrs/dravion/ui/DravionMainUi;->page:I
+    invoke-direct {p0, v3}, Lcom/rrs/dravion/ui/DravionMainUi;->expandedFor(I)I
+    move-result v3
+    iget v4, p0, Lcom/rrs/dravion/ui/DravionMainUi;->expandedHeaderHeight:I
+    if-nez v3, :expanded_ready
+    move v3, v4
+    :expanded_ready
+    if-gtz v3, :expanded_ok
+    const/16 v3, 0x100
+    invoke-static {v6, v3}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    move-result v3
+    :expanded_ok
+    iget-object v7, p0, Lcom/rrs/dravion/ui/DravionMainUi;->header:Landroid/view/View;
+    iget-object v8, p0, Lcom/rrs/dravion/ui/DravionMainUi;->subTitle:Landroid/widget/TextView;
+    iget v5, p0, Lcom/rrs/dravion/ui/DravionMainUi;->page:I
+    invoke-static {v5}, Lcom/rrs/dravion/ui/DravionMainUi;->collapsibleDp(I)I
+    move-result v11
+    move v9, p1
+    if-nez p2, :collapse_apply
+    const/4 v9, 0x0
+    int-to-float v9, v9
+    :collapse_apply
+    move v10, v3
+    invoke-static/range {v6 .. v11}, Lcom/rrs/dravion/ui/DravionHeaderCollapse;->apply(Landroid/content/Context;Landroid/view/View;Landroid/widget/TextView;FII)V
+    iget v2, p0, Lcom/rrs/dravion/ui/DravionMainUi;->page:I
+    if-nez v2, :done
+    iget-object v2, p0, Lcom/rrs/dravion/ui/DravionMainUi;->chipsScroll:Landroid/view/View;
+    if-eqz v2, :chips_done
+    invoke-virtual {v2}, Landroid/view/View;->getLayoutParams()Landroid/view/ViewGroup$LayoutParams;
+    move-result-object v5
+    instance-of v8, v5, Landroid/view/ViewGroup$MarginLayoutParams;
+    if-eqz v8, :chips_alpha
+    check-cast v5, Landroid/view/ViewGroup$MarginLayoutParams;
+    const/16 v3, 0x30
+    invoke-static {v6, v3}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    move-result v3
+    int-to-float v7, v3
+    mul-float/2addr v7, v0
+    invoke-static {v7}, Ljava/lang/Math;->round(F)I
+    move-result v3
+    iput v3, v5, Landroid/view/ViewGroup$LayoutParams;->height:I
+    const/16 v4, 0x8
+    invoke-static {v6, v4}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    move-result v4
+    int-to-float v7, v4
+    mul-float/2addr v7, v0
+    invoke-static {v7}, Ljava/lang/Math;->round(F)I
+    move-result v4
+    iput v4, v5, Landroid/view/ViewGroup$MarginLayoutParams;->topMargin:I
+    invoke-virtual {v2, v5}, Landroid/view/View;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
+    :chips_alpha
+    invoke-virtual {v2, v0}, Landroid/view/View;->setAlpha(F)V
+    if-eqz p2, :chips_done
+    invoke-virtual {v2, v1}, Landroid/view/View;->setVisibility(I)V
+    :chips_done
+    const-string v2, "dr_service_button"
+    invoke-direct {p0, v2}, Lcom/rrs/dravion/ui/DravionMainUi;->find(Ljava/lang/String;)Landroid/view/View;
+    move-result-object v2
+    if-eqz v2, :done
+    invoke-virtual {v2}, Landroid/view/View;->getLayoutParams()Landroid/view/ViewGroup$LayoutParams;
+    move-result-object v5
+    instance-of v8, v5, Landroid/view/ViewGroup$MarginLayoutParams;
+    if-eqz v8, :service_alpha
+    check-cast v5, Landroid/view/ViewGroup$MarginLayoutParams;
+    const/16 v3, 0x38
+    invoke-static {v6, v3}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    move-result v3
+    int-to-float v7, v3
+    mul-float/2addr v7, v0
+    invoke-static {v7}, Ljava/lang/Math;->round(F)I
+    move-result v3
+    iput v3, v5, Landroid/view/ViewGroup$LayoutParams;->height:I
+    const/16 v4, 0x8
+    invoke-static {v6, v4}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    move-result v4
+    int-to-float v7, v4
+    mul-float/2addr v7, v0
+    invoke-static {v7}, Ljava/lang/Math;->round(F)I
+    move-result v4
+    iput v4, v5, Landroid/view/ViewGroup$MarginLayoutParams;->topMargin:I
+    invoke-virtual {v2, v5}, Landroid/view/View;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
+    :service_alpha
+    invoke-virtual {v2, v0}, Landroid/view/View;->setAlpha(F)V
+    if-eqz p2, :done
+    invoke-virtual {v2, v1}, Landroid/view/View;->setVisibility(I)V
+    :done
     return-void
 .end method
 
@@ -2050,6 +2701,15 @@
 
 .method private setPage(I)V
     .registers 10
+
+    # Fix220: dock tap pe in-app page band (same tab tap bhi),
+    # warna Backup ke upar Settings title duplicate aata tha.
+    invoke-static {}, Lcom/rrs/dravion/ui/DravionSmooth;->isInAppPageOpen()Z
+    move-result v0
+    if-eqz v0, :fix220_setpage_go
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
+    invoke-static {v0}, Lcom/rrs/dravion/ui/DravionSmooth;->closeInAppPageNow(Landroid/app/Activity;)V
+    :fix220_setpage_go
 
     # Dismiss the search keyboard whenever navigation changes pages.
     iget-object v0, p0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
@@ -2111,6 +2771,13 @@
     :try_start_0
     move v2, p1
     move v3, p2
+    # Fix162: App List pager top margin stays 0; the grid top
+    # padding carries the expanded header height instead, so
+    # collapsing the header never resizes the list.
+    # Fix170: every page scrolls under the floating header
+    # like the App List; content top padding carries the
+    # expanded header height, margins stay 0.
+    const/4 v2, 0x0
     iget-object v0, p0, Lcom/rrs/dravion/ui/DravionMainUi;->pager:Landroid/view/View;
     if-eqz v0, :settings_margin
     invoke-virtual {v0}, Landroid/view/View;->getLayoutParams()Landroid/view/ViewGroup$LayoutParams;
@@ -2118,6 +2785,13 @@
     instance-of v1, v0, Landroid/view/ViewGroup$MarginLayoutParams;
     if-eqz v1, :settings_margin
     check-cast v0, Landroid/view/ViewGroup$MarginLayoutParams;
+    # Fix162: skip when unchanged (header height changes every
+    # scroll frame while collapsing; relayout must not follow).
+    iget v1, v0, Landroid/view/ViewGroup$MarginLayoutParams;->topMargin:I
+    if-ne v1, v2, :fix162_pager_set
+    iget v1, v0, Landroid/view/ViewGroup$MarginLayoutParams;->bottomMargin:I
+    if-eq v1, v3, :margin_done
+    :fix162_pager_set
     iput v2, v0, Landroid/view/ViewGroup$MarginLayoutParams;->topMargin:I
     iput v3, v0, Landroid/view/ViewGroup$MarginLayoutParams;->bottomMargin:I
     iget-object v1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->pager:Landroid/view/View;
@@ -2207,63 +2881,14 @@
 
     move-result-object v2
 
-    if-eqz p2, :unselected_bg
-
-    iget-object v3, p0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
-
-    new-instance v4, Landroid/graphics/drawable/GradientDrawable;
-
-    invoke-direct {v4}, Landroid/graphics/drawable/GradientDrawable;-><init>()V
-
-    const/4 v5, 0x0
-
-    invoke-virtual {v4, v5}, Landroid/graphics/drawable/GradientDrawable;->setShape(I)V
-
-    const/16 v5, 0x64
-
-    invoke-static {v3, v5}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
-
-    move-result v5
-
-    int-to-float v5, v5
-
-    invoke-virtual {v4, v5}, Landroid/graphics/drawable/GradientDrawable;->setCornerRadius(F)V
-
-    invoke-static {v3}, Lcom/rrs/dravion/ui/DravionAccent;->primary(Landroid/content/Context;)I
-
-    move-result v5
-
-    invoke-virtual {v4, v5}, Landroid/graphics/drawable/GradientDrawable;->setColor(I)V
-
-    const/4 v5, 0x1
-
-    invoke-static {v3, v5}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
-
-    move-result v5
-
-    const/4 v6, 0x0
-    invoke-virtual {v4, v5, v6}, Landroid/graphics/drawable/GradientDrawable;->setStroke(II)V
-
-    invoke-virtual {p1, v4}, Landroid/widget/LinearLayout;->setBackground(Landroid/graphics/drawable/Drawable;)V
-
-    goto :bg_done
-
-    :unselected_bg
+    # Fix136: big filled pill removed; DravionDockBg draws small
+    # top pill + glow. Nav item background stays transparent.
     const/4 v3, 0x0
-
     invoke-virtual {p1, v3}, Landroid/widget/LinearLayout;->setBackgroundResource(I)V
 
     :bg_done
-    if-eqz p2, :label_gone
-
+    # Fix160: label under every dock icon, selected or not.
     const/4 v3, 0x0
-
-    goto :label_vis
-
-    :label_gone
-    const/16 v3, 0x8
-
-    :label_vis
     invoke-virtual {v2, v3}, Landroid/view/View;->setVisibility(I)V
 
     # Fix65 bug hunt: dock item accessible name even when label GONE
@@ -2278,30 +2903,15 @@
     iget-object v3, p0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
 
     if-eqz p2, :unselected_fg
-
-    const-string v4, "colorOnPrimary"
-
-    const/4 v5, 0x0
-
-    const/4 v6, -0x1
-
-    invoke-static {v3, v4, v5, v6}, Lcom/rrs/dravion/ui/DravionUi;->colorAttr(Landroid/content/Context;Ljava/lang/String;II)I
-
+    invoke-static {v3}, Lcom/rrs/dravion/ui/DravionAccent;->primary(Landroid/content/Context;)I
     move-result v3
-
     goto :have_fg
-
     :unselected_fg
-    const-string v4, "colorOnBackground"
-
+    const-string v4, "drMuted"
     const/4 v5, 0x0
-
-    const v6, -0xe4e0ea
-
+    const v6, -0x6b6b6b
     invoke-static {v3, v4, v5, v6}, Lcom/rrs/dravion/ui/DravionUi;->colorAttr(Landroid/content/Context;Ljava/lang/String;II)I
-
     move-result v3
-
     :have_fg
     instance-of v4, v1, Landroid/widget/ImageView;
 
@@ -2335,8 +2945,68 @@
     return-void
 .end method
 
+.method private navTabCentre(Landroid/widget/LinearLayout;)F
+    .registers 6
+    # Fix139: TAB exact centre (dock-relative px). Tabs are equal
+    # weight with gravity=center, so tab centre == icon+label
+    # content centre in selected state and stays identical when
+    # label is GONE: pill+glow centred on the tab (user: Fix138
+    # icon-centre looked off-centre), slide centre-to-centre with
+    # no jump, locale/font/rotation safe (measured each layout).
+    const/high16 v0, -0x800000
+    if-eqz p1, :centre_ret
+    invoke-virtual {p1}, Landroid/view/View;->getWidth()I
+    move-result v1
+    if-lez v1, :centre_ret
+    invoke-virtual {p1}, Landroid/view/View;->getLeft()I
+    move-result v0
+    int-to-float v0, v0
+    int-to-float v1, v1
+    const/high16 v2, 0x40000000
+    div-float/2addr v1, v2
+    add-float/2addr v0, v1
+    :centre_ret
+    return v0
+.end method
+
+.method public measureDockCentres()V
+    .registers 6
+    :try_measure_start
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionMainUi;->dockBg:Lcom/rrs/dravion/ui/DravionDockBg;
+    if-eqz v0, :measure_done
+    iget-object v1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->navHome:Landroid/widget/LinearLayout;
+    invoke-direct {p0, v1}, Lcom/rrs/dravion/ui/DravionMainUi;->navTabCentre(Landroid/widget/LinearLayout;)F
+    move-result v1
+    iget-object v2, p0, Lcom/rrs/dravion/ui/DravionMainUi;->navApps:Landroid/widget/LinearLayout;
+    invoke-direct {p0, v2}, Lcom/rrs/dravion/ui/DravionMainUi;->navTabCentre(Landroid/widget/LinearLayout;)F
+    move-result v2
+    iget-object v3, p0, Lcom/rrs/dravion/ui/DravionMainUi;->navSettings:Landroid/widget/LinearLayout;
+    invoke-direct {p0, v3}, Lcom/rrs/dravion/ui/DravionMainUi;->navTabCentre(Landroid/widget/LinearLayout;)F
+    move-result v3
+    const/4 v4, 0x0
+    int-to-float v4, v4
+    cmpl-float v4, v1, v4
+    if-lez v4, :measure_done
+    const/4 v4, 0x0
+    int-to-float v4, v4
+    cmpl-float v4, v2, v4
+    if-lez v4, :measure_done
+    const/4 v4, 0x0
+    int-to-float v4, v4
+    cmpl-float v4, v3, v4
+    if-lez v4, :measure_done
+    invoke-virtual {v0, v1, v2, v3}, Lcom/rrs/dravion/ui/DravionDockBg;->setCentres(FFF)V
+    :measure_done
+    :try_measure_end
+    .catchall {:try_measure_start .. :try_measure_end} :measure_catch
+    return-void
+    :measure_catch
+    move-exception v0
+    return-void
+.end method
+
 .method private updateDock()V
-    .registers 5
+    .registers 9
 
     .line 471
     iget-object v0, p0, Lcom/rrs/dravion/ui/DravionMainUi;->navHome:Landroid/widget/LinearLayout;
@@ -2369,6 +3039,111 @@
     :settings_unselected
     invoke-direct {p0, v0, v2}, Lcom/rrs/dravion/ui/DravionMainUi;->styleNav(Landroid/widget/LinearLayout;Z)V
 
+    # Fix136: install/refresh dock glow+pill background
+    :try_dock_start
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionMainUi;->dockView:Landroid/view/View;
+    if-eqz v0, :dock_bg_done
+    iget-object v1, p0, Lcom/rrs/dravion/ui/DravionMainUi;->activity:Landroid/app/Activity;
+    const-string v2, "drDock"
+    const/4 v3, 0x0
+    const v4, -0x1a1a1a
+    invoke-static {v1, v2, v3, v4}, Lcom/rrs/dravion/ui/DravionUi;->colorAttr(Landroid/content/Context;Ljava/lang/String;II)I
+    move-result v2
+    invoke-static {v1}, Lcom/rrs/dravion/ui/DravionAccent;->primary(Landroid/content/Context;)I
+    move-result v3
+    # Fix142: dock + header surface from the accent itself, not the
+    # raw drDock attr. AMOLED overlay made it neutral #101010 and
+    # custom accent kept the greenish base; DockBg is a custom
+    # drawable the retint walk never recolours. Blend primary over
+    # a neutral base: Light pale tint, Dark dark tint, AMOLED
+    # near-black tint. Preset/custom/Dynamic all via primary().
+    invoke-static {v1}, Lcom/rrs/dravion/ui/DravionUi;->amoledActive(Landroid/content/Context;)Z
+    move-result v2
+    if-eqz v2, :dock_not_amoled
+    const v2, -0x1000000
+    const v4, 0x3e0f5c29
+    invoke-static {v3, v2, v4}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v2
+    goto :dock_surface_ready
+    :dock_not_amoled
+    invoke-static {v1}, Lcom/rrs/dravion/ui/DravionUi;->effectiveDark(Landroid/content/Context;)Z
+    move-result v2
+    if-eqz v2, :dock_light
+    const v2, -0xf0f0f0
+    const v4, 0x3e75c28f
+    invoke-static {v3, v2, v4}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v2
+    goto :dock_surface_ready
+    :dock_light
+    const/4 v2, -0x1
+    const v4, 0x3e051eb8
+    invoke-static {v3, v2, v4}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v2
+    :dock_surface_ready
+    iget-object v4, p0, Lcom/rrs/dravion/ui/DravionMainUi;->dockBg:Lcom/rrs/dravion/ui/DravionDockBg;
+    if-nez v4, :dock_bg_have
+    new-instance v4, Lcom/rrs/dravion/ui/DravionDockBg;
+    invoke-direct {v4, v1, v2, v3}, Lcom/rrs/dravion/ui/DravionDockBg;-><init>(Landroid/content/Context;II)V
+    iput-object v4, p0, Lcom/rrs/dravion/ui/DravionMainUi;->dockBg:Lcom/rrs/dravion/ui/DravionDockBg;
+    invoke-virtual {v0, v4}, Landroid/view/View;->setBackground(Landroid/graphics/drawable/Drawable;)V
+    goto :dock_bg_colors_done
+    :dock_bg_have
+    invoke-virtual {v4, v2, v3}, Lcom/rrs/dravion/ui/DravionDockBg;->setColors(II)V
+    :dock_bg_colors_done
+    invoke-static {v1}, Lcom/rrs/dravion/ui/DravionUi;->effectiveDark(Landroid/content/Context;)Z
+    move-result v7
+    invoke-virtual {v4, v7}, Lcom/rrs/dravion/ui/DravionDockBg;->setDark(Z)V
+    # Fix142: header card same accent-blended surface as dock.
+    const-string v7, "dr_header"
+    invoke-static {v1, v7}, Lcom/rrs/dravion/ui/DravionUi;->id(Landroid/content/Context;Ljava/lang/String;)I
+    move-result v7
+    if-eqz v7, :header_surface_done
+    invoke-virtual {v1, v7}, Landroid/app/Activity;->findViewById(I)Landroid/view/View;
+    move-result-object v7
+    if-eqz v7, :header_surface_done
+    new-instance v4, Landroid/graphics/drawable/GradientDrawable;
+    invoke-direct {v4}, Landroid/graphics/drawable/GradientDrawable;-><init>()V
+    const/4 v3, 0x0
+    invoke-virtual {v4, v3}, Landroid/graphics/drawable/GradientDrawable;->setShape(I)V
+    invoke-virtual {v4, v2}, Landroid/graphics/drawable/GradientDrawable;->setColor(I)V
+    const/16 v3, 0x24
+    invoke-static {v1, v3}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    move-result v3
+    int-to-float v3, v3
+    invoke-virtual {v4, v3}, Landroid/graphics/drawable/GradientDrawable;->setCornerRadius(F)V
+    invoke-virtual {v7, v4}, Landroid/view/View;->setBackground(Landroid/graphics/drawable/Drawable;)V
+    :header_surface_done
+    iget v2, p0, Lcom/rrs/dravion/ui/DravionMainUi;->page:I
+    const/4 v3, 0x2
+    if-lt v2, v3, :dock_index_ok
+    const/4 v2, 0x2
+    :dock_index_ok
+    # Fix137: never clip dock to outline (glow spill + top pill)
+    const/4 v3, 0x0
+    invoke-virtual {v0, v3}, Landroid/view/View;->setClipToOutline(Z)V
+    const-wide/16 v5, 0xc8
+    iget-object v4, p0, Lcom/rrs/dravion/ui/DravionMainUi;->dockBg:Lcom/rrs/dravion/ui/DravionDockBg;
+    invoke-virtual {v4, v2, v5, v6}, Lcom/rrs/dravion/ui/DravionDockBg;->setSelected(IJ)V
+    # Fix138: measured icon centres (label widths differ per tab /
+    # locale / font scale; fixed offset was wrong). Sync measure if
+    # already laid out, post for after this layout pass, and a
+    # layout-change listener for first layout / rotation / resize.
+    invoke-virtual {p0}, Lcom/rrs/dravion/ui/DravionMainUi;->measureDockCentres()V
+    iget-object v7, p0, Lcom/rrs/dravion/ui/DravionMainUi;->dockLayout:Lcom/rrs/dravion/ui/DravionMainUi$DockLayout;
+    if-nez v7, :dock_hook_have
+    new-instance v7, Lcom/rrs/dravion/ui/DravionMainUi$DockLayout;
+    invoke-direct {v7, p0}, Lcom/rrs/dravion/ui/DravionMainUi$DockLayout;-><init>(Lcom/rrs/dravion/ui/DravionMainUi;)V
+    iput-object v7, p0, Lcom/rrs/dravion/ui/DravionMainUi;->dockLayout:Lcom/rrs/dravion/ui/DravionMainUi$DockLayout;
+    invoke-virtual {v0, v7}, Landroid/view/View;->addOnLayoutChangeListener(Landroid/view/View$OnLayoutChangeListener;)V
+    :dock_hook_have
+    invoke-virtual {v0, v7}, Landroid/view/View;->post(Ljava/lang/Runnable;)Z
+    :dock_bg_done
+    :try_dock_end
+    .catchall {:try_dock_start .. :try_dock_end} :dock_catch
+    goto :dock_return
+    :dock_catch
+    move-exception v0
+    :dock_return
     .line 475
     return-void
 .end method
@@ -2490,38 +3265,43 @@
     invoke-virtual {v1, v5}, Landroid/widget/ImageView;->setTooltipText(Ljava/lang/CharSequence;)V
     invoke-virtual {v1, v5}, Landroid/widget/ImageView;->setContentDescription(Ljava/lang/CharSequence;)V
     :fix109_filter_vis
+    # Fix160: selected state + dot when Show != All or Sort != A to Z.
     const-string v1, "dr_filter_button"
     invoke-direct {p0, v1}, Lcom/rrs/dravion/ui/DravionMainUi;->find(Ljava/lang/String;)Landroid/view/View;
     move-result-object v1
-    if-eqz v1, :fix109_vis_done
     invoke-static {}, Lcom/rrs/dravion/ui/DravionAppList;->getExtraFilter()I
     move-result v4
-    if-eqz v4, :fix109_filter_off
-    const/4 v2, 0x1
-    goto :fix109_filter_set
-    :fix109_filter_off
+    invoke-static {}, Lcom/rrs/dravion/ui/DravionAppList;->getSortFilter()I
+    move-result v5
     const/4 v2, 0x0
-    :fix109_filter_set
+    if-nez v4, :filter_active
+    if-eqz v5, :filter_state_ready
+    :filter_active
+    const/4 v2, 0x1
+    :filter_state_ready
+    if-eqz v1, :filter_dot
     invoke-virtual {v1, v2}, Landroid/view/View;->setSelected(Z)V
     invoke-static {v1, v2}, Lcom/rrs/dravion/ui/DravionUi;->applyPillElevation(Landroid/view/View;Z)V
-    const/4 v2, 0x6
-    if-eq v4, v2, :fix111_tip_az
-    const/4 v2, 0x7
-    if-eq v4, v2, :fix111_tip_za
-    if-nez v4, :fix111_tip_active
-    const-string v2, "Filter apps"
-    goto :fix111_tip_set
-    :fix111_tip_az
-    const-string v2, "Filter: Sort A to Z"
-    goto :fix111_tip_set
-    :fix111_tip_za
-    const-string v2, "Filter: Sort Z to A"
-    goto :fix111_tip_set
-    :fix111_tip_active
-    const-string v2, "Filter active"
-    :fix111_tip_set
-    invoke-virtual {v1, v2}, Landroid/view/View;->setTooltipText(Ljava/lang/CharSequence;)V
-    invoke-virtual {v1, v2}, Landroid/view/View;->setContentDescription(Ljava/lang/CharSequence;)V
+    if-eqz v2, :tip_default
+    const-string v3, "Filter active"
+    goto :tip_set
+    :tip_default
+    const-string v3, "Filter apps"
+    :tip_set
+    invoke-virtual {v1, v3}, Landroid/view/View;->setTooltipText(Ljava/lang/CharSequence;)V
+    invoke-virtual {v1, v3}, Landroid/view/View;->setContentDescription(Ljava/lang/CharSequence;)V
+    :filter_dot
+    const-string v1, "dr_filter_dot"
+    invoke-direct {p0, v1}, Lcom/rrs/dravion/ui/DravionMainUi;->find(Ljava/lang/String;)Landroid/view/View;
+    move-result-object v1
+    if-eqz v1, :fix109_vis_done
+    if-eqz v2, :dot_gone
+    const/4 v3, 0x0
+    goto :dot_set
+    :dot_gone
+    const/16 v3, 0x8
+    :dot_set
+    invoke-virtual {v1, v3}, Landroid/view/View;->setVisibility(I)V
     :fix109_vis_done
     return-void
 .end method

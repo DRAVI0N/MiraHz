@@ -21,6 +21,8 @@
 
 .method public static show(Landroid/app/Activity;Ljava/lang/String;[Ljava/lang/CharSequence;ILandroid/content/DialogInterface$OnClickListener;)V
     .registers 12
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSmooth;->host211(Landroid/app/Activity;)Landroid/app/Activity;
+    move-result-object p0
 
     # p0 activity, p1 title, p2 labels, p3 checked index, p4 listener
     # v0 dialog, v1 root, v2 temp/checked-flag, v3 options, v4 index

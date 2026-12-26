@@ -5,8 +5,10 @@
 # Fix24: edge-to-edge system-bar insets (enforced for targetSdk 35+).
 # Pads the activity content root by the system-bar insets on top of its
 # original layout padding. Activities that already pad manually
-# (Permissions, Tutorial) or use a fitsSystemWindows AppBar
-# (CategoryDetail) are skipped.
+# (Permissions, Tutorial) are skipped. Fix171: CategoryDetail
+# is no longer skipped -- since Fix170 it uses the floating
+# header card (no AppBar fitsSystemWindows), so it needs the
+# same status-bar clearance as the main pages.
 #
 # Fix36: Fix35 (v0.6.7) regressed badly on device - header still under
 # the status bar AND the UI became unresponsive. Fix35 disabled
@@ -102,14 +104,6 @@
     invoke-virtual {v0}, Ljava/lang/Class;->getName()Ljava/lang/String;
 
     move-result-object v0
-
-    const-string v1, "CategoryDetailActivity"
-
-    invoke-virtual {v0, v1}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
-
-    move-result v1
-
-    if-nez v1, :done
 
     const-string v1, "PermissionsActivity"
 

@@ -23,6 +23,9 @@
     return-void
 .end method
 .method public onStopTrackingTouch(Landroid/widget/SeekBar;)V
-    .registers 2
+    .registers 3
+    iget-object v0, p0, Lcom/rrs/dravion/ui/DravionSettingsUi$20;->val$a:Landroid/app/Activity;
+    const-string p1, "Overlay setting applied"
+    invoke-static {v0, p1}, Lcom/rrs/dravion/ui/DravionUi;->toast(Landroid/content/Context;Ljava/lang/String;)V
     return-void
 .end method

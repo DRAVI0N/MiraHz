@@ -103,7 +103,12 @@
 .end method
 
 .method public startActivity(Landroid/content/Intent;)V
-    .locals 0
+    .locals 1
+    invoke-static {p0, p1}, Lcom/rrs/dravion/ui/DravionSmooth;->interceptStart(Landroid/app/Activity;Landroid/content/Intent;)Z
+    move-result v0
+    if-eqz v0, :smooth_start_normal
+    return-void
+    :smooth_start_normal
     invoke-super {p0, p1}, Lh/e;->startActivity(Landroid/content/Intent;)V
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->applyForwardTransition(Landroid/app/Activity;)V
     return-void
@@ -118,7 +123,11 @@
 
 .method public onBackPressed()V
     .locals 1
-
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSmooth;->closeInAppPage(Landroid/app/Activity;)Z
+    move-result v0
+    if-eqz v0, :smooth_back_done
+    return-void
+    :smooth_back_done
     invoke-static {}, Lcom/rrs/dravion/ui/DravionMainUi;->handleBack()Z
     move-result v0
     if-eqz v0, :default_back
@@ -223,7 +232,22 @@
 
     invoke-super {p0, p1}, Lw0/i;->onCreate(Landroid/os/Bundle;)V
 
+    # Fix227: pending crash (handler launch was blocked) opens
+    # Diagnostics with Backup options; do not build the possibly
+    # crashing Tab underneath it.
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionCrash227;->consumePending227(Landroid/app/Activity;)Z
+
+    move-result v0
+
+    if-eqz v0, :crash227_no_pending
+
+    invoke-virtual {p0}, Lcom/rrs/dravion/views/TabActivity;->finish()V
+
+    return-void
+
+    :crash227_no_pending
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->applyAfterCreate(Landroid/app/Activity;)V
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSmooth;->request120(Landroid/app/Activity;)V
 
     invoke-virtual {p0}, Landroid/app/Activity;->getLayoutInflater()Landroid/view/LayoutInflater;
 
@@ -1266,6 +1290,11 @@
 .method public onResume()V
     .locals 4
 
+    # Fix120: foreground gate for FGS starts (UsageAccess.startForMode).
+    const/4 v0, 0x1
+
+    sput-boolean v0, Lcom/rrs/dravion/usage/UsageAccess;->appForeground:Z
+
     invoke-static {p0}, Landroidx/preference/e;->a(Landroid/content/Context;)Landroid/content/SharedPreferences;
     move-result-object v0
     const-string v1, "appearance_refresh_pending"
@@ -1292,13 +1321,35 @@
     # Fix24: normal runtime notification permission dialog on first start.
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->requestNotificationPermissionIfNeeded(Landroid/app/Activity;)V
 
-    # Dravion: start monitoring after the user returns from Usage Access settings
-    invoke-static {p0}, Lcom/rrs/dravion/usage/UsageAccess;->startIfGranted(Landroid/content/Context;)V
-
     # Dravion: refresh dock/theme and handle the Settings "Home screen" shortcut.
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSmooth;->request120(Landroid/app/Activity;)V
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionMainUi;->onResume(Landroid/app/Activity;)V
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSettingsUi;->refreshInline(Landroid/app/Activity;)V
     invoke-static {p0}, Lcom/rrs/dravion/ui/DravionPermissionsSheet;->refresh(Landroid/app/Activity;)V
+
+    # Fix120: start monitoring LAST in onResume. startForegroundService
+    # queues service creation on the main thread; heavy UI refresh
+    # after the call would delay promotion past the timeout
+    # (DidNotStartInTime). Returning right after the call lets the
+    # service onCreate/promote run immediately.
+    invoke-static {p0}, Lcom/rrs/dravion/usage/UsageAccess;->startIfGranted(Landroid/content/Context;)V
+
+    # Fix178: Accessibility self-check on app open (2.5s event proof,
+    # temporary Usage fallback + one popup per episode).
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSelfCheck;->onAppOpen(Landroid/app/Activity;)V
+
+    return-void
+.end method
+
+.method public onPause()V
+    .locals 1
+
+    # Fix120: clear the FGS foreground gate when the main UI leaves.
+    const/4 v0, 0x0
+
+    sput-boolean v0, Lcom/rrs/dravion/usage/UsageAccess;->appForeground:Z
+
+    invoke-super {p0}, Lh/e;->onPause()V
 
     return-void
 .end method
@@ -1443,4 +1494,26 @@
     const/4 p0, 0x0
 
     throw p0
+.end method
+
+.method protected onActivityResult(IILandroid/content/Intent;)V
+    .locals 1
+    invoke-static {p1, p2, p3}, Lcom/rrs/dravion/ui/DravionSmooth;->handleResult(IILandroid/content/Intent;)Z
+    move-result v0
+    if-eqz v0, :smooth_result_super
+    return-void
+    :smooth_result_super
+    invoke-super {p0, p1, p2, p3}, Lh/e;->onActivityResult(IILandroid/content/Intent;)V
+    return-void
+.end method
+
+.method public startActivityForResult(Landroid/content/Intent;I)V
+    .locals 1
+    invoke-static {p0, p1}, Lcom/rrs/dravion/ui/DravionSmooth;->interceptStart(Landroid/app/Activity;Landroid/content/Intent;)Z
+    move-result v0
+    if-eqz v0, :smooth_sar_normal
+    return-void
+    :smooth_sar_normal
+    invoke-super {p0, p1, p2}, Lh/e;->startActivityForResult(Landroid/content/Intent;I)V
+    return-void
 .end method

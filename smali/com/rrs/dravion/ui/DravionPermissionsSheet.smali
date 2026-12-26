@@ -52,6 +52,10 @@
     invoke-direct {v0, v2}, Lcom/rrs/dravion/ui/DravionPermissionsSheet;->bind(Ljava/lang/String;)V
     const-string v2, "dr_perm_usage_btn"
     invoke-direct {v0, v2}, Lcom/rrs/dravion/ui/DravionPermissionsSheet;->bind(Ljava/lang/String;)V
+    const-string v2, "dr_perm_modify_btn"
+    invoke-direct {v0, v2}, Lcom/rrs/dravion/ui/DravionPermissionsSheet;->bind(Ljava/lang/String;)V
+    const-string v2, "dr_perm_wireless_btn"
+    invoke-direct {v0, v2}, Lcom/rrs/dravion/ui/DravionPermissionsSheet;->bind(Ljava/lang/String;)V
     const-string v2, "dr_perm_shizuku_btn"
     invoke-direct {v0, v2}, Lcom/rrs/dravion/ui/DravionPermissionsSheet;->bind(Ljava/lang/String;)V
     const-string v2, "dr_perm_notification_btn"
@@ -77,7 +81,7 @@
 .end method
 
 .method private static showLegacyDialog(Landroid/app/Activity;)V
-    .registers 7
+    .registers 9
 
     if-eqz p0, :done
     new-instance v0, Lcom/rrs/dravion/ui/DravionPermissionsSheet;
@@ -106,11 +110,37 @@
     move-result-object v2
     iput-object v2, v0, Lcom/rrs/dravion/ui/DravionPermissionsSheet;->root:Landroid/view/View;
 
-    const-string v3, "dr_bottom_sheet_bg"
-    invoke-static {p0, v3}, Lcom/rrs/dravion/ui/DravionUi;->drawableId(Landroid/content/Context;Ljava/lang/String;)I
-    move-result v3
-    if-eqz v3, :sheet_background_done
-    invoke-virtual {v2, v3}, Landroid/view/View;->setBackgroundResource(I)V
+    # Fix142: shared accent-blended sheet surface (was raw
+    # dr_bottom_sheet_bg ?attr/drSheet, greenish under custom).
+    :try_sheet_bg
+    new-instance v3, Landroid/graphics/drawable/GradientDrawable;
+    invoke-direct {v3}, Landroid/graphics/drawable/GradientDrawable;-><init>()V
+    const/4 v4, 0x0
+    invoke-virtual {v3, v4}, Landroid/graphics/drawable/GradientDrawable;->setShape(I)V
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionRateSheet;->surfaceColor(Landroid/content/Context;)I
+    move-result v4
+    invoke-virtual {v3, v4}, Landroid/graphics/drawable/GradientDrawable;->setColor(I)V
+    const/16 v4, 0x1c
+    invoke-static {p0, v4}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    move-result v4
+    int-to-float v4, v4
+    const/16 v5, 0x8
+    new-array v5, v5, [F
+    const/4 v6, 0x0
+    aput v4, v5, v6
+    const/4 v6, 0x1
+    aput v4, v5, v6
+    const/4 v6, 0x2
+    aput v4, v5, v6
+    const/4 v6, 0x3
+    aput v4, v5, v6
+    invoke-virtual {v3, v5}, Landroid/graphics/drawable/GradientDrawable;->setCornerRadii([F)V
+    invoke-virtual {v2, v3}, Landroid/view/View;->setBackground(Landroid/graphics/drawable/Drawable;)V
+    :try_sheet_bg_end
+    .catchall {:try_sheet_bg .. :try_sheet_bg_end} :sheet_bg_catch
+    goto :sheet_background_done
+    :sheet_bg_catch
+    move-exception v3
     :sheet_background_done
 
     iget-object v3, v0, Lcom/rrs/dravion/ui/DravionPermissionsSheet;->activity:Landroid/app/Activity;
@@ -140,6 +170,10 @@
     const-string v1, "dr_perm_setup_btn"
     invoke-direct {v0, v1}, Lcom/rrs/dravion/ui/DravionPermissionsSheet;->bind(Ljava/lang/String;)V
     const-string v1, "dr_perm_usage_btn"
+    invoke-direct {v0, v1}, Lcom/rrs/dravion/ui/DravionPermissionsSheet;->bind(Ljava/lang/String;)V
+    const-string v1, "dr_perm_modify_btn"
+    invoke-direct {v0, v1}, Lcom/rrs/dravion/ui/DravionPermissionsSheet;->bind(Ljava/lang/String;)V
+    const-string v1, "dr_perm_wireless_btn"
     invoke-direct {v0, v1}, Lcom/rrs/dravion/ui/DravionPermissionsSheet;->bind(Ljava/lang/String;)V
     const-string v1, "dr_perm_shizuku_btn"
     invoke-direct {v0, v1}, Lcom/rrs/dravion/ui/DravionPermissionsSheet;->bind(Ljava/lang/String;)V
@@ -230,6 +264,19 @@
     move-result v2
     invoke-direct {p0, v0, v2}, Lcom/rrs/dravion/ui/DravionPermissionsSheet;->setStatus(Ljava/lang/String;Z)V
 
+    const-string v0, "dr_perm_modify_status"
+    iget-object v1, p0, Lcom/rrs/dravion/ui/DravionPermissionsSheet;->activity:Landroid/app/Activity;
+    invoke-static {v1}, Lcom/rrs/dravion/ui/DravionDirectWrite;->canWrite(Landroid/content/Context;)Z
+    move-result v2
+    invoke-direct {p0, v0, v2}, Lcom/rrs/dravion/ui/DravionPermissionsSheet;->setStatus(Ljava/lang/String;Z)V
+
+    # Fix214: Wireless debugging lives in Writing engine section.
+    const-string v0, "dr_perm_wireless_status"
+    iget-object v1, p0, Lcom/rrs/dravion/ui/DravionPermissionsSheet;->activity:Landroid/app/Activity;
+    invoke-static {v1}, Lcom/rrs/dravion/wireless/DravionWireless;->writerReady(Landroid/content/Context;)Z
+    move-result v2
+    invoke-direct {p0, v0, v2}, Lcom/rrs/dravion/ui/DravionPermissionsSheet;->setStatus(Ljava/lang/String;Z)V
+
     invoke-direct {p0}, Lcom/rrs/dravion/ui/DravionPermissionsSheet;->updateShizukuStatus()V
 
     const-string v0, "dr_perm_setup_status"
@@ -265,7 +312,7 @@
     check-cast v0, Landroid/widget/TextView;
     iget-object v1, p0, Lcom/rrs/dravion/ui/DravionPermissionsSheet;->activity:Landroid/app/Activity;
     const-string v2, "dr_perm_accessibility_stuck"
-    const-string v3, "Enabled, not running \u2014 toggle off/on"
+    const-string v3, "Enabled, not running \u2014 toggle off/on, allow auto-launch, set battery to Unrestricted"
     invoke-static {v1, v2, v3}, Lcom/rrs/dravion/ui/DravionUi;->str(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
     move-result-object v1
     invoke-virtual {v0, v1}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
@@ -446,11 +493,11 @@
     move-result v2
     if-nez v2, :need_writer
     const-string v2, "dr_perm_need_detection"
-    const-string v3, "Grant Usage Access or turn on MiraHz Accessibility (one is enough), plus authorize Shizuku, to continue."
+    const-string v3, "Grant Usage Access or turn on MiraHz Accessibility for detection (one is enough), plus a rate writer: Modify system settings (main, no Shizuku needed) or optional Shizuku/Wireless debugging."
     goto :blocked_toast
     :need_writer
     const-string v2, "dr_perm_need_writer"
-    const-string v3, "Authorize Shizuku to continue. Shizuku permission writes the refresh rate."
+    const-string v3, "Turn on Modify system settings to write rates without Shizuku, or use optional Shizuku/Wireless debugging as backup."
     :blocked_toast
     invoke-static {v1, v2, v3}, Lcom/rrs/dravion/ui/DravionUi;->str(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
     move-result-object v2
@@ -493,6 +540,22 @@
     goto :done
 
     :shizuku
+    const-string v2, "dr_perm_modify_btn"
+    invoke-static {v1, v2}, Lcom/rrs/dravion/ui/DravionUi;->id(Landroid/content/Context;Ljava/lang/String;)I
+    move-result v2
+    if-ne v0, v2, :wireless_btn214
+    invoke-static {v1}, Lcom/rrs/dravion/ui/DravionDirectWrite;->openSettings(Landroid/content/Context;)V
+    goto :done
+
+    :wireless_btn214
+    const-string v2, "dr_perm_wireless_btn"
+    invoke-static {v1, v2}, Lcom/rrs/dravion/ui/DravionUi;->id(Landroid/content/Context;Ljava/lang/String;)I
+    move-result v2
+    if-ne v0, v2, :shizuku_btn
+    invoke-static {v1}, Lcom/rrs/dravion/wireless/DravionWireless;->showDialog(Landroid/app/Activity;)V
+    goto :done
+
+    :shizuku_btn
     const-string v2, "dr_perm_shizuku_btn"
     invoke-static {v1, v2}, Lcom/rrs/dravion/ui/DravionUi;->id(Landroid/content/Context;Ljava/lang/String;)I
     move-result v2

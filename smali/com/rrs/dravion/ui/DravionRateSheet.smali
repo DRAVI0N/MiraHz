@@ -35,13 +35,124 @@
     return v0
 .end method
 
+.method public static surfaceColor(Landroid/content/Context;)I
+    .locals 3
+    # Fix142: ONE sheet surface for every bottom sheet, blended
+    # from the accent itself. Raw ?attr/drSheet was greenish under
+    # custom accent (App List rate sheet) and neutral under
+    # AMOLED; Categories only looked right by overlay luck.
+    # Light pale tint, Dark dark tint, AMOLED near-black tint.
+    :try_start
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionAccent;->primary(Landroid/content/Context;)I
+    move-result v0
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->amoledActive(Landroid/content/Context;)Z
+    move-result v1
+    if-eqz v1, :not_amoled
+    const v1, -0x1000000
+    const v2, 0x3dcccccd
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :not_amoled
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->effectiveDark(Landroid/content/Context;)Z
+    move-result v1
+    if-eqz v1, :light
+    const v1, -0xebebec
+    const v2, 0x3e4ccccd
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :light
+    const/4 v1, -0x1
+    const v2, 0x3dcccccd
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    :try_end
+    .catchall {:try_start .. :try_end} :catch
+    return v0
+    :catch
+    move-exception v0
+    const v0, -0x1a1a1a
+    return v0
+.end method
+
+.method public static innerColor(Landroid/content/Context;)I
+    .locals 3
+    # Fix142: option-card inner surface, same accent-blend family
+    # as surfaceColor with stronger tint so rows read as cards.
+    :try_start
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionAccent;->primary(Landroid/content/Context;)I
+    move-result v0
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->amoledActive(Landroid/content/Context;)Z
+    move-result v1
+    if-eqz v1, :not_amoled
+    const v1, -0x1000000
+    const v2, 0x3e23d70a
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :not_amoled
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionUi;->effectiveDark(Landroid/content/Context;)Z
+    move-result v1
+    if-eqz v1, :light
+    const v1, -0xebebec
+    const v2, 0x3e8f5c29
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    return v0
+    :light
+    const/4 v1, -0x1
+    const v2, 0x3d4ccccd
+    invoke-static {v0, v1, v2}, Lcom/rrs/dravion/ui/DravionAccent;->blend(IIF)I
+    move-result v0
+    :try_end
+    .catchall {:try_start .. :try_end} :catch
+    return v0
+    :catch
+    move-exception v0
+    const v0, -0x2a2a2a
+    return v0
+.end method
+
 .method public static inflate(Landroid/content/Context;Landroid/view/ViewGroup;I)Landroid/view/View;
-    .locals 2
+    .locals 6
     invoke-static {p0}, Landroid/view/LayoutInflater;->from(Landroid/content/Context;)Landroid/view/LayoutInflater;
     move-result-object v0
     const/4 v1, 0x0
     invoke-virtual {v0, p2, p1, v1}, Landroid/view/LayoutInflater;->inflate(ILandroid/view/ViewGroup;Z)Landroid/view/View;
     move-result-object v0
+    # Fix142: root surface from surfaceColor (accent match, all
+    # sheets identical), 28dp top corners like dr_bottom_sheet_bg.
+    :try_bg
+    new-instance v1, Landroid/graphics/drawable/GradientDrawable;
+    invoke-direct {v1}, Landroid/graphics/drawable/GradientDrawable;-><init>()V
+    const/4 v2, 0x0
+    invoke-virtual {v1, v2}, Landroid/graphics/drawable/GradientDrawable;->setShape(I)V
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionRateSheet;->surfaceColor(Landroid/content/Context;)I
+    move-result v2
+    invoke-virtual {v1, v2}, Landroid/graphics/drawable/GradientDrawable;->setColor(I)V
+    const/16 v2, 0x1c
+    invoke-static {p0, v2}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    move-result v2
+    int-to-float v2, v2
+    const/16 v3, 0x8
+    new-array v3, v3, [F
+    const/4 v4, 0x0
+    aput v2, v3, v4
+    const/4 v4, 0x1
+    aput v2, v3, v4
+    const/4 v4, 0x2
+    aput v2, v3, v4
+    const/4 v4, 0x3
+    aput v2, v3, v4
+    invoke-virtual {v1, v3}, Landroid/graphics/drawable/GradientDrawable;->setCornerRadii([F)V
+    invoke-virtual {v0, v1}, Landroid/view/View;->setBackground(Landroid/graphics/drawable/Drawable;)V
+    :try_bg_end
+    .catchall {:try_bg .. :try_bg_end} :bg_catch
+    goto :bg_done
+    :bg_catch
+    move-exception v1
+    :bg_done
     invoke-static {v0}, Lcom/rrs/dravion/ui/DravionRateSheet;->styleCancel(Landroid/view/View;)V
     return-object v0
 .end method
@@ -124,6 +235,27 @@
     const/4 v2, 0x0
     invoke-virtual {v0, v1, p1, v2}, Landroid/view/LayoutInflater;->inflate(ILandroid/view/ViewGroup;Z)Landroid/view/View;
     move-result-object v0
+    # Fix142: row card surface accent-blended, rounded 20dp.
+    :try_row_bg
+    new-instance v1, Landroid/graphics/drawable/GradientDrawable;
+    invoke-direct {v1}, Landroid/graphics/drawable/GradientDrawable;-><init>()V
+    const/4 v2, 0x0
+    invoke-virtual {v1, v2}, Landroid/graphics/drawable/GradientDrawable;->setShape(I)V
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionRateSheet;->innerColor(Landroid/content/Context;)I
+    move-result v2
+    invoke-virtual {v1, v2}, Landroid/graphics/drawable/GradientDrawable;->setColor(I)V
+    const/16 v2, 0x14
+    invoke-static {p0, v2}, Lcom/rrs/dravion/ui/DravionUi;->dp(Landroid/content/Context;I)I
+    move-result v2
+    int-to-float v2, v2
+    invoke-virtual {v1, v2}, Landroid/graphics/drawable/GradientDrawable;->setCornerRadius(F)V
+    invoke-virtual {v0, v1}, Landroid/view/View;->setBackground(Landroid/graphics/drawable/Drawable;)V
+    :try_row_bg_end
+    .catchall {:try_row_bg .. :try_row_bg_end} :row_bg_catch
+    goto :row_bg_done
+    :row_bg_catch
+    move-exception v1
+    :row_bg_done
     const v1, 0x7f09021e
     invoke-virtual {v0, v1}, Landroid/view/View;->findViewById(I)Landroid/view/View;
     move-result-object v1
@@ -163,6 +295,8 @@
 
 .method public static showConfirm(Landroid/app/Activity;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Landroid/content/DialogInterface$OnClickListener;)V
     .registers 11
+    invoke-static {p0}, Lcom/rrs/dravion/ui/DravionSmooth;->host211(Landroid/app/Activity;)Landroid/app/Activity;
+    move-result-object p0
     # p0 activity p1 title p2 message p3 positive label p4 listener
     # Same ONE sheet XML as rate picker; message row + one option
     # row (radio hidden) + Cancel. Positive forwards which=-1
