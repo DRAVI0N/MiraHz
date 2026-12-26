@@ -1,3 +1,2 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Fix59: opaque slide-out revealing held incoming window. No alpha. -->
-<set xmlns:android="http://schemas.android.com/apk/res/android" android:duration="360" android:interpolator="@android:interpolator/fast_out_linear_in"><translate android:fromXDelta="0" android:toXDelta="100%p" /></set>
+<set xmlns:android="http://schemas.android.com/apk/res/android" android:duration="250" android:interpolator="@android:interpolator/linear_out_slow_in"><translate android:fromXDelta="0" android:toXDelta="18%p"/><alpha android:fromAlpha="1.0" android:toAlpha="0.0"/></set>

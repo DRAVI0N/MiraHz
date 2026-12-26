@@ -91,6 +91,6 @@
   "isFrameworkApk": false,
   "sdkInfo": {
     "minSdkVersion": "30",
-    "targetSdkVersion": "37"
+    "targetSdkVersion": "22"
   }
 }

@@ -1,3 +1,2 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Fix59: hold fully opaque while the other window slides. -->
-<alpha xmlns:android="http://schemas.android.com/apk/res/android" android:duration="400" android:fromAlpha="1.0" android:toAlpha="1.0" />
+<alpha xmlns:android="http://schemas.android.com/apk/res/android" android:duration="250" android:interpolator="@android:interpolator/linear_out_slow_in" android:fromAlpha="1.0" android:toAlpha="1.0"/>

@@ -6,13 +6,13 @@ usesFramework:
   - 1
 sdkInfo:
   minSdkVersion: 30
-  targetSdkVersion: 37
+  targetSdkVersion: 22
 packageInfo:
   forcedPackageId: 127
   renameManifestPackage: com.rrs.dravion
 versionInfo:
   versionCode: 2147483647
-  versionName: 0.9.66
+  versionName: 0.9.178
 resourcesAreCompressed: false
 sparseResources: false
 doNotCompress:

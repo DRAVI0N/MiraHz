@@ -1,4 +1,3 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Fix59: opaque slide-in over held outgoing window. No alpha:
-     crossfade made both windows translucent = overlapping text. -->
-<set xmlns:android="http://schemas.android.com/apk/res/android" android:duration="400" android:interpolator="@android:interpolator/linear_out_slow_in"><translate android:fromXDelta="100%p" android:toXDelta="0" /></set>
+<!-- Fix209: page 250ms slide+fade decelerate -->
+<set xmlns:android="http://schemas.android.com/apk/res/android" android:duration="250" android:interpolator="@android:interpolator/linear_out_slow_in"><translate android:fromXDelta="18%p" android:toXDelta="0"/><alpha android:fromAlpha="0.0" android:toAlpha="1.0"/></set>
