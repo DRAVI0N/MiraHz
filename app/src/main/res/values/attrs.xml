@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+<attr name="drCard" format="color"/><attr name="drCardInner" format="color"/>
+<attr name="drDock" format="color"/><attr name="drLime" format="color"/>
+<attr name="drMono" format="color"/><attr name="drMuted" format="color"/>
+<attr name="drOutline" format="color"/><attr name="drRim" format="color"/>
+<attr name="drSage" format="color"/><attr name="drSheet" format="color"/>
+<attr name="drWindow" format="color"/>
+<attr name="colorPrimary" format="color"/><attr name="colorPrimaryVariant" format="color"/><attr name="colorSecondary" format="color"/><attr name="colorSurface" format="color"/><attr name="colorOnSurface" format="color"/><attr name="colorOnBackground" format="color"/><attr name="colorOnPrimary" format="color"/><attr name="colorAccent" format="color"/><attr name="colorControlActivated" format="color"/><attr name="colorControlNormal" format="color"/></resources>

@@ -1,0 +1,36 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources><color name="dr_bg">#FFF3F5EC</color>
+    <color name="dr_card">#FFE7EDDB</color>
+    <color name="dr_card_inner">#FFFCFDFA</color>
+    <color name="dr_sage">#FFDDE8CE</color>
+    <color name="dr_lime">#FFC6E89B</color>
+    <color name="dr_primary">#FF4F6430</color>
+    <color name="dr_primary_dark">#FF3E5025</color>
+    <color name="dr_on_primary">#FFFFFFFF</color>
+    <color name="dr_text">#FF171C11</color>
+    <color name="dr_muted">#FF5F6656</color>
+    <color name="dr_mono">#FF46503C</color>
+    <color name="dr_outline">#FFC4CCB6</color>
+    <color name="dr_dock">#FFE9EBE0</color>
+    <color name="dr_segment_on">#FFFFFFFF</color>
+    <color name="dr_error">#FFB3261E</color>
+<color name="btn_green">@android:color/holo_green_light</color>
+    <color name="btn_red">@android:color/holo_red_light</color>
+    <color name="divider_color">#6bb8b8b8</color>
+    <color name="white">#ffffffff</color>
+
+    <color name="th_background">#fff3f5ec</color>
+    <color name="th_card">#ffe7eddb</color>
+    <color name="th_on_surface">#ff1b1c18</color>
+    <color name="th_primary">#ff354e16</color>
+    <color name="th_primary_dark">#ff263a0e</color>
+    <color name="th_on_primary">#ffffffff</color>
+    <color name="th_secondary">#ff4f6730</color>
+    <color name="th_secondary_dark">#ff3a4f20</color>
+    <color name="th_on_secondary">#ffffffff</color>
+    
+    <color name="th_on_surface_variant">#ff5b5c53</color>
+    <color name="th_nav">#ffe9ebe0</color>
+    <color name="th_primary_container">#ffcfe8a1</color>
+    <color name="th_on_primary_container">#ff102000</color>
+    </resources>

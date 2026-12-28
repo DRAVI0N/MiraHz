@@ -1,0 +1,11 @@
+-keep class com.rrs.dravion.** { *; }
+-keep class moe.shizuku.** { *; }
+-keep class rikka.shizuku.** { *; }
+-keepattributes Signature,InnerClasses,EnclosingMethod,RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations,AnnotationDefault
+-dontwarn androidx.compose.**
+-dontwarn androidx.lifecycle.**
+-dontwarn org.jetbrains.**
+-dontwarn kotlinx.**
+-dontnote **
+-dontwarn androidx.**
+-dontobfuscate

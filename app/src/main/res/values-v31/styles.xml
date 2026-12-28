@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <style name="Theme.Dravion" parent="@android:style/Theme.Material.Light.NoActionBar">
+  <item name="android:statusBarColor">@android:color/transparent</item>
+  <item name="android:enforceStatusBarContrast">false</item>
+  <item name="android:enforceNavigationBarContrast">false</item>
+  <item name="android:navigationBarColor">@android:color/transparent</item>
+  <item name="android:windowLightStatusBar">true</item>
+  <item name="android:windowLightNavigationBar">true</item>
+  <item name="android:windowBackground">@color/dr_bg</item>
+  <item name="colorPrimary">@color/dr_primary</item>
+  <item name="colorPrimaryVariant">@color/dr_primary_dark</item>
+  <item name="colorSecondary">@color/dr_primary</item>
+  <item name="colorSurface">@color/dr_card</item>
+  <item name="colorOnSurface">@color/dr_text</item>
+  <item name="colorOnBackground">@color/dr_text</item>
+  <item name="colorOnPrimary">@color/dr_on_primary</item>
+  <item name="colorAccent">@color/dr_primary</item>
+  <item name="colorControlActivated">@color/dr_primary</item>
+  <item name="colorControlNormal">@color/dr_muted</item>
+  <item name="drCard">@color/dr_card</item><item name="drCardInner">@color/dr_card_inner</item>
+  <item name="drDock">@color/dr_dock</item><item name="drLime">@color/dr_lime</item>
+  <item name="drMono">@color/dr_mono</item><item name="drMuted">@color/dr_muted</item>
+  <item name="drOutline">@color/dr_outline</item><item name="drRim">@color/dr_outline</item>
+  <item name="drSage">@color/dr_sage</item><item name="drSheet">@color/dr_card_inner</item>
+  <item name="drWindow">@color/dr_bg</item>
+  <item name="android:fontFamily">@font/mirasoft</item>
+ </style>
+ <style name="Theme.Dravion.NoActionBar" parent="@style/Theme.Dravion"/>
+ <style name="Theme.Dravion.TransparentBar" parent="@style/Theme.Dravion">
+  <item name="android:statusBarColor">@android:color/transparent</item>
+  <item name="android:navigationBarColor">@android:color/transparent</item>
+ </style>
+ <style name="Theme.Dravion.PermissionsTheme" parent="@style/Theme.Dravion.TransparentBar"/>
+ <style name="Theme.Dravion.TutorialTheme" parent="@style/Theme.Dravion.TransparentBar"/>
+</resources>

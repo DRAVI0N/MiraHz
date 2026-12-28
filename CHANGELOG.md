@@ -1,3 +1,32 @@
+## 0.12.2 — 2026-12-28
+- Immersive status bar throughout the whole app (transparent edge-to-edge, accent-tinted background flows under the bars, every screen).
+- Search bars match the app UI (shared card-surface search field with accent glow/focus ring on App List, Settings, Diagnostics); filter circle and unselected chips on card surface.
+- MiraHz scratch se banaya gaya hai — built from scratch as an original Java + Jetpack Compose app (since 0.11.0); no copied code/assets/branding.
+
+## 0.12.1 — 2026-12-28
+- 9 new distinct category icons; categories accuracy (known-apps list, package/label guess, manual move with backup); minor fixes (empty count, larger text, hint, TalkBack, auto list refresh, dead strings removed).
+
+## 0.12.0 — 2026-12-28
+- All-Android-phones improvements: Xiaomi method, 144/165Hz panels, LTPO fix, popup hold for all brands, per-brand permission guidance.
+
+## 0.11.9 — 2026-12-28
+- Accessibility "Not working" fix (proven config restored, interactive-windows flag set at runtime after bind, crash-proof service).
+
+## 0.11.8 — 2026-12-28
+- Popup hold: Game Space/floating popups no longer drop Free Fire from 120Hz to Auto.
+
+## 0.11.7 — 2026-12-27
+- New-skills audit: 21 confirmed bugs fixed (engine/wireless, backup/data, UI).
+
+## 0.11.6 — 2026-12-27
+- Navigation dock glow matching reference (accent dash + soft tilted glow), Value Bubble sliders everywhere.
+
+## 0.11.5 — 2026-12-27
+- MiraSoft Rounded font everywhere, old fonts deleted.
+
+## 0.11.0 – 0.11.4 — 2026-12-27
+- Scratch rebuild in Java + Jetpack Compose, same package/settings; diagnostics, pill, AMOLED, backup and crash-report fixes.
+
 ## 0.9.179 (Fix229) — 2026-12-26
 - Samsung phone navigation bar ke saath dock ke peeche dark
   square slab fix (user photo). Root cause: dock 72dp tall,

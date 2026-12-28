@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Optional Accessibility engine. Window events give the foreground
+     package. Touch interaction / click / scroll / text-changed events
+     only update a last-touch timestamp for Touch Adaptive; their
+     content is never read. Only after the user starts easy wireless
+     pairing, and only for 3 minutes on the system Settings pairing
+     screen, MiraHz reads the 6-digit pairing code so the user does
+     not have to type it. The code and screen text are never logged
+     or stored.
+     0.11.9: do NOT declare accessibilityFlags here. 0.11.8 added
+     flagRetrieveInteractiveWindows to this XML and ColorOS then
+     showed "MiraHz Accessibility - Not working. Tap for info."
+     and stopped binding the service after the update. This file
+     stays in the exact pre-0.11.8 phone-proven shape; the service
+     adds FLAG_RETRIEVE_INTERACTIVE_WINDOWS at runtime in
+     onServiceConnected (guarded), so getWindows() still reports
+     window bounds/packages for the floating-popup hold. Only
+     bounds and package names are read there, never content. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeTouchInteractionStart|typeViewClicked|typeViewScrolled|typeViewTextChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:notificationTimeout="100"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/dr_accessibility_desc" />
