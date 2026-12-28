@@ -6,7 +6,7 @@ Per-app refresh-rate control for Android. Set 60/90/120 Hz (144/165 Hz on panels
 
 **Latest version: 0.12.2**
 
-> MiraHz scratch se banaya gaya hai — this app was built from scratch as an original app. No other app's code, assets or branding were copied; other apps were only studied for behaviour/logic inspiration.
+> MiraHz was built from scratch as an original app. No other app's code, assets or branding were copied; other apps were only studied for behaviour/logic inspiration.
 
 ## What's new in 0.12.2
 
