@@ -1,8 +1,0 @@
-.class public interface abstract Le/d;
-.super Ljava/lang/Object;
-.source ""
-
-
-# virtual methods
-.method public abstract e()Landroidx/activity/result/a;
-.end method
