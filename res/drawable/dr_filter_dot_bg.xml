@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Fix160: filter-active dot. Accent fill, surface ring so it reads
-     on the icon button in Light/Dark/AMOLED. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
-    <solid android:color="?attr/colorPrimary" />
-    <stroke android:width="2dp" android:color="?attr/drCard" />
-</shape>

@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Fix136: Service pill NO rim/stroke (user saw rim, wants soft
-     shadow below instead). Initial accent container surface; Fix158 refreshServiceButton
-     replaces it at runtime with stronger accent blend. Shadow from
-     elevation (Motion themed / base 3dp when Motion OFF). -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <corners android:radius="100dp" />
-    <solid android:color="?attr/drSage" />
-</shape>

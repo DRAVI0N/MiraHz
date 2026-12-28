@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Fix130: same surface colour as every card (drCard, accent-tinted
-     by overlays/retint), header 36dp radius identity. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <corners android:radius="36dp" />
-    <solid android:color="?attr/drCard" />
-</shape>

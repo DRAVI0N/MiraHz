@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Fix61: rounded smaller section surface, 24dp corners, used with 16dp side padding. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <corners android:radius="24dp" />
-    <solid android:color="?attr/drCard" />
-</shape>
