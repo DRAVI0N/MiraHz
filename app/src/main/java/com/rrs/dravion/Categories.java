@@ -44,7 +44,7 @@ public final class Categories {
 
     public static String manualCategory(Context c, String pkg) {
         try {
-            String v = manualPrefs(c).getString(pkg, null);
+            String v = Prefs.stringSafe(manualPrefs(c), pkg, null);
             return v != null && CATEGORIES.contains(v) ? v : null;
         } catch (Exception e) {
             return null;

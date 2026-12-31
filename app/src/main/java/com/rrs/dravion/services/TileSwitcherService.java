@@ -91,7 +91,7 @@ public class TileSwitcherService extends TileService {
             updateTile();
             return;
         }
-        Engine.foregroundPkg = pkg;
+        Engine.setForegroundPkg(pkg);
         // Async result check (Bug27): pill only after the lane write.
         Engine.applyForAsync(this, pkg, true, (ok, hz) -> {
             if (ok && hz == next) {

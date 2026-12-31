@@ -1,16 +1,14 @@
 package com.rrs.dravion.views;
 
-import android.app.Activity;
 import android.content.Intent;
-import android.os.Build;
 import android.os.Bundle;
-import android.view.Display;
-import android.view.WindowManager;
 
 import androidx.activity.ComponentActivity;
 
 import com.rrs.dravion.EventLog;
+import com.rrs.dravion.WindowRate;
 import com.rrs.dravion.compose.ComposeHost;
+import com.rrs.dravion.ui.Backup;
 
 /**
  * Main screen: floating header pill + dock, App List / Categories / Settings,
@@ -22,10 +20,10 @@ public class TabActivity extends ComponentActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         // Crash-safe launch order: defaults first (guarded), then super,
-        // then own-window 120Hz, then Compose content.
+        // then own-window rate vote (0.12.14), then Compose content.
         ComposeHost.ensureDefaults(this);
         super.onCreate(savedInstanceState);
-        request120(this);
+        WindowRate.apply(this);
         try {
             ComposeHost.setMain(this);
         } catch (Exception e) {
@@ -38,7 +36,23 @@ public class TabActivity extends ComponentActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        request120(this);
+        WindowRate.resume(this);
+    }
+
+    @Override
+    protected void onPause() {
+        WindowRate.pause(this);
+        super.onPause();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode,
+                                    Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        // Chowkidar B1: Settings tab backup sheet launches the file
+        // picker from this activity; without forwarding, the result
+        // was dropped (empty export file, silent failed restore).
+        Backup.onResult(this, requestCode, resultCode, data);
     }
 
     @Override
@@ -48,45 +62,4 @@ public class TabActivity extends ComponentActivity {
         ComposeHost.onMainNewIntent(this);
     }
 
-    /** Ask the panel for its fastest mode for this window only.
-     *  0.12.0: same resolution as the current mode (picking the
-     *  globally fastest mode could drop a 1440p120 phone to
-     *  1080p165), and preferredRefreshRate follows the panel max
-     *  instead of capping a 144/165Hz panel at 120. */
-    public static void request120(Activity a) {
-        try {
-            WindowManager.LayoutParams lp = a.getWindow().getAttributes();
-            float want = 120f;
-            if (Build.VERSION.SDK_INT >= 30) {
-                Display display = a.getDisplay();
-                if (display == null) {
-                    //noinspection deprecation
-                    display = a.getWindowManager().getDefaultDisplay();
-                }
-                Display.Mode best = null;
-                if (display != null) {
-                    Display.Mode cur = display.getMode();
-                    for (Display.Mode mode : display.getSupportedModes()) {
-                        if (cur != null
-                                && (mode.getPhysicalWidth() != cur.getPhysicalWidth()
-                                || mode.getPhysicalHeight() != cur.getPhysicalHeight())) {
-                            continue;
-                        }
-                        if (mode.getRefreshRate() >= 89.5f
-                                && (best == null
-                                || mode.getRefreshRate() > best.getRefreshRate())) {
-                            best = mode;
-                        }
-                    }
-                }
-                if (best != null && best.getRefreshRate() >= 119.5f) {
-                    lp.preferredDisplayModeId = best.getModeId();
-                    want = best.getRefreshRate();
-                }
-            }
-            lp.preferredRefreshRate = want;
-            a.getWindow().setAttributes(lp);
-        } catch (Exception ignored) {
-        }
-    }
 }

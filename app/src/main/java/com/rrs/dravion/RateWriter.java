@@ -43,7 +43,7 @@ public final class RateWriter {
     }
 
     public static String method(Context c) {
-        String m = Prefs.ui(c).getString("overrideRefreshMode", "AUTO");
+        String m = Prefs.stringSafe(Prefs.ui(c), "overrideRefreshMode", "AUTO");
         if (m == null) m = "AUTO";
         if (!"AUTO".equals(m)) {
             // Only known methods; a corrupt/old value must not pick a
@@ -228,6 +228,52 @@ public final class RateWriter {
                     "modify-ex:" + e.getClass().getSimpleName(), 60_000L);
             return false;
         }
+    }
+
+    /**
+     * 0.12.3 watchdog readback: true when the stored keys still
+     * hold exactly the values for hz (Auto = keys deleted). The
+     * monitor uses this to notice Game Space / system / another
+     * app changing the keys behind MiraHz's back and re-apply.
+     */
+    public static boolean matchesDesired(Context c, int hz) {
+        try {
+            ContentResolver r = c.getContentResolver();
+            String m = method(c);
+            String brand = brandKey(m);
+            int panelMax = DisplayCheck.panelMaxHz(c);
+            String peak = Settings.System.getString(r, "peak_refresh_rate");
+            String min = Settings.System.getString(r, "min_refresh_rate");
+            String user = Settings.System.getString(r, "user_refresh_rate");
+            boolean ok = hz <= 0
+                    ? peak == null && min == null && user == null
+                    : valueMatches(peak, peakValue(m, hz, panelMax))
+                            && valueMatches(min, peakValue(m, hz, panelMax))
+                            && valueMatches(user, userValue(m, hz, panelMax));
+            if (ok && brand != null) {
+                String brandStored = Settings.System.getString(r, brand);
+                ok = hz <= 0 ? brandStored == null
+                        : valueMatches(brandStored, brandValue(m, hz));
+            }
+            return ok;
+        } catch (Exception e) {
+            return true; // fail open: never fight on a read error
+        }
+    }
+
+    /** Raw stored keys for Diagnostics (desired vs actual proof). */
+    public static String keysSummary(Context c) {
+        try {
+            ContentResolver r = c.getContentResolver();
+            String brand = brandKey(method(c));
+            return "peak=" + Settings.System.getString(r, "peak_refresh_rate")
+                    + " min=" + Settings.System.getString(r, "min_refresh_rate")
+                    + " user=" + Settings.System.getString(r, "user_refresh_rate")
+                    + (brand != null
+                            ? " " + brand + "="
+                                    + Settings.System.getString(r, brand)
+                            : "");
+        } catch (Exception e) { return "unavailable"; }
     }
 
     /**

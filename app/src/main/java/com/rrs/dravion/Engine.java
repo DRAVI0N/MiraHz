@@ -1,5 +1,6 @@
 package com.rrs.dravion;
 
+import android.app.usage.UsageEvents;
 import android.app.usage.UsageStats;
 import android.app.usage.UsageStatsManager;
 import android.content.Context;
@@ -37,7 +38,31 @@ public final class Engine {
     private Engine() {}
 
     public static volatile String foregroundPkg = "";
+    /** When foregroundPkg last changed (0.12.3 usage-rescue guard). */
+    public static volatile long foregroundSinceMs = System.currentTimeMillis();
+
+    public static void setForegroundPkg(String pkg) {
+        if (pkg != null && !pkg.equals(foregroundPkg)) {
+            foregroundPkg = pkg;
+            foregroundSinceMs = System.currentTimeMillis();
+            // Round 7 Bug 1: every foreground change starts a new
+            // session, even when pre-set outside onForeground
+            // (Accessibility service-OFF/not-driving, Tile), or
+            // Smart Session/Touch idle see a stale/0 start.
+            sessionStartMs = foregroundSinceMs;
+            smartSuggestedFor = "";
+        }
+    }
     public static volatile int currentHz = 0;
+    /**
+     * 0.12.7 watchdog rescue memory: last app a forced rate was
+     * successfully applied for. If a popup steals Auto while this
+     * app is still present (fullscreen behind the popup, or
+     * paused-not-stopped), the monitor restores its rate.
+     */
+    public static volatile String lastForcedPkg = "";
+    public static volatile int lastForcedHz = 0;
+    public static volatile long lastForcedAtMs = 0L;
     private static volatile String lastAppliedPkg = "";
     private static volatile int lastAppliedHz = -999;
     public static volatile long sessionStartMs = 0;
@@ -99,26 +124,26 @@ public final class Engine {
     public static int desiredHz(Context c, String pkg) {
         // schedule / power / battery rules first
         SharedPreferences r = Prefs.rules(c);
-        if (r.getBoolean("power_on", false)) {
+        if (Prefs.boolSafe(r, "power_on", false)) {
             BatteryManager bm = (BatteryManager) c.getSystemService(Context.BATTERY_SERVICE);
             int lvl = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
-            if (lvl >= 0 && lvl <= r.getInt("power_thresh", 20)) return Prefs.nearestValidHz(r.getInt("power_hz", 60)) == 0 ? 60 : Prefs.nearestValidHz(r.getInt("power_hz", 60));
+            if (lvl >= 0 && lvl <= Prefs.intSafe(r, "power_thresh", 20)) return Prefs.nearestValidHz(Prefs.intSafe(r, "power_hz", 60)) == 0 ? 60 : Prefs.nearestValidHz(Prefs.intSafe(r, "power_hz", 60));
         }
-        if (Prefs.ui(c).getBoolean("batteryEnabled", false)) {
+        if (Prefs.boolSafe(c, "batteryEnabled", false)) {
             BatteryManager bm = (BatteryManager) c.getSystemService(Context.BATTERY_SERVICE);
             int lvl = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
-            String raw = Prefs.ui(c).getString("batteryLevel", "15");
+            String raw = Prefs.stringSafe(c, "batteryLevel", "15");
             int th = 15;
             try { th = Integer.parseInt(raw != null ? raw : "15"); } catch (Exception ignored) {}
             if (lvl >= 0 && lvl <= th) return 60;
         }
-        if (r.getBoolean("sched_on", false)) {
+        if (Prefs.boolSafe(r, "sched_on", false)) {
             Calendar cal = Calendar.getInstance();
             int now = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
-            int s = r.getInt("sched_start", 1320);
-            int e = r.getInt("sched_end", 420);
+            int s = Prefs.intSafe(r, "sched_start", 1320);
+            int e = Prefs.intSafe(r, "sched_end", 420);
             boolean inside = s <= e ? (now >= s && now < e) : (now >= s || now < e);
-            if (inside) { int v = Prefs.nearestValidHz(r.getInt("sched_hz", 60)); return v == 0 ? 60 : v; }
+            if (inside) { int v = Prefs.nearestValidHz(Prefs.intSafe(r, "sched_hz", 60)); return v == 0 ? 60 : v; }
         }
         int app = Prefs.rateForApp(c, pkg);
         if (app > 0) return app;
@@ -257,10 +282,71 @@ public final class Engine {
     public static void noteTransientHold(Context c, String pkg) {
         String prev = foregroundPkg;
         if (prev.isEmpty() || prev.equals(pkg)) return;
+        // 0.12.3: 10-minute throttle (the 2026-12-30 log had 1562
+        // hold lines); key includes what is held so a real change
+        // of held app/rate still logs once.
         EventLog.logThrottled(c, "I", "Engine",
                 "Popup/transient " + pkg + " ignored, holding " + prev
                         + " " + (currentHz <= 0 ? "Auto" : currentHz + "Hz"),
-                "transient-hold:" + pkg, 60_000L);
+                "transient-hold:" + pkg + ":" + prev + ":" + currentHz,
+                600_000L);
+    }
+
+    /**
+     * 0.12.14 permanent popup gate (user order: "popup count hi
+     * nahi honi chahiye"): while a forced-rate app is tracked
+     * foreground and window evidence shows it still present
+     * behind {@code pkg} -- fullscreen behind a smaller window,
+     * both reported fullscreen, or pkg overlapping it -- pkg is
+     * a popup and is NEVER counted as foreground: no rate write,
+     * no foreground/header change, on any dispatch path
+     * (Accessibility, Usage, reconcile). Phone proof 2027-01-01:
+     * YouTube Music popup applied Auto, watchdog rescued 120Hz a
+     * second later; that flip drops the game to 60fps. Explicit
+     * per-app/category rates and proven fullscreen/split (the
+     * engines' own decisions, candidate fullscreen with prev
+     * gone/shrunk) still dispatch. No window evidence (service
+     * unbound) = no gate here; the engines' lifecycle decisions
+     * and the watchdog remain the backstop.
+     */
+    public static boolean popupGateHolds(Context c, String pkg) {
+        try {
+            if (pkg == null || pkg.isEmpty() || !Prefs.serviceOn(c)) {
+                return false;
+            }
+            String prev = foregroundPkg;
+            if (prev.isEmpty() || prev.equals(pkg)) return false;
+            if (desiredHz(c, prev) <= 0) return false;
+            if (explicitRateForApp(c, pkg) > 0) return false;
+            int[] pct = com.rrs.dravion.services
+                    .DravionAccessibilityService
+                    .windowPercentsOf(pkg, prev);
+            int candPct = pct[0], prevPct = pct[1], overlap = pct[2];
+            boolean holds =
+                    // Forced app fullscreen behind a smaller or
+                    // unreadable candidate window.
+                    (prevPct >= PopupHold.FULLSCREEN_PCT
+                            && candPct < PopupHold.FULLSCREEN_PCT)
+                    // Both reported fullscreen: full-bounds popup
+                    // or switch animation; recheck/poll resolves.
+                    || (prevPct >= PopupHold.FULLSCREEN_PCT
+                            && candPct >= PopupHold.FULLSCREEN_PCT)
+                    // Candidate floats over the forced app.
+                    || (candPct >= 0
+                            && candPct < PopupHold.FULLSCREEN_PCT
+                            && prevPct >= 50
+                            && overlap >= PopupHold.POPUP_OVERLAP_PCT)
+                    // Full-bounds popup covering a mostly-
+                    // fullscreen forced app (Chowkidar R1).
+                    || (candPct >= PopupHold.FULLSCREEN_PCT
+                            && prevPct >= PopupHold.FULL_BOUNDS_PREV_PCT
+                            && overlap
+                                    >= PopupHold.FULL_BOUNDS_OVERLAP_PCT);
+            if (holds) notePopupHold(c, pkg, prev, "popup-gate");
+            return holds;
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     public static void onForeground(Context c, String pkg) {
@@ -284,8 +370,20 @@ public final class Engine {
             if (cb != null) cb.onResult(true, currentHz);
             return;
         }
+        // 0.12.14: popup over a forced app is not counted as
+        // foreground at all (see popupGateHolds). Report
+        // success-holding so callers do not retry-spam; the
+        // forced app stays tracked and its rate untouched.
+        if (popupGateHolds(c, pkg)) {
+            if (cb != null) cb.onResult(true, currentHz);
+            return;
+        }
         boolean changed = !pkg.equals(foregroundPkg);
-        foregroundPkg = pkg;
+        setForegroundPkg(pkg);
+        // A real announcement of the same app (returning to it)
+        // also moves the rescue guard: an app used before this
+        // moment must not be rescued over it (Chowkidar S2).
+        foregroundSinceMs = System.currentTimeMillis();
         if (changed) {
             sessionStartMs = System.currentTimeMillis();
             smartSuggestedFor = "";
@@ -333,7 +431,15 @@ public final class Engine {
         // no rewrite, no log. Only a SUCCESSFUL apply sets
         // lastAppliedHz, so a failed apply never dedupe-locks the
         // retry/fallback (Bug1/5).
-        if (!force && hz == lastAppliedHz) {
+        // 0.12.8: dedupe must ALSO prove the stored keys still hold
+        // that rate. Phone log 2026-12-31: Free Fire capped 60Hz,
+        // no MiraHz write in 10s, LogFox settled 90Hz -- the keys
+        // no longer held 120 (another writer, e.g. SmartHertz
+        // running alongside, or GameSpace/system reset them), but
+        // lastAppliedHz==120 dedupe-locked every re-apply. A keys
+        // mismatch falls through and rewrites immediately.
+        if (!force && hz == lastAppliedHz
+                && RateWriter.matchesDesired(c, hz)) {
             lastAppliedPkg = pkg;
             if (cb != null) cb.onResult(true, hz);
             return true;
@@ -377,7 +483,17 @@ public final class Engine {
                     pending = null;
                 }
                 if (p == null) return;
-                boolean ok = applyNow(p.ctx, p.pkg, p.hz, p.force, p.gen);
+                boolean ok;
+                try {
+                    ok = applyNow(p.ctx, p.pkg, p.hz, p.force, p.gen);
+                } catch (Exception e) {
+                    // Callbacks must always fire, even on a writer
+                    // exception, or callers wait forever.
+                    ok = false;
+                    EventLog.log(p.ctx, "E", "Engine",
+                            "Apply failed " + e.getClass().getSimpleName()
+                                    + " " + e.getMessage());
+                }
                 for (ApplyCallback cb : p.callbacks) {
                     try { cb.onResult(ok, p.hz); } catch (Exception ignored) {}
                 }
@@ -395,7 +511,10 @@ public final class Engine {
     private static boolean applyNow(Context c, String pkg, int hz, boolean force, long gen) {
         if (gen != GENERATION.get()) return false; // stale: Service OFF happened
         if (!Prefs.serviceOn(c)) return false; // queued apply must not beat Service OFF
-        if (!force && hz == lastAppliedHz) { lastAppliedPkg = pkg; return true; }
+        if (!force && hz == lastAppliedHz
+                && RateWriter.matchesDesired(c, hz)) {
+            lastAppliedPkg = pkg; return true;
+        }
         int prevHz = lastAppliedHz;
         boolean ok = Writers.apply(c, hz);
         noteApplyResult(ok);
@@ -409,6 +528,11 @@ public final class Engine {
             lastAppliedPkg = pkg;
             lastAppliedHz = hz;
             currentHz = hz;
+            if (hz > 0 && pkg != null && !pkg.isEmpty()) {
+                lastForcedPkg = pkg;
+                lastForcedHz = hz;
+                lastForcedAtMs = System.currentTimeMillis();
+            }
         } else {
             // Failure clears dedupe: next event retries (Bug5), and
             // Writers already tried every fallback writer (Bug1).
@@ -419,6 +543,110 @@ public final class Engine {
 
     public static void refresh(Context c) {
         if (!foregroundPkg.isEmpty()) applyFor(c, foregroundPkg, true);
+    }
+
+    /**
+     * 0.12.3 monitor reconcile: re-apply pkg's desired Hz when the
+     * monitor sees desired != current, or the system keys were
+     * changed outside MiraHz (Game Space / system reset). Forces
+     * only when the same-Hz dedupe would otherwise skip the write
+     * (hz already marked applied); a genuinely new Hz goes through
+     * the normal dedupe/backoff path.
+     */
+    public static boolean reconcileApply(Context c, String pkg) {
+        if (!Prefs.serviceOn(c)) return false;
+        // 0.12.14: reconcile must not re-assert a popup's rate
+        // over the forced app either (Usage branch reconciles
+        // the candidate right after onForeground).
+        if (popupGateHolds(c, pkg)) return true;
+        int hz = desiredHz(c, pkg);
+        return enqueue(c, pkg, hz, hz == lastAppliedHz, null);
+    }
+
+    /**
+     * 0.12.3 usage rescue candidate: the most recently used app
+     * that is not the tracked foreground, used after the tracked
+     * foreground became foreground (or, when no foreground is
+     * tracked yet, within the last 5 minutes). Returns null when
+     * there is no such app. The monitor only rescues a candidate
+     * whose desired Hz is forced (>0), confirmed over two checks,
+     * so a popup or a stale pre-reboot app cannot steal the rate.
+     */
+    /** Per-app/category forced rate only, ignoring schedule/
+     *  power/battery rules (rescue must not fire for every app
+     *  just because a rule gives 60Hz, Chowkidar S6). */
+    public static int forcedRateForApp(Context c, String pkg) {
+        int app = Prefs.rateForApp(c, pkg);
+        if (app > 0) return app;
+        String catName = Prefs.categoryName(c, pkg);
+        return catName != null ? Prefs.rateForCategory(c, catName) : 0;
+    }
+
+    /**
+     * 0.12.8 popup-hold explicit rate: per-app rate, or a named
+     * category rate (Games/Video/...). Before, only per-app
+     * counted, so a game forced 120Hz via the Games CATEGORY
+     * could itself be held as a "popup" over a forced previous
+     * app (e.g. LogFox 90Hz) and never dispatch. "Others" is
+     * excluded on purpose: a floating WhatsApp popup is an
+     * Others app, and an Others rate must not let every popup
+     * steal a game's rate. Transient-package classification
+     * keeps its own per-app-only check (GameSpace helpers can
+     * guess as Games and must stay transient).
+     */
+    public static int explicitRateForApp(Context c, String pkg) {
+        int app = Prefs.rateForApp(c, pkg);
+        if (app > 0) return app;
+        String catName = Prefs.categoryName(c, pkg);
+        if (catName == null || "Others".equals(catName)) return 0;
+        return Prefs.rateForCategory(c, catName);
+    }
+
+    public static String usageRescueCandidate(Context c) {
+        try {
+            UsageStatsManager usm = (UsageStatsManager)
+                    c.getSystemService(Context.USAGE_STATS_SERVICE);
+            long now = System.currentTimeMillis();
+            List<UsageStats> stats = usm.queryUsageStats(
+                    UsageStatsManager.INTERVAL_DAILY, now - 600_000, now);
+            if (stats == null) return null;
+            long fgUsed = 0L;
+            java.util.List<UsageStats> sorted =
+                    new java.util.ArrayList<>(stats);
+            sorted.sort((a, b) -> Long.compare(
+                    b.getLastTimeUsed(), a.getLastTimeUsed()));
+            for (UsageStats s : sorted) {
+                if (s.getPackageName() != null
+                        && s.getPackageName().equals(foregroundPkg)) {
+                    fgUsed = Math.max(fgUsed, s.getLastTimeUsed());
+                }
+            }
+            // Recency order, skipping own/transient/Auto apps: a
+            // Game Space popup used after the game must not block
+            // the game's rescue (Chowkidar round 2).
+            for (UsageStats s : sorted) {
+                String pkg = s.getPackageName();
+                long used = s.getLastTimeUsed();
+                if (pkg == null || used <= 0
+                        || pkg.equals(foregroundPkg)
+                        || pkg.equals(c.getPackageName())) continue;
+                // Must be used after the tracked foreground became
+                // foreground AND after the foreground app itself
+                // was last used, and recently. Sorted newest
+                // first, so a time-guard failure ends the search.
+                // Empty foreground: foregroundSinceMs is process
+                // start, so a pre-reboot app never rescues onto
+                // the launcher.
+                if (used <= foregroundSinceMs || used <= fgUsed
+                        || now - used > 300_000L) {
+                    return null;
+                }
+                if (isTransientForeground(c, pkg)) continue;
+                if (forcedRateForApp(c, pkg) <= 0) continue;
+                return pkg;
+            }
+            return null;
+        } catch (Exception e) { return null; }
     }
 
     public static void serviceOff(Context c) { serviceOff(c, null); }
@@ -481,6 +709,50 @@ public final class Engine {
             }
             return best != null ? best.getPackageName() : null;
         } catch (Exception e) { return null; }
+    }
+
+    /**
+     * 0.12.7: last activity-lifecycle event for pkg from
+     * UsageEvents, as {type, timeMs}; {EV_NONE, 0} when unreadable.
+     * This is the Usage Access popup signal: a floating window
+     * over a game PAUSES the game (still visible), a real
+     * fullscreen switch STOPs it, split-screen keeps both
+     * RESUMED. General rule, no package list involved.
+     */
+    public static long[] usageLastEvent(Context c, String pkg) {
+        long[] out = {PopupHold.EV_NONE, 0L};
+        if (pkg == null || pkg.isEmpty()) return out;
+        try {
+            UsageStatsManager usm = (UsageStatsManager)
+                    c.getSystemService(Context.USAGE_STATS_SERVICE);
+            long now = System.currentTimeMillis();
+            UsageEvents events = usm.queryEvents(now - 600_000L, now);
+            if (events == null) return out;
+            UsageEvents.Event e = new UsageEvents.Event();
+            while (events.hasNextEvent()) {
+                events.getNextEvent(e);
+                int t = e.getEventType();
+                if ((t == PopupHold.EV_RESUMED || t == PopupHold.EV_PAUSED
+                        || t == PopupHold.EV_STOPPED)
+                        && pkg.equals(e.getPackageName())
+                        && e.getTimeStamp() >= out[1]) {
+                    out[0] = t;
+                    out[1] = e.getTimeStamp();
+                }
+            }
+        } catch (Exception ignored) {}
+        return out;
+    }
+
+    /** Throttled popup-hold log (any app, either engine). */
+    public static void notePopupHold(Context c, String pkg, String prev,
+                                     String engine) {
+        EventLog.logThrottled(c, "I", "Engine",
+                "Popup " + pkg + " over " + prev + " (" + engine
+                        + "), holding " + (currentHz <= 0
+                        ? "Auto" : currentHz + "Hz"),
+                "popup-hold:" + engine + ":" + pkg + ":" + prev,
+                600_000L);
     }
 
     public static boolean hasUsageAccess(Context c) {

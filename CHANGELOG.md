@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.12.14
+
+- Popup hold, permanent rule: a popup or floating app over a forced-rate app is never counted as the foreground app, on both detection engines (Accessibility and Usage Access). No rate write and no foreground change while the popup is open. A real fullscreen or split-screen switch still applies the other app's rate.
+- MiraHz's own windows hold the current rate instead of dropping it.
+- A permanent checker keeps verifying the held rate and restores it if the system changes it.
+- Verified by build and automated checks; on-phone proof of the popup-hold behaviour is still pending.
+
+## 0.12.3 – 0.12.13
+
+- Battery switches with estimated mAh/day, Event log switch, Diagnostics log auto-trim, and log date/time.
+- Settings minimizable sections and vibration across the UI and sliders.
+- Popup-hold fixes for both detection engines (Accessibility and Usage Access).
+- Diagnostics Ultra Touch probes: no usable touch node exists on the tested OPPO phone, so the incorrect route was removed instead of claiming a toggle that does not work.
+
 ## 0.12.2
 
 - Immersive status bar throughout the whole app: transparent edge-to-edge bars with the accent-tinted page background flowing underneath, so no separate strip appears on any screen.

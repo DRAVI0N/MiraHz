@@ -15,7 +15,6 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -48,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -57,7 +57,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -66,6 +65,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -91,6 +91,7 @@ import com.rrs.dravion.Engine
 import com.rrs.dravion.EventLog
 import com.rrs.dravion.Prefs
 import com.rrs.dravion.R
+import com.rrs.dravion.WindowRate
 import com.rrs.dravion.shizuku.ShizukuShell
 import com.rrs.dravion.ui.Backup
 import com.rrs.dravion.ui.UiKit
@@ -121,9 +122,9 @@ internal class DdPalette(val p: IntArray, val accent: Int, val glowDp: Int = 6,
 internal fun ddPalette(c: Context): DdPalette {
     val raw = try { UiKit.palette(c) } catch (_: Exception) { null }
     val fallback = intArrayOf(
-        0xFFF3F5EC.toInt(), 0xFFE7EDDB.toInt(), 0xFFFCFDFA.toInt(), 0xFFDDE8CE.toInt(),
+        0xFFF3F5EC.toInt(), 0xFFE7EDDB.toInt(), 0xFFEFF3E1.toInt(), 0xFFDDE8CE.toInt(),
         0xFF171C11.toInt(), 0xFF5F6656.toInt(), 0xFF4F6430.toInt(), 0xFFFFFFFF.toInt(),
-        0xFFC4CCB6.toInt(), 0xFFE9EBE0.toInt(), 0xFFFFFFFF.toInt()
+        0xFFC4CCB6.toInt(), 0xFFE9EBE0.toInt(), 0xFFE7EDDB.toInt()
     )
     val base = if (raw != null && raw.size >= 11) raw else fallback
     val accent = try { UiKit.accent(c) } catch (_: Exception) { 0xFFABFF19.toInt() }
@@ -236,10 +237,10 @@ internal fun ddWriterReadyWhich(c: Context, which: String): Boolean = try {
 } catch (_: Exception) { false }
 
 internal fun ddDetectionChoice(c: Context): String =
-    Prefs.ui(c).getString("dr_active_engine", "accessibility") ?: "accessibility"
+    Prefs.stringSafe(Prefs.ui(c), "dr_active_engine", "accessibility") ?: "accessibility"
 
 internal fun ddWriterChoice(c: Context): String {
-    val v = Prefs.ui(c).getString("dr_writer_engine", "modify") ?: "modify"
+    val v = Prefs.stringSafe(Prefs.ui(c), "dr_writer_engine", "modify") ?: "modify"
     return if (v == "wireless" || v == "shizuku") v else "modify"
 }
 
@@ -276,7 +277,7 @@ internal fun DdSwitch(checked: Boolean, enabled: Boolean = true,
  * supersedes Option-4): thinner pill track, white thumb with an accent
  * dot, and a dark value bubble with a tail floating above the thumb,
  * always visible. DdSlider is the one shared slider, so every slider in
- * the app gets it. Bubble space is reserved (82dp total) so it never
+ * the app gets it. Bubble space is reserved (98dp total) so it never
  * clips or covers the label above; touch height stays 48dp at the track.
  */
 @Composable
@@ -292,16 +293,45 @@ internal fun DdSlider(value: Float, valueRange: ClosedFloatingPointRange<Float>,
                       onValueChange: (Float) -> Unit,
                       onFinished: () -> Unit = {}) {
     val density = LocalDensity.current.density
+    val fontScale = LocalDensity.current.fontScale
+    val context = LocalContext.current
     val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.0001f)
     val frac = ((value - valueRange.start) / span).coerceIn(0f, 1f)
-    BoxWithConstraints(modifier.fillMaxWidth().height(82.dp)
+    // 0.12.6: live callbacks (no stale capture in pointerInput), a light
+    // tick only when the displayed value step changes, direction arrow
+    // and a bigger bubble while dragging so kam/badhna saaf dikhe.
+    val curValue by rememberUpdatedState(value)
+    val curLabel by rememberUpdatedState(valueLabel)
+    val curChange by rememberUpdatedState(onValueChange)
+    val curFinished by rememberUpdatedState(onFinished)
+    var dragging by remember { mutableStateOf(false) }
+    var direction by remember { mutableStateOf(0) } // -1 down, +1 up
+    var lastEmitted by remember { mutableStateOf(value) }
+    // External changes (preset, +/-, text field, hex/swatch) resync the
+    // step/direction baseline so the next drag compares correctly.
+    androidx.compose.runtime.LaunchedEffect(value) {
+        if (!dragging) lastEmitted = value
+    }
+    fun emit(newValue: Float) {
+        val v = newValue.coerceIn(valueRange.start, valueRange.endInclusive)
+        if (v > lastEmitted) direction = 1 else if (v < lastEmitted) direction = -1
+        val stepChanged = curLabel(v) != curLabel(lastEmitted)
+        lastEmitted = v
+        // Value first, tick after: the strength slider live-saves in
+        // onValueChange, so its tick uses the new strength (0.12.6).
+        curChange(v)
+        if (stepChanged) {
+            try { UiKit.vibrateTick(context) } catch (_: Exception) {}
+        }
+    }
+    BoxWithConstraints(modifier.fillMaxWidth().height(98.dp)
         .semantics {
             contentDescription = label
             stateDescription = valueLabel(value)
             progressBarRangeInfo = ProgressBarRangeInfo(value, valueRange)
             setProgress { target ->
-                onValueChange(target.coerceIn(valueRange.start, valueRange.endInclusive))
-                onFinished()
+                emit(target)
+                curFinished()
                 true
             }
         }
@@ -309,44 +339,62 @@ internal fun DdSlider(value: Float, valueRange: ClosedFloatingPointRange<Float>,
             detectTapGestures { off ->
                 val usable = (size.width - 34f * density).coerceAtLeast(1f)
                 val f = ((off.x - 17f * density) / usable).coerceIn(0f, 1f)
-                onValueChange(valueRange.start + f * span); onFinished()
+                emit(valueRange.start + f * span); curFinished()
             }
         }
         .pointerInput(valueRange) {
             detectDragGestures(
-                onDragEnd = { onFinished() },
-                onDragCancel = { onFinished() }
+                onDragStart = { dragging = true; direction = 0 },
+                onDragEnd = { dragging = false; curFinished() },
+                onDragCancel = { dragging = false; curFinished() }
             ) { change, _ ->
                 change.consume()
                 val usable = (size.width - 34f * density).coerceAtLeast(1f)
                 val f = ((change.position.x - 17f * density) / usable).coerceIn(0f, 1f)
-                onValueChange(valueRange.start + f * span)
+                emit(valueRange.start + f * span)
             }
         }
     ) {
         val w = maxWidth
-        // Track + fill, centred 24dp from the bottom (48dp touch zone).
-        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 9.dp)
+        // Track + fill, centred above the min/max row (48dp touch zone).
+        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 25.dp)
             .fillMaxWidth().height(30.dp)
             .clip(RoundedCornerShape(999.dp)).background(trackColor))
-        Box(Modifier.align(Alignment.BottomStart).padding(bottom = 9.dp)
+        Box(Modifier.align(Alignment.BottomStart).padding(bottom = 25.dp)
             .width(17.dp + (w - 34.dp) * frac).height(30.dp)
             .clip(RoundedCornerShape(999.dp)).background(fillColor))
         // White thumb with accent dot, centre on the fill end.
         val thumbX = (w - 34.dp) * frac
         Box(Modifier.align(Alignment.BottomStart)
-            .offset(x = thumbX, y = (-7).dp)
+            .offset(x = thumbX, y = (-23).dp)
             .size(34.dp).shadow(4.dp, CircleShape).clip(CircleShape)
             .background(thumbColor)
             .border(1.dp, Color.Black.copy(alpha = 0.12f), CircleShape),
             contentAlignment = Alignment.Center) {
             Box(Modifier.size(11.dp).clip(CircleShape).background(fillColor))
         }
+        // Min / max labels under both ends (0.12.6).
+        Text(valueLabel(valueRange.start), color = pal.muted,
+            fontFamily = MiraFont, fontSize = 11.sp,
+            fontWeight = FontWeight.Bold, maxLines = 1,
+            modifier = Modifier.align(Alignment.BottomStart))
+        Text(valueLabel(valueRange.endInclusive), color = pal.muted,
+            fontFamily = MiraFont, fontSize = 11.sp,
+            fontWeight = FontWeight.Bold, maxLines = 1,
+            modifier = Modifier.align(Alignment.BottomEnd))
         // Dark value bubble + tail above the thumb (photo style 5):
         // dark bubble + white text in EVERY theme, light border so it
-        // stays visible on Dark/AMOLED. Bubble body clamps at the
-        // ends but the tail keeps pointing at the thumb centre.
-        val bubbleW = maxOf(58.dp, (valueLabel(value).length * 9 + 22).dp)
+        // stays visible on Dark/AMOLED. While dragging the bubble grows
+        // and shows the direction arrow; width follows font scale so
+        // big system fonts never clip it.
+        val bubbleText = when {
+            dragging && direction > 0 -> "\u25B2 " + valueLabel(value)
+            dragging && direction < 0 -> "\u25BC " + valueLabel(value)
+            else -> valueLabel(value)
+        }
+        val charDp = (if (dragging) 11f else 9f) * fontScale
+        val bubbleW = maxOf(if (dragging) 68.dp else 58.dp,
+            (bubbleText.length * charDp + 24).dp)
         val bubbleX = (thumbX + 17.dp - bubbleW / 2)
             .coerceIn(0.dp, (w - bubbleW).coerceAtLeast(0.dp))
         val tailX = (thumbX + 17.dp - bubbleX - 4.5.dp)
@@ -361,11 +409,14 @@ internal fun DdSlider(value: Float, valueRange: ClosedFloatingPointRange<Float>,
                     .background(Color(0xFF1C1E1A))
                     .border(1.dp, Color.White.copy(alpha = 0.35f),
                         RoundedCornerShape(999.dp))
-                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                    .padding(horizontal = 8.dp,
+                        vertical = if (dragging) 7.dp else 5.dp),
                     contentAlignment = Alignment.Center) {
-                    Text(valueLabel(value), color = Color.White,
-                        fontFamily = MiraFont, fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(bubbleText, color = Color.White,
+                        fontFamily = MiraFont,
+                        fontSize = if (dragging) 16.sp else 13.sp,
+                        fontWeight = FontWeight.Bold, maxLines = 1,
+                        softWrap = false)
                 }
                 Box(Modifier.offset(x = tailX, y = (-4).dp).size(9.dp)
                     .rotate(45f).background(Color(0xFF1C1E1A))
@@ -414,27 +465,42 @@ internal fun DdSearchField(value: String, hint: String, pal: DdPalette,
             RoundedCornerShape(999.dp))
         .padding(start = 8.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(40.dp).clip(CircleShape).background(pal.sage),
-            contentAlignment = Alignment.Center) {
-            Icon(painterResource(R.drawable.dr_ic_search), contentDescription = null,
-                tint = pal.accentReadable, modifier = Modifier.size(20.dp))
-        }
-        Spacer(Modifier.width(10.dp))
-        Box(Modifier.weight(1f)) {
-            if (value.isEmpty()) Text(hint, color = pal.muted, fontSize = 15.sp,
-                fontFamily = MiraFont, maxLines = 1)
-            BasicTextField(value, onChange, singleLine = true,
-                textStyle = TextStyle(color = pal.text, fontSize = 15.sp, fontFamily = MiraFont),
-                cursorBrush = SolidColor(pal.accentReadable),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                modifier = Modifier.fillMaxWidth()
-                    .onFocusChanged { focused = it.isFocused }
-                    .semantics { contentDescription = hint })
-        }
+        // Icon + hint live in the field's decorationBox and the
+        // field is full-height (0.12.12 fix round): tapping
+        // anywhere on the pill except Clear - icon, padding,
+        // above/below the text line - focuses the search, a
+        // real 56dp target, not just the ~20dp text line.
+        BasicTextField(value, onChange, singleLine = true,
+            textStyle = TextStyle(color = pal.text, fontSize = 15.sp, fontFamily = MiraFont),
+            cursorBrush = SolidColor(pal.accentReadable),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            modifier = Modifier.weight(1f).heightIn(min = 56.dp)
+                .miraTapHapticObserve()
+                .miraNoAutofocus { focused = it }
+                .semantics { contentDescription = hint },
+            decorationBox = { inner ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(40.dp).clip(CircleShape)
+                        .background(pal.sage),
+                        contentAlignment = Alignment.Center) {
+                        Icon(painterResource(R.drawable.dr_ic_search),
+                            contentDescription = null,
+                            tint = pal.accentReadable,
+                            modifier = Modifier.size(20.dp))
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Box(Modifier.weight(1f)) {
+                        if (value.isEmpty()) Text(hint, color = pal.muted,
+                            fontSize = 15.sp, fontFamily = MiraFont,
+                            maxLines = 1)
+                        inner()
+                    }
+                }
+            })
         if (value.isNotEmpty()) {
             Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(999.dp))
                 .background(pal.sage)
-                .clickable { onChange("") }
+                .miraClickable { onChange("") }
                 .semantics { contentDescription = "Clear search" }
                 .padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
                 Text("Clear", color = pal.accentReadable, fontSize = 14.sp,
@@ -454,8 +520,15 @@ fun MiraBottomSheet(title: String, sub: String? = null, onDismiss: () -> Unit,
                     showCancel: Boolean = true,
                     content: @Composable () -> Unit) {
     val pal = ddRememberPalette()
+    val sheetContext = LocalContext.current
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        // Scrim tap / swipe dismiss buzzes like every other tap;
+        // button dismissals already buzzed via miraClickable and the
+        // 90ms debounce stops any double (0.12.6).
+        onDismissRequest = {
+            try { UiKit.vibrate(sheetContext) } catch (_: Exception) {}
+            onDismiss()
+        },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = pal.sheet,
         dragHandle = {
@@ -463,6 +536,24 @@ fun MiraBottomSheet(title: String, sub: String? = null, onDismiss: () -> Unit,
                 .clip(RoundedCornerShape(999.dp)).background(pal.outline))
         }
     ) {
+        // 0.12.14: the sheet is its own dialog window; it votes
+        // like the activity (held rate over a forced app, Auto
+        // normally) so opening a sheet in a MiraHz popup cannot
+        // drag the panel down either.
+        val sheetView = LocalView.current
+        androidx.compose.runtime.LaunchedEffect(sheetView) {
+            while (true) {
+                try {
+                    val provider = sheetView.parent as?
+                        androidx.compose.ui.window.DialogWindowProvider
+                    if (provider != null) {
+                        WindowRate.applyToWindow(
+                            sheetContext, provider.window)
+                    }
+                } catch (_: Exception) {}
+                kotlinx.coroutines.delay(700L)
+            }
+        }
         Column(Modifier.fillMaxWidth().heightIn(max = 640.dp).imePadding()
             .verticalScroll(rememberScrollState())
             .padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
@@ -472,7 +563,7 @@ fun MiraBottomSheet(title: String, sub: String? = null, onDismiss: () -> Unit,
             content()
             if (showCancel) Box(Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .clickable(role = Role.Button) { onDismiss() }
+                    .miraClickable(role = Role.Button) { onDismiss() }
                     .padding(vertical = 14.dp),
                     contentAlignment = Alignment.Center) {
                 Text("Cancel", color = pal.muted, fontSize = 15.sp,
@@ -492,7 +583,7 @@ internal fun DdOptionRow(label: String, sub: String?, selected: Boolean,
         .then(if (selected) Modifier.border(2.dp, pal.accentC, RoundedCornerShape(22.dp))
               else Modifier)
         .semantics { this.selected = selected; role = Role.RadioButton }
-        .clickable { onClick() }.padding(horizontal = 18.dp, vertical = 15.dp),
+        .miraClickable { onClick() }.padding(horizontal = 18.dp, vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(label, color = if (red) ddErrorColor(pal) else pal.text,
@@ -538,7 +629,7 @@ fun MiraConfirmSheet(title: String, sub: String, confirmLabel: String,
     MiraBottomSheet(title, sub, onDismiss) {
         Box(Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 56.dp)
             .clip(RoundedCornerShape(24.dp)).background(Color(0xFFB3261E))
-            .clickable { onConfirm() }.padding(vertical = 16.dp),
+            .miraClickable { onConfirm() }.padding(vertical = 16.dp),
             contentAlignment = Alignment.Center) {
             Text(confirmLabel, color = Color.White, fontSize = 16.sp,
                 fontWeight = FontWeight.Bold)
@@ -562,7 +653,7 @@ fun PermissionNeededSheet(name: String, onDismiss: () -> Unit,
         onDismiss) {
         Box(Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 56.dp)
             .clip(RoundedCornerShape(24.dp)).background(pal.accentC)
-            .clickable { onOpenPermissions() }.padding(vertical = 16.dp),
+            .miraClickable { onOpenPermissions() }.padding(vertical = 16.dp),
             contentAlignment = Alignment.Center) {
             Text("Open Permissions", color = pal.onAccent, fontSize = 16.sp,
                 fontWeight = FontWeight.Bold)
@@ -620,7 +711,7 @@ fun EngineChoiceSheet(detection: Boolean, onDismiss: () -> Unit,
                 .then(if (selected) Modifier
                       else Modifier.border(1.dp, pal.outline, RoundedCornerShape(24.dp)))
                 .semantics { this.selected = selected; role = Role.RadioButton }
-                .clickable {
+                .miraClickable {
                     if (!ready) {
                         EventLog.log(c, "I", "WriterChoice",
                             "${if (detection) "Detection" else "Writing"} engine not switched: " +
@@ -668,7 +759,7 @@ fun EngineChoiceSheet(detection: Boolean, onDismiss: () -> Unit,
 // ---------- colour wheel ----------
 
 internal fun ddRecentColors(c: Context): List<Int> {
-    val raw = Prefs.ui(c).getString("dr_recent_colors", "") ?: ""
+    val raw = Prefs.stringSafe(Prefs.ui(c), "dr_recent_colors", "") ?: ""
     return raw.split(",").mapNotNull { s ->
         val t = s.trim()
         try { AndroidColor.parseColor(t) } catch (_: Exception) {
@@ -723,6 +814,7 @@ fun ColourPickerSheet(initial: Int, title: String = "Custom colour",
                             var deg = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat()
                             if (deg < 0) deg += 360f
                             hue = deg; sat = dist.coerceIn(0f, 1f); syncHex()
+                            try { UiKit.vibrateTick(c) } catch (_: Exception) {}
                         }
                     }
                 }
@@ -734,6 +826,11 @@ fun ColourPickerSheet(initial: Int, title: String = "Custom colour",
                         val dist = sqrt(dx * dx + dy * dy) / cx
                         var deg = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat()
                         if (deg < 0) deg += 360f
+                        // Tick only when the hue step (10 degree sector)
+                        // changes, never per pixel (0.12.6).
+                        if ((deg / 10f).toInt() != (hue / 10f).toInt()) {
+                            try { UiKit.vibrateTick(c) } catch (_: Exception) {}
+                        }
                         hue = deg; sat = dist.coerceIn(0f, 1f); syncHex()
                     }
                 }) {
@@ -763,8 +860,8 @@ fun ColourPickerSheet(initial: Int, title: String = "Custom colour",
                 .border(2.dp, pal.outline, CircleShape))
             Box(Modifier.weight(1f).padding(start = 12.dp).height(52.dp)
                 .clip(RoundedCornerShape(16.dp)).background(pal.cardInner)
-                .border(1.dp, pal.outline, RoundedCornerShape(16.dp))
-                .padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                .border(1.dp, pal.outline, RoundedCornerShape(16.dp)),
+                contentAlignment = Alignment.Center) {
                 BasicTextField(hexText, { raw ->
                     // Keep partial typing intact; apply only complete hex
                     // (#RGB / RRGGBB / #RRGGBB / AARRGGBB) (bug 41).
@@ -779,7 +876,14 @@ fun ColourPickerSheet(initial: Int, title: String = "Custom colour",
                         fontFamily = MiraFont, textAlign = TextAlign.Center),
                     cursorBrush = SolidColor(pal.accentReadable),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-                    modifier = Modifier.fillMaxWidth())
+                    modifier = Modifier.fillMaxWidth()
+                        .heightIn(min = 52.dp).miraTapHapticObserve()
+                        .miraNoAutofocus(),
+                    decorationBox = { inner ->
+                        Box(Modifier.fillMaxWidth()
+                            .padding(horizontal = 12.dp),
+                            contentAlignment = Alignment.Center) { inner() }
+                    })
             }
             Text("R${AndroidColor.red(col)}\nG${AndroidColor.green(col)}\nB${AndroidColor.blue(col)}",
                 color = pal.muted, fontSize = 12.sp, fontFamily = MiraFont,
@@ -805,11 +909,10 @@ fun ColourPickerSheet(initial: Int, title: String = "Custom colour",
             for (sw in swatches) {
                 Box(Modifier.size(48.dp).clip(CircleShape).background(Color(sw))
                     .border(2.dp, pal.outline, CircleShape)
-                    .clickable {
+                    .miraClickable {
                         val out = FloatArray(3); AndroidColor.colorToHSV(sw, out)
                         hue = out[0]; sat = out[1]; value = out[2]
                         syncHex()
-                        try { UiKit.vibrate(c) } catch (_: Exception) {}
                     }
                     .semantics {
                         contentDescription = "Colour ${ddHex(sw)}"
@@ -825,8 +928,7 @@ fun ColourPickerSheet(initial: Int, title: String = "Custom colour",
             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.weight(1f).heightIn(min = 52.dp)
                 .clip(RoundedCornerShape(999.dp)).background(pal.cardInner)
-                .clickable {
-                    try { UiKit.vibrate(c) } catch (_: Exception) {}
+                .miraClickable {
                     onDismiss()
                 }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
                 Text("Cancel", color = pal.muted, fontSize = 16.sp,
@@ -834,9 +936,8 @@ fun ColourPickerSheet(initial: Int, title: String = "Custom colour",
             }
             Box(Modifier.weight(1f).heightIn(min = 52.dp)
                 .clip(RoundedCornerShape(999.dp)).background(Color(col))
-                .clickable {
+                .miraClickable {
                     ddRememberColor(c, col)
-                    try { UiKit.vibrate(c) } catch (_: Exception) {}
                     onApply(col)
                 }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
                 Text("Apply", color = Color(ddOnColor(col)), fontSize = 16.sp,
@@ -894,7 +995,11 @@ fun showBackupSheet(activity: Activity) {
                 WindowManager.LayoutParams.WRAP_CONTENT)
             setGravity(android.view.Gravity.BOTTOM)
         }
+        WindowRate.applyToWindow(activity, dialog.window)
         dialog.setCanceledOnTouchOutside(true)
+        dialog.setOnCancelListener {
+            try { UiKit.vibrate(activity) } catch (_: Exception) {}
+        }
         dialog.show()
     } catch (e: Exception) {
         EventLog.log(activity, "E", "Backup", "backup sheet failed ${e.message}")

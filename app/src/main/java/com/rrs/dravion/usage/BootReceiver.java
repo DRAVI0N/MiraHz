@@ -38,12 +38,15 @@ public class BootReceiver extends BroadcastReceiver {
                 && !"android.intent.action.QUICKBOOT_POWERON".equals(action)
                 && !"com.htc.intent.action.QUICKBOOT_POWERON".equals(action)) return;
         Context ctx = context.getApplicationContext();
-        if (!Prefs.ui(ctx).getBoolean("dr_boot_autostart", true)) {
+        if (!Prefs.boolSafe(ctx, "dr_boot_autostart", true)) {
             EventLog.log(ctx, "I", "Boot", "Start after restart is OFF, not starting (" + action + ")");
             return;
         }
         if (!Prefs.serviceOn(ctx)) {
-            EventLog.log(ctx, "I", "Boot", "Service is OFF, not starting after restart (" + action + ")");
+            // Monitor stays off, but the refresh overlay is its
+            // own setting: restart it if it was on.
+            EventLog.log(ctx, "I", "Boot", "Service is OFF, monitor not starting after restart (" + action + ")");
+            startOverlayIfWanted(ctx);
             return;
         }
         // Kill-safe Accessibility rebind recovery first (Bug28): if a
@@ -99,7 +102,7 @@ public class BootReceiver extends BroadcastReceiver {
     }
 
     private void startOverlayIfWanted(Context ctx) {
-        if (!Prefs.ui(ctx).getBoolean("dr_show_refresh_rate", false)) return;
+        if (!Prefs.boolSafe(ctx, "dr_show_refresh_rate", false)) return;
         if (!Settings.canDrawOverlays(ctx)) {
             EventLog.log(ctx, "W", "Boot",
                     "Overlay was on but overlay permission is missing, not starting");

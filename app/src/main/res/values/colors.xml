@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources><color name="dr_bg">#FFF3F5EC</color>
     <color name="dr_card">#FFE7EDDB</color>
-    <color name="dr_card_inner">#FFFCFDFA</color>
+    <color name="dr_card_inner">#FFEFF3E1</color>
     <color name="dr_sage">#FFDDE8CE</color>
     <color name="dr_lime">#FFC6E89B</color>
     <color name="dr_primary">#FF4F6430</color>
@@ -12,7 +12,7 @@
     <color name="dr_mono">#FF46503C</color>
     <color name="dr_outline">#FFC4CCB6</color>
     <color name="dr_dock">#FFE9EBE0</color>
-    <color name="dr_segment_on">#FFFFFFFF</color>
+    <color name="dr_segment_on">#FFDDE8CE</color>
     <color name="dr_error">#FFB3261E</color>
 <color name="btn_green">@android:color/holo_green_light</color>
     <color name="btn_red">@android:color/holo_red_light</color>

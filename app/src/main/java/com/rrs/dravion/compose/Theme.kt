@@ -8,9 +8,14 @@ import android.graphics.Color as AndroidColor
 import android.view.View
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Indication
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -18,7 +23,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
@@ -34,6 +42,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -45,10 +55,19 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -180,21 +199,21 @@ fun miraAccentReadable(c: Context): Int {
 
 /** Default glow is clearly visible, not a hint (bug 45). */
 fun miraGlowDp(c: Context): Int =
-    if (!Prefs.ui(c).getBoolean("dr_motion_fx", true)) 0
-    else when (Prefs.ui(c).getString("dr_shadow_level", "subtle")) {
+    if (!Prefs.boolSafe(c, "dr_motion_fx", true)) 0
+    else when (Prefs.stringSafe(Prefs.ui(c), "dr_shadow_level", "subtle")) {
         "off" -> 0; "strong" -> 10; "glow" -> 16; else -> 6
     }
 
 /** Animation Intensity + Motion effects, read live in Compose (bug 38). */
 fun miraAnimScale(c: Context): Float {
-    if (!Prefs.ui(c).getBoolean("dr_motion_fx", true)) return 0f
-    return when (Prefs.ui(c).getString("dr_animation", "medium")) {
+    if (!Prefs.boolSafe(c, "dr_motion_fx", true)) return 0f
+    return when (Prefs.stringSafe(Prefs.ui(c), "dr_animation", "medium")) {
         "low" -> 0.5f; "high" -> 1.6f; else -> 1f
     }
 }
 
 fun miraRippleEnabled(c: Context): Boolean =
-    Prefs.ui(c).getBoolean("dr_ripple_fx", true)
+    Prefs.boolSafe(c, "dr_ripple_fx", true)
 
 /**
  * Custom/Dynamic accent tints the whole palette (bg/card/dock/sheet/sage),
@@ -215,8 +234,17 @@ fun miraTintPalette(p: IntArray, accent: Int, dark: Boolean, amoled: Boolean,
         tint(8, 0.30f); tint(9, if (amoled) 0.06f else 0.14f)
         if (!amoled) tint(10, 0.18f)
     } else {
-        tint(0, 0.08f); tint(1, 0.14f); tint(2, 0.05f); tint(3, 0.28f)
+        tint(0, 0.08f); tint(1, 0.14f); tint(2, 0.16f); tint(3, 0.28f)
         tint(8, 0.25f); tint(9, 0.12f); tint(10, 0.14f)
+    }
+    // Muted subtitle must stay >=4.5:1 on the tinted inner/card surface
+    // even for strong custom accents (0.12.6 Chowkidar F3): blend it
+    // toward the text colour until it clears the bar.
+    var guard = 0
+    while ((miraContrast(out[5], out[2]) < 4.5 ||
+            miraContrast(out[5], out[1]) < 4.5) && guard < 24) {
+        out[5] = miraBlend(out[5], out[4], 0.15f)
+        guard++
     }
     // Primary follows the readable accent so nothing stays olive (bug 16).
     out[6] = miraAccentReadableInt(accent, dark, out[0])
@@ -225,8 +253,8 @@ fun miraTintPalette(p: IntArray, accent: Int, dark: Boolean, amoled: Boolean,
 }
 
 fun miraCustomOrDynamic(c: Context): Boolean {
-    if (Prefs.ui(c).getBoolean("dr_dynamic", false)) return true
-    val name = Prefs.ui(c).getString("dr_accent", "lime") ?: "lime"
+    if (Prefs.boolSafe(c, "dr_dynamic", false)) return true
+    val name = Prefs.stringSafe(Prefs.ui(c), "dr_accent", "lime") ?: "lime"
     return name == "custom" || name.startsWith("#")
 }
 
@@ -239,7 +267,7 @@ fun miraColors(c: Context): MiraColors {
     return MiraColors(
         bg = col(0, 0xFFF3F5EC.toInt()),
         card = col(1, 0xFFE7EDDB.toInt()),
-        cardInner = col(2, 0xFFFCFDFA.toInt()),
+        cardInner = col(2, 0xFFEFF3E1.toInt()),
         sage = col(3, 0xFFDDE8CE.toInt()),
         text = col(4, 0xFF171C11.toInt()),
         muted = col(5, 0xFF5F6656.toInt()),
@@ -388,6 +416,207 @@ fun MiraTheme(content: @Composable () -> Unit) {
     }
 }
 
+
+/**
+ * The one tap-haptic clickable for the whole UI (0.12.6): identical to
+ * Modifier.clickable, plus one light buzz through UiKit.vibrate (which
+ * respects the Click vibrations switch + strength and debounces nested
+ * taps). Every row/card/chip/tab/button uses this, never a raw clickable.
+ */
+@Composable
+fun Modifier.miraClickable(
+    enabled: Boolean = true,
+    onClickLabel: String? = null,
+    role: Role? = null,
+    interactionSource: MutableInteractionSource? = null,
+    indication: Indication? = null,
+    useDefaultIndication: Boolean = true,
+    onClick: () -> Unit
+): Modifier {
+    val context = LocalContext.current
+    val defaultSrc = remember { MutableInteractionSource() }
+    val src = interactionSource ?: defaultSrc
+    val ind = if (useDefaultIndication) LocalIndication.current else indication
+    return this.clickable(
+        interactionSource = src, indication = ind, enabled = enabled,
+        onClickLabel = onClickLabel, role = role
+    ) {
+        onClick()
+        try { UiKit.vibrate(context) } catch (_: Exception) {}
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun Modifier.miraCombinedClickable(
+    enabled: Boolean = true,
+    onClickLabel: String? = null,
+    role: Role? = null,
+    onLongClickLabel: String? = null,
+    onLongClick: (() -> Unit)? = null,
+    onClick: () -> Unit
+): Modifier {
+    val context = LocalContext.current
+    return this.combinedClickable(
+        enabled = enabled, onClickLabel = onClickLabel, role = role,
+        onLongClickLabel = onLongClickLabel,
+        onLongClick = onLongClick?.let { lc ->
+            { lc(); try { UiKit.vibrate(context) } catch (_: Exception) {} }
+        }
+    ) {
+        onClick()
+        try { UiKit.vibrate(context) } catch (_: Exception) {}
+    }
+}
+
+/**
+ * Tap haptic for surfaces that are not clickables (text fields):
+ * observes the tap without consuming it, so focus/cursor still work,
+ * and buzzes once on release if the finger stayed put (0.12.6).
+ */
+@Composable
+fun Modifier.miraTapHapticObserve(): Modifier {
+    val context = LocalContext.current
+    return this.pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                val up = waitForUpOrCancellation()
+                if (up != null) {
+                    val dx = up.position.x - down.position.x
+                    val dy = up.position.y - down.position.y
+                    if (dx * dx + dy * dy < 40f * 40f) {
+                        try { UiKit.vibrate(context) } catch (_: Exception) {}
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 0.12.12 floating pill touch block: header/dock pills float
+ * over scrolling content, so taps on the pill surface itself
+ * must not fall through to the item behind it. Children (tabs,
+ * search field, buttons) still get their taps first - this
+ * only consumes what reaches the pill in the Main pass.
+ */
+@Composable
+fun Modifier.miraBlockTouches(): Modifier =
+    this.pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                awaitPointerEvent().changes.forEach { it.consume() }
+            }
+        }
+    }
+
+/**
+ * 0.12.13 no-autofocus guard for every text field (search bars,
+ * hex, animation value). The keyboard must open only when the
+ * user taps the field (or activates it through accessibility /
+ * a hardware keyboard), never by itself on page open, tab
+ * switch or rotation.
+ *
+ * 0.12.12 crashed on launch (StackOverflowError, user log
+ * 2026-12-31 17:46): its guard called clearFocus(true) inside
+ * onFocusChanged. Clearing the only focusable node makes
+ * Android rootViewRequestFocus() immediately re-focus that same
+ * field, the guard cleared again, and the two recursed until
+ * the stack died. So this guard NEVER clears focus and never
+ * fights a focus gain after the fact. Instead the field simply
+ * cannot take focus at all (focusProperties canFocus = false)
+ * until the user shows intent:
+ *  - a pointer down on the field (Initial pass, before the
+ *    field handles the tap) unlocks it and requests focus once
+ *    the unlock has composed (bounded frame retries, then it
+ *    gives up - no loop is possible, each retry is a frame);
+ *  - a TalkBack double-tap is a semantics click with no pointer
+ *    event, so the merged semantics onClick unlocks + requests
+ *    the same way;
+ *  - hardware-keyboard input mode unlocks without requesting,
+ *    so Tab navigation can reach the field.
+ * There is no time-based unlock: after any delay the field
+ * would again be the first focusable node and a window-focus
+ * regain could pop the keyboard without a tap. Unlock state is
+ * plain remember (never saved), so rotation / process death /
+ * tab switch (new composition) always starts locked. While
+ * locked the field still renders, shows its value and stays in
+ * the accessibility tree; only input focus is refused.
+ * onFocusChanged only reports state - it must never call
+ * clearFocus/requestFocus (that was the crash). Clear pill,
+ * IME Search action and typing are untouched.
+ */
+@Composable
+fun Modifier.miraNoAutofocus(
+    onFocusedChange: (Boolean) -> Unit = {}
+): Modifier {
+    val keyboard = LocalSoftwareKeyboardController.current
+    val inputMode = LocalInputModeManager.current
+    val focusRequester = remember { FocusRequester() }
+    var unlocked by remember {
+        mutableStateOf(inputMode.inputMode == InputMode.Keyboard)
+    }
+    var focused by remember { mutableStateOf(false) }
+    var requestPending by remember { mutableStateOf(false) }
+    // Hardware keyboard: unlock (never request) so Tab can land.
+    LaunchedEffect(inputMode.inputMode) {
+        if (inputMode.inputMode == InputMode.Keyboard) unlocked = true
+    }
+    // One bounded focus request after a tap / accessibility
+    // click unlock. Retries are per-frame (never synchronous
+    // recursion) and capped; if focus never lands the field
+    // simply stays unfocused and the next tap tries again.
+    LaunchedEffect(requestPending) {
+        if (requestPending) {
+            var tries = 0
+            while (!focused && tries < 30) {
+                try { focusRequester.requestFocus() }
+                catch (_: Exception) {}
+                if (!focused) withFrameNanos { }
+                tries++
+            }
+            if (focused) {
+                try { keyboard?.show() } catch (_: Exception) {}
+            }
+            requestPending = false
+        }
+    }
+    return this
+        .pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    if (event.changes.any { it.pressed }) {
+                        if (!unlocked) {
+                            unlocked = true
+                            requestPending = true
+                        } else if (focused) {
+                            // Already focused but keyboard was
+                            // dismissed (Back): a fresh tap must
+                            // bring it back.
+                            try { keyboard?.show() }
+                            catch (_: Exception) {}
+                        }
+                    }
+                }
+            }
+        }
+        .focusProperties { canFocus = unlocked }
+        .focusRequester(focusRequester)
+        .onFocusChanged { state ->
+            focused = state.isFocused
+            onFocusedChange(state.isFocused)
+        }
+        .semantics(mergeDescendants = true) {
+            onClick {
+                if (!unlocked) unlocked = true
+                requestPending = true
+                true
+            }
+        }
+}
+
 /**
  * The one jelly/metaball switch (exact UiKit jelly drawables):
  * 58x34dp pill track, accent when on, white thumb that elongates towards
@@ -402,6 +631,7 @@ fun MiraJellySwitch(
     contentDescription: String? = null
 ) {
     val colors = LocalMiraColors.current
+    val contextForHaptic = LocalContext.current
     val stretch = remember { Animatable(0f) }
     var first by remember { androidx.compose.runtime.mutableStateOf(true) }
     LaunchedEffect(checked) {
@@ -416,7 +646,9 @@ fun MiraJellySwitch(
     }
     val thumbX by animateDpAsState(
         targetValue = if (checked) 30.dp else 2.dp,
-        animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
+        // Animations & effects OFF: thumb snaps, no spring frames.
+        animationSpec = if (colors.animScale <= 0f) snap()
+            else spring(dampingRatio = 0.62f, stiffness = 420f),
         label = "jellyThumb"
     )
     val track = when {
@@ -437,7 +669,12 @@ fun MiraJellySwitch(
                 value = checked,
                 enabled = enabled && onCheckedChange != null,
                 role = Role.Switch,
-                onValueChange = { onCheckedChange?.invoke(it) }
+                onValueChange = { v ->
+                    onCheckedChange?.invoke(v)
+                    // Callback first: turning Click vibrations ON buzzes
+                    // once, turning it OFF stays silent (0.12.6).
+                    try { UiKit.vibrate(contextForHaptic) } catch (_: Exception) {}
+                }
             )
             .alpha(if (enabled) 1f else 0.45f),
         contentAlignment = Alignment.CenterStart

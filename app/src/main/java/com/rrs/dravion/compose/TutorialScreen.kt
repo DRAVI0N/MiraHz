@@ -5,7 +5,6 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -195,7 +194,7 @@ fun TutorialScreen(activity: Activity) {
                     ) {
                         Row(
                             Modifier
-                                .clickable(role = Role.Checkbox) {
+                                .miraClickable(role = Role.Checkbox) {
                                     setChecked(position, !isChecked(position))
                                 }
                                 .padding(vertical = 4.dp),
@@ -203,7 +202,9 @@ fun TutorialScreen(activity: Activity) {
                         ) {
                             Checkbox(
                                 checked = isChecked(position),
-                                onCheckedChange = { setChecked(position, it) },
+                                // Row handles the tap (and buzz); the box
+                                // itself is decorative (0.12.6).
+                                onCheckedChange = null,
                                 colors = CheckboxDefaults.colors(
                                     checkedColor = colors.accentReadable,
                                     checkmarkColor = Color(miraOnColor(
@@ -230,7 +231,7 @@ fun TutorialScreen(activity: Activity) {
                                 .padding(top = 8.dp)
                                 .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(999.dp))
-                                .clickable(role = Role.Button) { activity.finish() }
+                                .miraClickable(role = Role.Button) { activity.finish() }
                                 .padding(horizontal = 16.dp, vertical = 12.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -278,7 +279,7 @@ fun TutorialScreen(activity: Activity) {
                     .alpha(if (i == 0) 0f else 1f)
                     .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .clickable(enabled = i > 0, role = Role.Button) {
+                    .miraClickable(enabled = i > 0, role = Role.Button) {
                         scope.launch { pagerState.animateScrollToPage(i - 1) }
                     }
                     .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -296,8 +297,7 @@ fun TutorialScreen(activity: Activity) {
                     .alpha(if (nextOk) 1f else 0.45f)
                     .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .clickable(role = Role.Button) {
-                        UiKit.vibrate(context)
+                    .miraClickable(role = Role.Button) {
                         if (!nextOk) {
                             UiKit.pill(context,
                                 "Please tick the box above to continue")

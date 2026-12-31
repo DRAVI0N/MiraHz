@@ -7,9 +7,13 @@ import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,24 +48,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rrs.dravion.Engine
 import com.rrs.dravion.EventLog
+import com.rrs.dravion.WindowRate
 import com.rrs.dravion.Prefs
 import com.rrs.dravion.R
 import com.rrs.dravion.Writers
@@ -77,7 +85,7 @@ import kotlin.math.roundToInt
 private fun ddIsLtpo(c: Context): Boolean = DisplayCheck.isLtpo(c)
 
 private fun ddRestartOverlay(c: Context) {
-    if (!Prefs.ui(c).getBoolean("dr_show_refresh_rate", false)) return
+    if (!Prefs.boolSafe(c, "dr_show_refresh_rate", false)) return
     try {
         val i = Intent().setClassName(c, "com.rrs.dravion.services.DravionRateOverlayService")
         c.stopService(i); c.startService(i)
@@ -86,21 +94,69 @@ private fun ddRestartOverlay(c: Context) {
     }
 }
 
+/**
+ * 0.12.5 minimizable section header: a proper MiraHz card row, same
+ * language as the setting rows inside (pale sage icon circle, bold
+ * title, grey state summary under it, small chevron circle on the
+ * right that rotates down when expanded). The card surface + glow
+ * shadow come from the section wrapper, so header and expanded
+ * content read as one card. Full-width 68dp tap target; ripple is
+ * clipped to the header only (square bottom corners while expanded,
+ * so it never washes over the content). Motion off = no rotation
+ * animation. TalkBack gets one merged node: title + summary +
+ * Expanded/Collapsed state, Button role.
+ */
 @Composable
-private fun DdSectionLabel(text: String, pal: DdPalette) {
-    Text(text, color = pal.muted, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(top = 22.dp, bottom = 10.dp, start = 4.dp))
+internal fun DdSectionHeader(iconRes: Int, text: String, summary: String?,
+                            expanded: Boolean, searching: Boolean,
+                            pal: DdPalette, onToggle: () -> Unit) {
+    val rot by animateFloatAsState(if (expanded) 90f else 0f,
+        tween((260 * miraAnimScale(LocalContext.current)).toInt()),
+        label = "sectionChevron")
+    val shape = if (expanded)
+        RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+    else RoundedCornerShape(26.dp)
+    Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).clip(shape)
+        .semantics(mergeDescendants = true) {
+            contentDescription =
+                if (summary.isNullOrEmpty()) "$text section"
+                else "$text section, $summary"
+            stateDescription = if (expanded) "Expanded" else "Collapsed"
+        }
+        .then(if (searching) Modifier
+              else Modifier.miraClickable(role = Role.Button) { onToggle() })
+        .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        DdIconTile(iconRes, text, pal, size = 46)
+        Column(Modifier.weight(1f).padding(horizontal = 13.dp)) {
+            Text(text, color = pal.text, fontSize = 16.sp,
+                fontWeight = FontWeight.Bold, maxLines = 1,
+                overflow = TextOverflow.Ellipsis)
+            if (!summary.isNullOrEmpty()) {
+                Text(summary, color = pal.muted, fontSize = 13.sp,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp))
+            }
+        }
+        Box(Modifier.size(30.dp).clip(CircleShape).background(pal.sage),
+            contentAlignment = Alignment.Center) {
+            Box(Modifier.rotate(rot)) { DdChevron(pal) }
+        }
+    }
 }
 
+// Inner row glow is capped at 10dp (0.12.5): rows sit 12dp inside
+// the section card, so the 16dp 'glow' shadow level would clip at
+// the card edge. The section card itself keeps the full glow.
 @Composable
 private fun DdRowCard(iconRes: Int, title: String, sub: String?, pal: DdPalette,
                       alpha: Float = 1f, onClick: (() -> Unit)? = null,
                       trailing: @Composable () -> Unit = { DdChevron(pal) }) {
     Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).heightIn(min = 72.dp)
-        .alpha(alpha).shadow(pal.glowDp.dp, RoundedCornerShape(26.dp),
+        .alpha(alpha).shadow(minOf(pal.glowDp, 10).dp, RoundedCornerShape(26.dp),
             ambientColor = pal.accentReadable, spotColor = pal.accentReadable)
-        .clip(RoundedCornerShape(26.dp)).background(pal.card)
-        .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+        .clip(RoundedCornerShape(26.dp)).background(pal.cardInner)
+        .then(if (onClick != null) Modifier.miraClickable { onClick() } else Modifier)
         .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         DdIconTile(iconRes, title, pal)
@@ -115,7 +171,9 @@ private fun DdRowCard(iconRes: Int, title: String, sub: String?, pal: DdPalette,
 
 @Composable
 fun SettingsScreen(onOpenPermissions: () -> Unit = {},
-                   onOpenDiagnostics: () -> Unit = {}) {
+                   onOpenDiagnostics: () -> Unit = {},
+                   bottomContentPadding: Dp = 16.dp,
+                   topContentPadding: Dp = 14.dp) {
     val c = LocalContext.current
     val activity = c.ddActivity()
     var tick by remember { mutableIntStateOf(0) }
@@ -135,11 +193,11 @@ fun SettingsScreen(onOpenPermissions: () -> Unit = {},
         UiKit.pill(c, msg)
     }
 
-    val overlayOn = ui.getBoolean("dr_show_refresh_rate", false) &&
+    val overlayOn = Prefs.boolSafe(ui, "dr_show_refresh_rate", false) &&
         Settings.canDrawOverlays(c)
-    val smartPkg = ui.getString("dr_smart_suggest_pkg", "") ?: ""
+    val smartPkg = Prefs.stringSafe(ui, "dr_smart_suggest_pkg", "") ?: ""
     val smartVisible = smartPkg.isNotEmpty() &&
-        !ui.getBoolean("dr_smart_dismiss_$smartPkg", false)
+        !Prefs.boolSafe(ui, "dr_smart_dismiss_$smartPkg", false)
     fun vis(words: String, base: Boolean = true): Boolean {
         if (!base) return false
         val tokens = query.trim().lowercase(Locale.US)
@@ -163,6 +221,18 @@ fun SettingsScreen(onOpenPermissions: () -> Unit = {},
         "batteryHead" to "battery refresh threshold limit method automation",
         "battery" to "battery limit threshold 60hz automation",
         "batteryLevel" to "battery threshold level percent automation",
+        "battSavers" to "battery saver switches save mah drain",
+        "bsFast" to "fast background checks monitor polling battery saver mah",
+        "bsWatch" to "rate watchdog reconcile reapply battery saver mah",
+        "bsRescue" to "usage rescue check accessibility battery saver mah",
+        "bsLog" to "event log diagnostics storage battery saver mah",
+        "bsWireless" to "wireless keepalive ping reconnect battery saver mah",
+        "bsOverlay" to "fast overlay updates panel frame battery saver mah",
+        "bsDiag" to "diagnostics live refresh log battery saver mah",
+        "bsScreen" to "screen live updates service card permissions battery saver mah",
+        "bsAnim" to "animations effects glow transitions pill wave battery saver mah",
+        "bsRipple" to "ripple effects tapped buttons battery saver mah",
+        "bsVib" to "click vibrations haptic taps battery saver mah",
         "schedules" to "schedule schedules night power saver battery saver rule time automation",
         "touch" to "touch adaptive idle ltpo scroll rate automation",
         "appearance" to "appearance theme light dark system mode grid density compact default large animation intensity amoled mode dynamic colors accent color colour motion shadow intensity ripple effects haptic vibration strength click vibrations effects switch display",
@@ -189,35 +259,92 @@ fun SettingsScreen(onOpenPermissions: () -> Unit = {},
         "ovHz", "ovIdle" -> vis(kw[key]!!, overlayOn || query.isNotBlank())
         else -> vis(kw[key]!!)
     }
+    val battRowKeys = listOf("bsFast", "bsWatch", "bsRescue", "bsLog",
+        "bsWireless", "bsOverlay", "bsDiag", "bsScreen", "bsAnim",
+        "bsRipple", "bsVib")
+    val battSaversVisible = v("battSavers") || battRowKeys.any { v(it) }
     val anyVisible = kw.keys.any { v(it) }
 
-    Column(Modifier.fillMaxSize().background(pal.bg).statusBarsPadding().imePadding()
+    // 0.12.4 collapsible sections. Collapsed state lives in prefs
+    // (plain booleans, safe-read), so rotation and process death
+    // restore it with no saved-state parcelable involved. While
+    // searching, every section with a match is forced open so a
+    // collapsed section can never hide a search result; the stored
+    // collapsed state is untouched and returns when search clears.
+    val searching = query.isNotBlank()
+    val sectionAnimMs = (280 * miraAnimScale(c)).toInt()
+    @Composable
+    fun DdSection(key: String, iconRes: Int, title: String, summary: String?,
+                  visible: Boolean, content: @Composable () -> Unit) {
+        if (!visible) return
+        val expanded = searching || !Prefs.sectionCollapsed(c, key)
+        // 0.12.5: header + content live in ONE rounded card (card
+        // surface, accent glow shadow, same rhythm as the setting
+        // rows). Inner rows use the lighter cardInner surface so
+        // they stay readable on it in Light/Dark/AMOLED. Content
+        // is inset 12dp; the rows' own 10dp bottom padding
+        // becomes the card's bottom padding.
+        // 0.12.9: collapsed/minimized section cards get a bit
+        // more gap (16dp) so they look separated; expanded
+        // sections keep the tighter 10dp rhythm.
+        Column(Modifier.fillMaxWidth()
+            .padding(bottom = if (expanded) 10.dp else 16.dp)
+            .shadow(pal.glowDp.dp, RoundedCornerShape(26.dp),
+                ambientColor = pal.accentReadable,
+                spotColor = pal.accentReadable)
+            .clip(RoundedCornerShape(26.dp)).background(pal.card)) {
+            DdSectionHeader(iconRes, title, summary, expanded,
+                searching, pal) {
+                ui.edit().putBoolean(key, expanded).apply(); bump()
+            }
+            AnimatedVisibility(expanded,
+                enter = expandVertically(tween(sectionAnimMs)),
+                exit = shrinkVertically(tween(sectionAnimMs))) {
+                Column(Modifier.padding(horizontal = 12.dp)) { content() }
+            }
+        }
+    }
+
+    // Keyboard blank-space rule (0.12.9, kept in 0.12.12):
+    // edge-to-edge window does not resize for the keyboard, so
+    // imePadding keeps the list bottom at the keyboard top in
+    // both the tab and the standalone activity. The tab host
+    // passes a small end padding while the keyboard is up
+    // (16dp) and the full dock clearance only when it is down,
+    // so no blank strip stacks on top of imePadding.
+    Column(Modifier.fillMaxSize().background(pal.bg).statusBarsPadding()
+        .imePadding()
         .verticalScroll(rememberScrollState())
         .padding(horizontal = 16.dp)) {
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(topContentPadding))
         DdSearchField(query, "Search settings...", pal, Modifier.fillMaxWidth()) {
             query = it
         }
+        Spacer(Modifier.height(12.dp))
 
         // ---------- Engine ----------
-        if (v("engine") || v("refresh") || v("permissions") || v("boot") || v("smart")) {
-            DdSectionLabel("Engine", pal)
-        }
+        DdSection(Prefs.SECTION_ENGINE, R.drawable.dr_ic_bolt, "Engine",
+            (if (ddDetectionChoice(c) == "usage") "Usage Access"
+             else "Accessibility") + " + " + when (ddWriterChoice(c)) {
+                "wireless" -> "Wireless"; "shizuku" -> "Shizuku"
+                else -> "Modify" },
+            v("engine") || v("refresh") || v("permissions") ||
+                v("boot") || v("smart")) {
         if (v("engine")) {
             val det = if (ddDetectionChoice(c) == "usage") "Usage Access" else "Accessibility"
             val wr = when (ddWriterChoice(c)) {
                 "wireless" -> "Wireless"; "shizuku" -> "Shizuku"; else -> "Modify"
             }
             Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)
-                .clip(RoundedCornerShape(28.dp)).background(pal.card)
-                .clickable { sheet = "engine" }.padding(20.dp)) {
+                .clip(RoundedCornerShape(28.dp)).background(pal.cardInner)
+                .miraClickable { sheet = "engine" }.padding(20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     DdIconTile(R.drawable.dr_ic_bolt, "Active Engine", pal)
                     Column(Modifier.weight(1f).padding(start = 14.dp)) {
                         Text("Active Engine", color = pal.text, fontSize = 18.sp,
                             fontWeight = FontWeight.Bold)
-                        Text("Detection: Usage Access or Accessibility. Rate writer: " +
-                            "Modify system settings (Shizuku/Wireless optional).",
+                        Text("Detection + rate writer. Best battery: " +
+                            "Accessibility + Modify.",
                             color = pal.muted, fontSize = 13.sp,
                             modifier = Modifier.padding(top = 3.dp))
                     }
@@ -225,7 +352,7 @@ fun SettingsScreen(onOpenPermissions: () -> Unit = {},
                 // Two lines, fully visible: detection / writing.
                 Box(Modifier.fillMaxWidth().padding(top = 14.dp).heightIn(min = 56.dp)
                     .clip(RoundedCornerShape(999.dp)).background(pal.accentC)
-                    .clickable { sheet = "engine" }.padding(vertical = 10.dp),
+                    .miraClickable { sheet = "engine" }.padding(vertical = 10.dp),
                     contentAlignment = Alignment.Center) {
                     Text("Detection: $det\nWriting: $wr", color = pal.onAccent,
                         fontSize = 15.sp, fontWeight = FontWeight.Bold,
@@ -234,7 +361,7 @@ fun SettingsScreen(onOpenPermissions: () -> Unit = {},
             }
         }
         if (v("refresh")) {
-            val m = ui.getString("overrideRefreshMode", "AUTO") ?: "AUTO"
+            val m = Prefs.stringSafe(ui, "overrideRefreshMode", "AUTO") ?: "AUTO"
             val brand = (Build.MANUFACTURER + " " + Build.BRAND).lowercase(Locale.US)
             val autoName = when {
                 brand.contains("samsung") -> "Samsung"
@@ -255,7 +382,7 @@ fun SettingsScreen(onOpenPermissions: () -> Unit = {},
         }
         if (v("permissions")) {
             DdRowCard(R.drawable.dr_ic_shield, "Permissions",
-                "Detection, rate writer and optional backups - what each one does",
+                "What each permission does",
                 pal, onClick = {
                     try { onOpenPermissions() } catch (e: Exception) {
                         EventLog.log(c, "E", "Settings",
@@ -265,7 +392,7 @@ fun SettingsScreen(onOpenPermissions: () -> Unit = {},
                 })
         }
         if (v("boot")) {
-            val on = ui.getBoolean("dr_boot_autostart", true)
+            val on = Prefs.boolSafe(ui, "dr_boot_autostart", true)
             DdRowCard(R.drawable.dr_ic_bolt, "Start after restart",
                 "Run in the background after phone restart", pal,
                 onClick = {
@@ -290,7 +417,7 @@ fun SettingsScreen(onOpenPermissions: () -> Unit = {},
                     c.packageManager.getApplicationInfo(smartPkg, 0)).toString()
             } catch (_: Exception) { smartPkg }
             Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)
-                .clip(RoundedCornerShape(28.dp)).background(pal.card).padding(20.dp)) {
+                .clip(RoundedCornerShape(28.dp)).background(pal.cardInner).padding(20.dp)) {
                 Text("Smart Session", color = pal.text, fontSize = 17.sp,
                     fontWeight = FontWeight.Bold)
                 Text("Long 120Hz session in $label. 90Hz may be more stable.",
@@ -299,7 +426,7 @@ fun SettingsScreen(onOpenPermissions: () -> Unit = {},
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.weight(1f).heightIn(min = 52.dp)
                         .clip(RoundedCornerShape(999.dp)).background(pal.accentC)
-                        .clickable {
+                        .miraClickable {
                             if (smartPkg.isNotEmpty()) {
                                 Prefs.user(c).edit().putInt(smartPkg, 90).apply()
                                 ui.edit().remove("dr_smart_suggest_pkg").apply()
@@ -323,8 +450,8 @@ fun SettingsScreen(onOpenPermissions: () -> Unit = {},
                             fontWeight = FontWeight.Bold)
                     }
                     Box(Modifier.weight(1f).heightIn(min = 52.dp)
-                        .clip(RoundedCornerShape(999.dp)).background(pal.cardInner)
-                        .clickable {
+                        .clip(RoundedCornerShape(999.dp)).background(pal.card)
+                        .miraClickable {
                             if (smartPkg.isNotEmpty()) {
                                 ui.edit().putBoolean("dr_smart_dismiss_$smartPkg", true)
                                     .remove("dr_smart_suggest_pkg").apply()
@@ -340,12 +467,17 @@ fun SettingsScreen(onOpenPermissions: () -> Unit = {},
             }
         }
 
-        // ---------- Battery ----------
-        if (v("batteryHead") || v("battery") || v("batteryLevel")) {
-            DdSectionLabel("Battery", pal)
         }
-        val battOn = ui.getBoolean("batteryEnabled", false)
-        val battLevel = ui.getString("batteryLevel", "15") ?: "15"
+        // ---------- Battery ----------
+        DdSection(Prefs.SECTION_BATTERY, R.drawable.dr_ic_battery, "Battery",
+            if (Prefs.boolSafe(ui, "batteryEnabled", false))
+                "60Hz below " +
+                    (Prefs.stringSafe(ui, "batteryLevel", "15") ?: "15") + "%"
+            else "Limit off",
+            v("batteryHead") || v("battery") || v("batteryLevel") ||
+                battSaversVisible) {
+        val battOn = Prefs.boolSafe(ui, "batteryEnabled", false)
+        val battLevel = Prefs.stringSafe(ui, "batteryLevel", "15") ?: "15"
         fun setBattery(on: Boolean) {
             ui.edit().putBoolean("batteryEnabled", on).apply(); bump()
             Engine.refresh(c)
@@ -370,8 +502,170 @@ fun SettingsScreen(onOpenPermissions: () -> Unit = {},
                 onClick = { sheet = "batteryLevel" })
         }
 
+
+        // ---------- Battery saver switches (0.12.3) ----------
+        // One row per background feature that spends battery.
+        // mAh figures are ESTIMATES from wakeup/poll/IO counts in
+        // the code, not measured per-feature drain (Android cannot
+        // attribute mAh to one feature). OFF really stops the work.
+        if (battSaversVisible) {
+            // Minimizable sub-group (default collapsed): the header
+            // card toggles the 11 switches. Search forces it open
+            // and shows only matching rows.
+            val saversExpanded = searching ||
+                !Prefs.sectionCollapsed(c, Prefs.SECTION_BATT_SAVERS)
+            val saversOff = listOf(Prefs.BATT_FAST_CHECKS,
+                Prefs.BATT_RECONCILE, Prefs.BATT_USAGE_RESCUE,
+                Prefs.BATT_EVENT_LOG, Prefs.BATT_WIRELESS_KEEPALIVE,
+                Prefs.BATT_OVERLAY_FAST, Prefs.BATT_DIAG_REFRESH,
+                Prefs.BATT_SCREEN_UPDATES, "dr_motion_fx",
+                "dr_ripple_fx").count { !Prefs.boolSafe(c, it, true) }
+            val saversRot by animateFloatAsState(
+                if (saversExpanded) 90f else 0f, tween(sectionAnimMs),
+                label = "saversChevron")
+            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp)
+                .heightIn(min = 72.dp)
+                .shadow(minOf(pal.glowDp, 10).dp, RoundedCornerShape(26.dp),
+                    ambientColor = pal.accentReadable,
+                    spotColor = pal.accentReadable)
+                .clip(RoundedCornerShape(26.dp)).background(pal.cardInner)
+                .semantics {
+                    contentDescription = "Battery saver switches, " +
+                        "11 switches, estimated mAh per day each"
+                    stateDescription =
+                        if (saversExpanded) "Expanded" else "Collapsed"
+                }
+                .then(if (searching) Modifier else Modifier.miraClickable(
+                    role = Role.Button) {
+                    ui.edit().putBoolean(Prefs.SECTION_BATT_SAVERS,
+                        saversExpanded).apply(); bump()
+                })
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                DdIconTile(R.drawable.dr_ic_leaf, "Battery saver switches", pal)
+                Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                    Text("Battery saver switches", color = pal.text,
+                        fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(if (saversExpanded)
+                        "Off stops that work. Estimates vary with " +
+                            "screen-on time; monitor switches overlap, " +
+                            "so all-off saves less than the sum. Rate " +
+                            "apply is never switched off."
+                    else "11 switches · est. mAh/day each" +
+                        if (saversOff > 0) " · $saversOff off" else "",
+                        color = pal.muted, fontSize = 13.sp,
+                        modifier = Modifier.padding(top = 2.dp))
+                }
+                Box(Modifier.size(32.dp).clip(CircleShape)
+                    .background(pal.sage), contentAlignment = Alignment.Center) {
+                    Box(Modifier.rotate(saversRot)) { DdChevron(pal) }
+                }
+            }
+            AnimatedVisibility(saversExpanded,
+                enter = expandVertically(tween(sectionAnimMs)),
+                exit = shrinkVertically(tween(sectionAnimMs))) {
+            Column {
+            @Composable
+            fun battRow(searchKey: String, icon: Int, title: String,
+                        sub: String, key: String, def: Boolean = true,
+                        onToggled: (Boolean) -> Unit = {}) {
+                if (!v(searchKey) && !v("battSavers")) return
+                val on = Prefs.boolSafe(c, key, def)
+                fun set(nv: Boolean) {
+                    // Event log: write the final line before it
+                    // goes quiet; log again once it is back on.
+                    if (key == Prefs.BATT_EVENT_LOG && !nv) {
+                        EventLog.log(c, "I", "Settings",
+                            "Event log turned OFF (battery switch)")
+                    }
+                    ui.edit().putBoolean(key, nv).apply(); bump()
+                    if (key != Prefs.BATT_EVENT_LOG || nv) {
+                        EventLog.log(c, "I", "Settings",
+                            "$title ${if (nv) "ON" else "OFF"} (battery switch)")
+                    }
+                    onToggled(nv)
+                    UiKit.pill(c, "$title ${if (nv) "on" else "off"}")
+                }
+                DdRowCard(icon, title, sub, pal, onClick = { set(!on) }) {
+                    DdSwitch(on, true, pal) { set(it) }
+                }
+            }
+            battRow("bsFast", R.drawable.dr_ic_refresh, "Fast background checks",
+                "Checks every 0.5-2s (5s screen off). Off: " +
+                    "2-10s (30s off), slower detection. " +
+                    "Estimated ~5-30 mAh/day saved when off.",
+                Prefs.BATT_FAST_CHECKS) {
+                com.rrs.dravion.services.ForegroundDetectorService.pokePoll()
+            }
+            battRow("bsWatch", R.drawable.dr_ic_shield, "Rate watchdog",
+                "Re-applies the rate if the system changed it. " +
+                    "Off: app switches and schedule/power still " +
+                    "apply. Estimated ~2-8 mAh/day saved when off.",
+                Prefs.BATT_RECONCILE)
+            battRow("bsRescue", R.drawable.dr_ic_usage, "Usage rescue check",
+                "Accessibility mode only: Usage Access check " +
+                    "every 4s for a missed switch. Off: no query. " +
+                    "Estimated ~3-10 mAh/day saved when off.",
+                Prefs.BATT_USAGE_RESCUE)
+            battRow("bsLog", R.drawable.dr_ic_list, "Event log",
+                "One log line per event. Off: nothing written, " +
+                    "Diagnostics last change pauses; crash card " +
+                    "still saves. Estimated ~1-3 mAh/day saved when off.",
+                Prefs.BATT_EVENT_LOG)
+            battRow("bsWireless", R.drawable.dr_ic_wifi, "Wireless keepalive",
+                "Wireless writer only: ping every 45s. Off: " +
+                    "reconnects only when a rate applies. " +
+                    "Estimated ~2-8 mAh/day saved when off.",
+                Prefs.BATT_WIRELESS_KEEPALIVE) { nv ->
+                if (nv) try {
+                    com.rrs.dravion.wireless.DravionWireless
+                        .refreshKeepAlive(c)
+                } catch (_: Exception) {}
+            }
+            battRow("bsOverlay", R.drawable.dr_ic_bolt, "Fast overlay updates",
+                "Overlay on only: read every 2s / every frame. " +
+                    "Off: every 10s / short bursts. Est. " +
+                    "~10-40 mAh/day while on, most saved when off.",
+                Prefs.BATT_OVERLAY_FAST) { ddRestartOverlay(c) }
+            battRow("bsDiag", R.drawable.dr_ic_terminal, "Diagnostics live refresh",
+                "Diagnostics open only: log re-read every 2s. " +
+                    "Off: loads once. Estimated ~1 mAh/day saved " +
+                    "when off (more if left open all day).",
+                Prefs.BATT_DIAG_REFRESH)
+            battRow("bsScreen", R.drawable.dr_ic_refresh, "Screen live updates",
+                "App open only: Service card and Permissions " +
+                    "refresh every 1.5-2s. Off: refresh on return. " +
+                    "Estimated ~1 mAh/day saved when off.",
+                Prefs.BATT_SCREEN_UPDATES)
+            battRow("bsAnim", R.drawable.dr_ic_palette, "Animations & effects",
+                "Glow, transitions, switch spring, pill wave " +
+                    "(pull-to-refresh wave still spins). " +
+                    "Estimated ~1-5 mAh/day saved when off.",
+                "dr_motion_fx")
+            battRow("bsRipple", R.drawable.dr_ic_palette, "Ripple effects",
+                "Accent ripple on tapped buttons. " +
+                    "Estimated under 1-2 mAh/day saved when off.",
+                "dr_ripple_fx")
+            battRow("bsVib", R.drawable.dr_ic_phone, "Click vibrations",
+                "Short vibration on every tap and slider step, " +
+                    "whole app. Off by default. " +
+                    "Estimated under 1 mAh/day saved when off.",
+                "dr_haptic_fx", def = false)
+            }
+            }
+        }
+        }
         // ---------- Automation ----------
-        if (v("schedules") || v("touch")) DdSectionLabel("Automation", pal)
+        DdSection(Prefs.SECTION_AUTOMATION, R.drawable.dr_ic_tune, "Automation",
+            listOfNotNull(
+                if (Prefs.boolSafe(Prefs.rules(c), "sched_on", false))
+                    "Schedule on" else null,
+                if (Prefs.boolSafe(Prefs.rules(c), "power_on", false))
+                    "Power saver on" else null,
+                if (Prefs.boolSafe(ui, "dr_touch_adaptive", false))
+                    "Touch Adaptive on" else null
+            ).joinToString(" · ").ifEmpty { "All off" },
+            v("schedules") || v("touch")) {
         if (v("schedules")) {
             DdRowCard(R.drawable.dr_ic_battery, "Schedules and power saver",
                 "60Hz at night, low battery rule", pal,
@@ -387,7 +681,7 @@ fun SettingsScreen(onOpenPermissions: () -> Unit = {},
             // LTPO displays do touch adaptation themselves, so the
             // setting is forced off (same behaviour as before).
             LaunchedEffect(ltpo) {
-                if (ltpo && ui.getBoolean("dr_touch_adaptive", false)) {
+                if (ltpo && Prefs.boolSafe(ui, "dr_touch_adaptive", false)) {
                     ui.edit().putBoolean("dr_touch_adaptive", false).apply()
                 }
             }
@@ -402,7 +696,7 @@ fun SettingsScreen(onOpenPermissions: () -> Unit = {},
                     }
                 }
             } else {
-                val on = ui.getBoolean("dr_touch_adaptive", false)
+                val on = Prefs.boolSafe(ui, "dr_touch_adaptive", false)
                 fun setTouch(nv: Boolean) {
                     ui.edit().putBoolean("dr_touch_adaptive", nv).apply(); bump()
                     Engine.refresh(c)
@@ -426,24 +720,30 @@ fun SettingsScreen(onOpenPermissions: () -> Unit = {},
             }
         }
 
+        }
         // ---------- Appearance ----------
-        if (v("appearance")) {
-            DdSectionLabel("Appearance", pal)
+        DdSection(Prefs.SECTION_APPEARANCE, R.drawable.dr_ic_palette, "Appearance",
+            UiKit.themeMode(c).replaceFirstChar { it.uppercase() } +
+                " · " + (Prefs.stringSafe(ui, "dr_accent", "lime") ?: "lime")
+                    .replaceFirstChar { it.uppercase() },
+            v("appearance")) {
+            if (v("appearance")) {
             val theme = UiKit.themeMode(c)
                 .replaceFirstChar { it.uppercase() }
-            val accent = (ui.getString("dr_accent", "lime") ?: "lime")
+            val accent = (Prefs.stringSafe(ui, "dr_accent", "lime") ?: "lime")
                 .replaceFirstChar { it.uppercase() }
             DdRowCard(R.drawable.dr_ic_palette, "Appearance",
                 "$theme theme · $accent accent · effects", pal,
                 onClick = { sheet = "appearance" })
         }
 
-        // ---------- Refresh overlay ----------
-        if (v("showRate") || v("devRate") || v("ovEngine") || v("ovSize") ||
-            v("ovAccent") || v("ovColor") || v("ovPill") || v("ovOpacity") ||
-            v("ovHz") || v("ovIdle")) {
-            DdSectionLabel("Refresh overlay", pal)
         }
+        // ---------- Refresh overlay ----------
+        DdSection(Prefs.SECTION_OVERLAY, R.drawable.dr_ic_phone, "Refresh overlay",
+            if (overlayOn) "On" else "Off",
+            v("showRate") || v("devRate") || v("ovEngine") || v("ovSize") ||
+                v("ovAccent") || v("ovColor") || v("ovPill") ||
+                v("ovOpacity") || v("ovHz") || v("ovIdle")) {
         if (v("showRate")) {
             fun setShow(nv: Boolean) {
                 if (nv && !Settings.canDrawOverlays(c)) {
@@ -521,26 +821,26 @@ fun SettingsScreen(onOpenPermissions: () -> Unit = {},
                 }
             }
             DdRowCard(R.drawable.dr_ic_settings, "Developer refresh rate",
-                "System show_refresh_rate via Modify system settings. ColorOS may ignore it.",
+                "System show_refresh_rate. ColorOS may ignore it.",
                 pal, onClick = { setDev(!devOn) }) {
                 DdSwitch(devOn, true, pal) { setDev(it) }
             }
         }
         if (v("ovEngine")) {
-            val eng = ui.getString("dr_overlay_engine", "panel") ?: "panel"
+            val eng = Prefs.stringSafe(ui, "dr_overlay_engine", "panel") ?: "panel"
             val label = when (eng) {
                 "live" -> "Live estimate"; "auto" -> "Auto (Panel, fallback Live)"
                 else -> "Panel mode"
             }
             DdRowCard(R.drawable.dr_ic_settings, "Overlay engine",
-                "Panel = SurfaceFlinger latency, Live = frame estimate · $label",
+                "$label · Panel = latency, Live = frame estimate",
                 pal, onClick = { sheet = "overlayEngine" })
         }
         if (v("ovSize")) {
             var sp by remember { mutableIntStateOf(
-                ui.getInt("dr_overlay_text_sp", 12).coerceIn(8, 32)) }
+                Prefs.intSafe(ui, "dr_overlay_text_sp", 12).coerceIn(8, 32)) }
             Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)
-                .clip(RoundedCornerShape(26.dp)).background(pal.card)
+                .clip(RoundedCornerShape(26.dp)).background(pal.cardInner)
                 .padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     DdIconTile(R.drawable.dr_ic_list, "Overlay size", pal)
@@ -563,7 +863,7 @@ fun SettingsScreen(onOpenPermissions: () -> Unit = {},
         fun overlaySwitchRow(key: String, icon: Int, title: String, sub: String,
                              prefKey: String, def: Boolean, label: String) {
             if (!v(key)) return
-            val on = ui.getBoolean(prefKey, def)
+            val on = Prefs.boolSafe(ui, prefKey, def)
             fun set(nv: Boolean) {
                 ui.edit().putBoolean(prefKey, nv).apply(); bump()
                 ddRestartOverlay(c)
@@ -579,9 +879,9 @@ fun SettingsScreen(onOpenPermissions: () -> Unit = {},
             "Overlay accent colour")
         if (v("ovColor")) {
             var hue by remember { mutableIntStateOf(
-                ui.getInt("dr_overlay_hue", 0).coerceIn(0, 360)) }
+                Prefs.intSafe(ui, "dr_overlay_hue", 0).coerceIn(0, 360)) }
             Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)
-                .clip(RoundedCornerShape(26.dp)).background(pal.card)
+                .clip(RoundedCornerShape(26.dp)).background(pal.cardInner)
                 .padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     DdIconTile(R.drawable.dr_ic_palette, "Overlay colour", pal)
@@ -614,9 +914,9 @@ fun SettingsScreen(onOpenPermissions: () -> Unit = {},
             "dr_overlay_pill", true, "Overlay pill background")
         if (v("ovOpacity")) {
             var opacity by remember { mutableIntStateOf(
-                ui.getInt("dr_overlay_opacity", 100).coerceIn(30, 100)) }
+                Prefs.intSafe(ui, "dr_overlay_opacity", 100).coerceIn(30, 100)) }
             Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)
-                .clip(RoundedCornerShape(26.dp)).background(pal.card)
+                .clip(RoundedCornerShape(26.dp)).background(pal.cardInner)
                 .padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     DdIconTile(R.drawable.dr_ic_leaf, "Overlay opacity", pal)
@@ -642,16 +942,21 @@ fun SettingsScreen(onOpenPermissions: () -> Unit = {},
             "Fades when the rate stops changing", "dr_overlay_idle_dim", false,
             "Overlay dim when idle")
 
+        }
         // ---------- Animation scale ----------
-        if (v("anim")) {
-            DdSectionLabel("Animation", pal)
-            DdAnimScaleCard(pal, tick) { bump() }
+        DdSection(Prefs.SECTION_ANIMATION, R.drawable.dr_ic_play, "Animation",
+            String.format(Locale.US, "%.2fx", try {
+                Settings.Global.getFloat(c.contentResolver,
+                    Settings.Global.WINDOW_ANIMATION_SCALE, 1f)
+            } catch (_: Exception) { 1f }),
+            v("anim")) {
+            if (v("anim")) DdAnimScaleCard(pal, tick) { bump() }
         }
 
         // ---------- Data and about ----------
-        if (v("diagnostics") || v("backup") || v("reset")) {
-            DdSectionLabel("Data and about", pal)
-        }
+        DdSection(Prefs.SECTION_DATA, R.drawable.dr_ic_info, "Data and about",
+            "Diagnostics · Backup · Reset",
+            v("diagnostics") || v("backup") || v("reset")) {
         if (v("diagnostics")) {
             DdRowCard(R.drawable.dr_ic_bolt, "Diagnostics",
                 "Foreground app, Hz, engine, event log", pal,
@@ -680,6 +985,7 @@ fun SettingsScreen(onOpenPermissions: () -> Unit = {},
             DdRowCard(R.drawable.dr_ic_refresh, "Reset values",
                 "Applications or Categories", pal, onClick = { sheet = "reset" })
         }
+        }
         if (!anyVisible) {
             Text("No results", color = pal.muted, fontSize = 15.sp,
                 textAlign = TextAlign.Center,
@@ -691,9 +997,13 @@ fun SettingsScreen(onOpenPermissions: () -> Unit = {},
             } catch (_: Exception) { "" }
             Text("MiraHz Configuration • v$version", color = pal.muted,
                 fontSize = 13.sp, textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(top = 18.dp))
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
         }
-        Spacer(Modifier.height(96.dp))
+        // End breathing space. In the tab host this is 132dp
+        // (0.12.12 floating dock: content scrolls behind the
+        // pill, last item must clear it); standalone Settings
+        // keeps the small 16dp.
+        Spacer(Modifier.height(bottomContentPadding))
     }
 
     // ---------- sheets ----------
@@ -727,7 +1037,7 @@ fun SettingsScreen(onOpenPermissions: () -> Unit = {},
                 Triple("VIVO", "Vivo", "Vivo/iQOO vivo_screen_refresh_rate key"),
                 Triple("XIAOMI", "Xiaomi",
                     "Xiaomi/Redmi/POCO (HyperOS/MIUI) peak/min/user + miui key")
-            ), ui.getString("overrideRefreshMode", "AUTO") ?: "AUTO",
+            ), Prefs.stringSafe(ui, "overrideRefreshMode", "AUTO") ?: "AUTO",
             onDismiss = { sheet = null }) { pick ->
             ui.edit().putString("overrideRefreshMode", pick).apply()
             sheet = null; bump(); Engine.refresh(c)
@@ -738,7 +1048,7 @@ fun SettingsScreen(onOpenPermissions: () -> Unit = {},
             "Below this level, refresh rate is set to 60Hz globally.",
             listOf("5", "10", "15", "20", "25", "30", "45", "50", "55", "60",
                 "65", "70", "75", "80", "85", "90").map { Triple(it, "$it%", null) },
-            ui.getString("batteryLevel", "15") ?: "15",
+            Prefs.stringSafe(ui, "batteryLevel", "15") ?: "15",
             onDismiss = { sheet = null }) { pick ->
             ui.edit().putString("batteryLevel", pick)
                 .putBoolean("batteryEnabled", true).apply()
@@ -752,7 +1062,7 @@ fun SettingsScreen(onOpenPermissions: () -> Unit = {},
                     "SurfaceFlinger latency (Shizuku/Wireless shell)"),
                 Triple("live", "Live estimate", "Frame timing estimate, no shell needed"),
                 Triple("auto", "Auto", "Panel when shell is ready, otherwise Live")
-            ), ui.getString("dr_overlay_engine", "panel") ?: "panel",
+            ), Prefs.stringSafe(ui, "dr_overlay_engine", "panel") ?: "panel",
             onDismiss = { sheet = null }) { pick ->
             ui.edit().putString("dr_overlay_engine", pick)
                 .putString("dr_overlay_active", pick).apply()
@@ -767,7 +1077,7 @@ fun SettingsScreen(onOpenPermissions: () -> Unit = {},
             openSub = { sheet = it }, bump = { bump() })
         "schedRate" -> MiraChoiceSheet("Schedule rate", null,
             listOf("60", "90", "120").map { Triple(it, "${it}Hz", null) },
-            Prefs.nearestValidHz(Prefs.rules(c).getInt("sched_hz", 60)).let { if (it == 0) 60 else it }.toString(),
+            Prefs.nearestValidHz(Prefs.intSafe(Prefs.rules(c), "sched_hz", 60)).let { if (it == 0) 60 else it }.toString(),
             onDismiss = { sheet = "rules" }) { pick ->
             Prefs.rules(c).edit().putInt("sched_hz", pick.toInt()).apply()
             Engine.refresh(c); bump(); UiKit.pill(c, "Schedule rate ${pick}Hz saved")
@@ -776,7 +1086,7 @@ fun SettingsScreen(onOpenPermissions: () -> Unit = {},
         "powerThresh" -> MiraChoiceSheet("Power saver threshold", null,
             listOf("5", "10", "15", "20", "25", "30", "40", "50")
                 .map { Triple(it, "$it%", null) },
-            Prefs.rules(c).getInt("power_thresh", 20).toString(),
+            Prefs.intSafe(Prefs.rules(c), "power_thresh", 20).toString(),
             onDismiss = { sheet = "rules" }) { pick ->
             Prefs.rules(c).edit().putInt("power_thresh", pick.toInt()).apply()
             Engine.refresh(c); bump()
@@ -785,7 +1095,7 @@ fun SettingsScreen(onOpenPermissions: () -> Unit = {},
         }
         "powerRate" -> MiraChoiceSheet("Power saver rate", null,
             listOf("60", "90", "120").map { Triple(it, "${it}Hz", null) },
-            Prefs.nearestValidHz(Prefs.rules(c).getInt("power_hz", 60)).let { if (it == 0) 60 else it }.toString(),
+            Prefs.nearestValidHz(Prefs.intSafe(Prefs.rules(c), "power_hz", 60)).let { if (it == 0) 60 else it }.toString(),
             onDismiss = { sheet = "rules" }) { pick ->
             Prefs.rules(c).edit().putInt("power_hz", pick.toInt()).apply()
             Engine.refresh(c); bump(); UiKit.pill(c, "Power saver rate ${pick}Hz saved")
@@ -847,10 +1157,10 @@ private fun DdRulesSheet(pal: DdPalette, onDismiss: () -> Unit,
         onDismiss) {
         @Composable
         fun switchRow(label: String, sub: String, key: String) {
-            val on = rules.getBoolean(key, false)
+            val on = Prefs.boolSafe(rules, key, false)
             Row(Modifier.fillMaxWidth().padding(top = 10.dp).heightIn(min = 64.dp)
                 .clip(RoundedCornerShape(22.dp)).background(pal.cardInner)
-                .clickable {
+                .miraClickable {
                     rules.edit().putBoolean(key, !on).apply(); tick++; bump()
                     Engine.refresh(c)
                     EventLog.log(c, "I", "Rules", "$key=${!on}")
@@ -871,36 +1181,50 @@ private fun DdRulesSheet(pal: DdPalette, onDismiss: () -> Unit,
             }
         }
         switchRow("Time schedule", "Apply a fixed rate during set hours", "sched_on")
-        DdOptionRow("Start time", timeLabel(rules.getInt("sched_start", 1320)),
+        DdOptionRow("Start time", timeLabel(Prefs.intSafe(rules, "sched_start", 1320)),
             false, pal) {
-            val cur = rules.getInt("sched_start", 1320)
+            val cur = Prefs.intSafe(rules, "sched_start", 1320)
             if (activity != null) {
-                TimePickerDialog(activity, { _, h, m ->
+                val picker = TimePickerDialog(activity, { _, h, m ->
+                    try { UiKit.vibrate(c) } catch (_: Exception) {}
                     rules.edit().putInt("sched_start", h * 60 + m).apply()
                     tick++; bump(); Engine.refresh(c)
                     UiKit.pill(c, "Schedule start ${timeLabel(h * 60 + m)} applied")
-                }, cur / 60, cur % 60, true).show()
+                }, cur / 60, cur % 60, true)
+                picker.setOnCancelListener {
+                    try { UiKit.vibrate(c) } catch (_: Exception) {}
+                }
+                // 0.12.14: picker window votes like the activity.
+                WindowRate.applyToWindow(c, picker.window)
+                picker.show()
             }
         }
-        DdOptionRow("End time", timeLabel(rules.getInt("sched_end", 420)),
+        DdOptionRow("End time", timeLabel(Prefs.intSafe(rules, "sched_end", 420)),
             false, pal) {
-            val cur = rules.getInt("sched_end", 420)
+            val cur = Prefs.intSafe(rules, "sched_end", 420)
             if (activity != null) {
-                TimePickerDialog(activity, { _, h, m ->
+                val picker = TimePickerDialog(activity, { _, h, m ->
+                    try { UiKit.vibrate(c) } catch (_: Exception) {}
                     rules.edit().putInt("sched_end", h * 60 + m).apply()
                     tick++; bump(); Engine.refresh(c)
                     UiKit.pill(c, "Schedule end ${timeLabel(h * 60 + m)} applied")
-                }, cur / 60, cur % 60, true).show()
+                }, cur / 60, cur % 60, true)
+                picker.setOnCancelListener {
+                    try { UiKit.vibrate(c) } catch (_: Exception) {}
+                }
+                // 0.12.14: picker window votes like the activity.
+                WindowRate.applyToWindow(c, picker.window)
+                picker.show()
             }
         }
-        DdOptionRow("Schedule rate", "${Prefs.nearestValidHz(rules.getInt("sched_hz", 60)).let { if (it == 0) 60 else it }}Hz",
+        DdOptionRow("Schedule rate", "${Prefs.nearestValidHz(Prefs.intSafe(rules, "sched_hz", 60)).let { if (it == 0) 60 else it }}Hz",
             false, pal) { openSub("schedRate") }
         switchRow("Power saver", "Apply a fixed rate at low battery", "power_on")
         DdOptionRow("Power saver threshold",
-            "${rules.getInt("power_thresh", 20)}%", false, pal) {
+            "${Prefs.intSafe(rules, "power_thresh", 20)}%", false, pal) {
             openSub("powerThresh")
         }
-        DdOptionRow("Power saver rate", "${Prefs.nearestValidHz(rules.getInt("power_hz", 60)).let { if (it == 0) 60 else it }}Hz",
+        DdOptionRow("Power saver rate", "${Prefs.nearestValidHz(Prefs.intSafe(rules, "power_hz", 60)).let { if (it == 0) 60 else it }}Hz",
             false, pal) { openSub("powerRate") }
         // tick read keeps switch/value rows fresh after edits
         if (tick < 0) Text("")
@@ -920,7 +1244,7 @@ private fun DdSegment(options: List<Pair<String, String>>, current: String,
                 .clip(RoundedCornerShape(999.dp))
                 .background(if (on) pal.accentC else pal.cardInner)
                 .semantics { this.selected = on; role = Role.Tab }
-                .clickable { onPick(value) }.padding(vertical = 14.dp),
+                .miraClickable { onPick(value) }.padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center) {
                 Text(label, fontSize = 14.sp,
                     fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
@@ -963,7 +1287,7 @@ private fun DdAppearanceSheet(pal: DdPalette, tickIn: Int,
             "teal" to 0xFF009688.toInt(), "purple" to 0xFF7C4DFF.toInt(),
             "pink" to 0xFFFF4081.toInt(), "orange" to 0xFFFF6D00.toInt()
         )
-        val currentAccent = ui.getString("dr_accent", "lime") ?: "lime"
+        val currentAccent = Prefs.stringSafe(ui, "dr_accent", "lime") ?: "lime"
         // Scrollable swatch row: custom + never clips off-screen (bug 37).
         Row(Modifier.fillMaxWidth().padding(top = 12.dp)
             .horizontalScroll(rememberScrollState()),
@@ -973,7 +1297,7 @@ private fun DdAppearanceSheet(pal: DdPalette, tickIn: Int,
                 Box(Modifier.size(48.dp).clip(CircleShape).background(Color(color))
                     .then(if (on) Modifier.border(3.dp, pal.text, CircleShape)
                           else Modifier.border(1.dp, pal.outline, CircleShape))
-                    .clickable {
+                    .miraClickable {
                         ui.edit().putString("dr_accent", value)
                             .putBoolean("dr_dynamic", false)
                             .putInt("dr_accent_custom", color).apply()
@@ -995,7 +1319,7 @@ private fun DdAppearanceSheet(pal: DdPalette, tickIn: Int,
                 .border(if (currentAccent == "custom") 3.dp else 1.dp,
                     if (currentAccent == "custom") pal.text else pal.outline,
                     CircleShape)
-                .clickable { openColour() }
+                .miraClickable { openColour() }
                 .semantics {
                     contentDescription = "Custom accent colour"
                     this.selected = currentAccent == "custom"
@@ -1012,7 +1336,7 @@ private fun DdAppearanceSheet(pal: DdPalette, tickIn: Int,
         Text("How many apps fit in a row of the grid", color = pal.muted, fontSize = 13.sp)
         DdSegment(listOf("compact" to "Compact", "default" to "Default",
             "large" to "Large"),
-            ui.getString("dr_grid_density", "default") ?: "default", pal) { value ->
+            Prefs.stringSafe(ui, "dr_grid_density", "default") ?: "default", pal) { value ->
             ui.edit().putString("dr_grid_density", value).apply(); refresh()
             UiKit.pill(c,
                 "Grid density: ${value.replaceFirstChar { it.uppercase() }} applied")
@@ -1023,7 +1347,7 @@ private fun DdAppearanceSheet(pal: DdPalette, tickIn: Int,
         Text("Control navigation animations and transitions", color = pal.muted,
             fontSize = 13.sp)
         DdSegment(listOf("low" to "Low", "medium" to "Medium", "high" to "High"),
-            ui.getString("dr_animation", "medium") ?: "medium", pal) { value ->
+            Prefs.stringSafe(ui, "dr_animation", "medium") ?: "medium", pal) { value ->
             ui.edit().putString("dr_animation", value).apply(); refresh()
             UiKit.pill(c,
                 "Animation intensity: ${value.replaceFirstChar { it.uppercase() }} applied")
@@ -1033,7 +1357,7 @@ private fun DdAppearanceSheet(pal: DdPalette, tickIn: Int,
         fun appSwitch(title: String, sub: String, key: String, def: Boolean,
                       label: String, alpha: Float = 1f, enabled: Boolean = true,
                       onChange: ((Boolean) -> Unit)? = null) {
-            val on = ui.getBoolean(key, def)
+            val on = Prefs.boolSafe(ui, key, def)
             fun set(nv: Boolean) {
                 ui.edit().putBoolean(key, nv).apply(); refresh()
                 EventLog.log(c, "I", "Appearance", "$key=$nv")
@@ -1042,7 +1366,7 @@ private fun DdAppearanceSheet(pal: DdPalette, tickIn: Int,
             }
             Row(Modifier.fillMaxWidth().padding(top = 14.dp).heightIn(min = 56.dp)
                 .alpha(alpha).clip(RoundedCornerShape(22.dp)).background(pal.cardInner)
-                .clickable(enabled = enabled) { set(!on) }
+                .miraClickable(enabled = enabled) { set(!on) }
                 .padding(horizontal = 18.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -1053,7 +1377,7 @@ private fun DdAppearanceSheet(pal: DdPalette, tickIn: Int,
                 DdSwitch(on, enabled, pal) { set(it) }
             }
         }
-        appSwitch("Animations & effects", "Colored shadows, ripples and transitions",
+        appSwitch("Animations & effects", "Colored shadows and transitions",
             "dr_motion_fx", true, "Motion effects")
 
         Text("Shadow intensity", color = pal.text, fontSize = 16.sp,
@@ -1061,7 +1385,7 @@ private fun DdAppearanceSheet(pal: DdPalette, tickIn: Int,
         Text("Colored glow under cards and buttons", color = pal.muted, fontSize = 13.sp)
         DdSegment(listOf("off" to "Off", "subtle" to "Subtle",
             "strong" to "Strong", "glow" to "Glow"),
-            ui.getString("dr_shadow_level", "subtle") ?: "subtle", pal) { value ->
+            Prefs.stringSafe(ui, "dr_shadow_level", "subtle") ?: "subtle", pal) { value ->
             ui.edit().putString("dr_shadow_level", value).apply(); refresh()
             UiKit.pill(c,
                 "Shadow intensity: ${value.replaceFirstChar { it.uppercase() }} applied")
@@ -1069,14 +1393,14 @@ private fun DdAppearanceSheet(pal: DdPalette, tickIn: Int,
 
         appSwitch("Ripple effects", "Accent ripple on tapped buttons",
             "dr_ripple_fx", true, "Ripple effects")
-        appSwitch("Click vibrations", "Vibrate when you tap buttons",
+        appSwitch("Click vibrations",
+            "Vibrate on every tap and slider step",
             "dr_haptic_fx", false, "Vibration") { on ->
             UiKit.pill(c, "Vibration ${if (on) "applied" else "off"}")
-            if (on) try { UiKit.vibrate(c) } catch (_: Exception) {}
         }
 
         var strength by rememberSaveable { mutableIntStateOf(
-            ui.getInt("dr_haptic_strength", 25).coerceIn(0, 100)) }
+            Prefs.intSafe(ui, "dr_haptic_strength", 25).coerceIn(0, 100)) }
         Row(Modifier.fillMaxWidth().padding(top = 16.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text("Vibration strength", color = pal.text, fontSize = 16.sp,
@@ -1085,11 +1409,16 @@ private fun DdAppearanceSheet(pal: DdPalette, tickIn: Int,
                 fontWeight = FontWeight.Bold)
         }
         DdSlider(strength.toFloat(), 0f..100f, pal, label = "Vibration strength", valueLabel = { "${it.roundToInt()}%" },
-            onValueChange = { strength = it.roundToInt() },
+            onValueChange = {
+                strength = it.roundToInt()
+                // Live save so slider ticks use the new strength while
+                // dragging, not the old saved one (0.12.6 Chowkidar F5).
+                ui.edit().putInt("dr_haptic_strength", strength).apply()
+            },
             onFinished = {
                 ui.edit().putInt("dr_haptic_strength", strength).apply()
-                if (ui.getBoolean("dr_haptic_fx", false)) {
-                    try { UiKit.vibrate(c) } catch (_: Exception) {}
+                if (Prefs.boolSafe(ui, "dr_haptic_fx", false) && strength > 0) {
+                    try { UiKit.vibrateForced(c, strength) } catch (_: Exception) {}
                 }
                 UiKit.pill(c, "Vibration strength $strength% applied")
             })
@@ -1133,12 +1462,12 @@ private fun DdAnimScaleCard(pal: DdPalette, tickIn: Int, bump: () -> Unit) {
     val activity = c.ddActivity()
     val ui = Prefs.ui(c)
     // Unapplied values survive rotation/process death (bug 47).
-    var advanced by rememberSaveable { mutableStateOf(ui.getInt("dr_anim_mode", 0) == 1) }
+    var advanced by rememberSaveable { mutableStateOf(Prefs.intSafe(ui, "dr_anim_mode", 0) == 1) }
     var simpleH by rememberSaveable { mutableIntStateOf(
-        ui.getInt("dr_anim_w", 100).coerceIn(0, 200)) }
-    var wH by rememberSaveable { mutableIntStateOf(ui.getInt("dr_anim_w", 100).coerceIn(0, 200)) }
-    var tH by rememberSaveable { mutableIntStateOf(ui.getInt("dr_anim_t", 100).coerceIn(0, 200)) }
-    var aH by rememberSaveable { mutableIntStateOf(ui.getInt("dr_anim_a", 100).coerceIn(0, 200)) }
+        Prefs.intSafe(ui, "dr_anim_w", 100).coerceIn(0, 200)) }
+    var wH by rememberSaveable { mutableIntStateOf(Prefs.intSafe(ui, "dr_anim_w", 100).coerceIn(0, 200)) }
+    var tH by rememberSaveable { mutableIntStateOf(Prefs.intSafe(ui, "dr_anim_t", 100).coerceIn(0, 200)) }
+    var aH by rememberSaveable { mutableIntStateOf(Prefs.intSafe(ui, "dr_anim_a", 100).coerceIn(0, 200)) }
     var localTick by remember { mutableIntStateOf(0) }
     fun fmt(v: Float) = String.format(Locale.US, "%.2f", v)
     val current = try {
@@ -1214,7 +1543,7 @@ private fun DdAnimScaleCard(pal: DdPalette, tickIn: Int, bump: () -> Unit) {
     }
 
     Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)
-        .clip(RoundedCornerShape(28.dp)).background(pal.card).padding(20.dp)) {
+        .clip(RoundedCornerShape(28.dp)).background(pal.cardInner).padding(20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Current scale", color = pal.muted, fontSize = 13.sp)
@@ -1231,17 +1560,18 @@ private fun DdAnimScaleCard(pal: DdPalette, tickIn: Int, bump: () -> Unit) {
             }
         }
         // Simple / Advanced chips: accent fill + onAccent text when
-        // selected (never white-on-lime), cardInner otherwise (bug 34).
+        // selected (never white-on-lime), card otherwise (bug 34;
+        // 0.12.5 the card itself is cardInner inside the section).
         Row(Modifier.fillMaxWidth().padding(top = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             for ((adv, label) in listOf(false to "Simple Mode", true to "Advanced")) {
                 val on = advanced == adv
                 Box(Modifier.weight(1f).heightIn(min = 52.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .background(if (on) pal.accentC else pal.cardInner)
+                    .background(if (on) pal.accentC else pal.card)
                     .border(1.dp, pal.outline, RoundedCornerShape(999.dp))
                     .semantics { this.selected = on; role = Role.Tab }
-                    .clickable {
+                    .miraClickable {
                         advanced = adv
                         ui.edit().putInt("dr_anim_mode", if (adv) 1 else 0).apply()
                         UiKit.pill(c, if (adv) "Advanced animation scale"
@@ -1262,21 +1592,24 @@ private fun DdAnimScaleCard(pal: DdPalette, tickIn: Int, bump: () -> Unit) {
             // photo); -/+ and value field in a compact row below.
             DdSlider(hundredths.toFloat(), 0f..200f, pal, label = label,
                 valueLabel = { fmt(it / 100f) + "x" },
-                onValueChange = { set(it.roundToInt().coerceIn(0, 200)) })
+                onValueChange = { set(it.roundToInt().coerceIn(0, 200)) },
+                onFinished = {
+                    UiKit.pill(c, "$label ${fmt(hundredths / 100f)}x - tap Apply")
+                })
             Row(verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.size(48.dp).clip(CircleShape).background(pal.cardInner)
+                Box(Modifier.size(48.dp).clip(CircleShape).background(pal.card)
                     .border(1.dp, pal.outline, CircleShape)
                     .semantics { contentDescription = "Decrease $label" }
-                    .clickable { set((hundredths - 1).coerceIn(0, 200)) },
+                    .miraClickable { set((hundredths - 1).coerceIn(0, 200)) },
                     contentAlignment = Alignment.Center) {
                     Text("-", color = pal.accentReadable, fontSize = 20.sp,
                         fontWeight = FontWeight.Bold)
                 }
-                Box(Modifier.size(48.dp).clip(CircleShape).background(pal.cardInner)
+                Box(Modifier.size(48.dp).clip(CircleShape).background(pal.card)
                     .border(1.dp, pal.outline, CircleShape)
                     .semantics { contentDescription = "Increase $label" }
-                    .clickable { set((hundredths + 1).coerceIn(0, 200)) },
+                    .miraClickable { set((hundredths + 1).coerceIn(0, 200)) },
                     contentAlignment = Alignment.Center) {
                     Text("+", color = pal.accentReadable, fontSize = 20.sp,
                         fontWeight = FontWeight.Bold)
@@ -1289,9 +1622,9 @@ private fun DdAnimScaleCard(pal: DdPalette, tickIn: Int, bump: () -> Unit) {
                     if (!focused) text = fmt(hundredths / 100f)
                 }
                 Box(Modifier.width(92.dp).height(52.dp)
-                    .clip(RoundedCornerShape(999.dp)).background(pal.cardInner)
-                    .border(1.dp, pal.outline, RoundedCornerShape(999.dp))
-                    .padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                    .clip(RoundedCornerShape(999.dp)).background(pal.card)
+                    .border(1.dp, pal.outline, RoundedCornerShape(999.dp)),
+                    contentAlignment = Alignment.Center) {
                     BasicTextField(text, { raw ->
                         val cleaned = raw.filter { it.isDigit() || it == '.' }
                             .take(5)
@@ -1308,8 +1641,16 @@ private fun DdAnimScaleCard(pal: DdPalette, tickIn: Int, bump: () -> Unit) {
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth()
+                            .heightIn(min = 52.dp).miraTapHapticObserve()
                             .semantics { contentDescription = "$label value" }
-                            .onFocusChanged { focused = it.isFocused })
+                            .miraNoAutofocus { focused = it },
+                        decorationBox = { inner ->
+                            Box(Modifier.fillMaxWidth()
+                                .padding(horizontal = 8.dp),
+                                contentAlignment = Alignment.Center) {
+                                inner()
+                            }
+                        })
                 }
                 Text(fmt(hundredths / 100f) + "x", color = pal.muted,
                     fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -1334,10 +1675,10 @@ private fun DdAnimScaleCard(pal: DdPalette, tickIn: Int, bump: () -> Unit) {
                 val on = simpleH == h && wH == h && tH == h && aH == h
                 Box(Modifier.weight(1f).heightIn(min = 52.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .background(if (on) pal.accentC else pal.cardInner)
+                    .background(if (on) pal.accentC else pal.card)
                     .border(1.dp, pal.outline, RoundedCornerShape(999.dp))
                     .semantics { this.selected = on; role = Role.RadioButton }
-                    .clickable { preset(h, label) }.padding(vertical = 14.dp),
+                    .miraClickable { preset(h, label) }.padding(vertical = 14.dp),
                     contentAlignment = Alignment.Center) {
                     Text(label, color = if (on) pal.onAccent else pal.text,
                         fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -1348,7 +1689,7 @@ private fun DdAnimScaleCard(pal: DdPalette, tickIn: Int, bump: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.weight(1f).heightIn(min = 56.dp)
                 .clip(RoundedCornerShape(999.dp)).background(pal.accentC)
-                .clickable {
+                .miraClickable {
                     if (advanced) applyScale(wH, tH, aH)
                     else applyScale(simpleH, simpleH, simpleH)
                 }.padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
@@ -1356,9 +1697,9 @@ private fun DdAnimScaleCard(pal: DdPalette, tickIn: Int, bump: () -> Unit) {
                     fontWeight = FontWeight.Bold)
             }
             Box(Modifier.weight(1f).heightIn(min = 56.dp)
-                .clip(RoundedCornerShape(999.dp)).background(pal.cardInner)
+                .clip(RoundedCornerShape(999.dp)).background(pal.card)
                 .border(1.dp, pal.outline, RoundedCornerShape(999.dp))
-                .clickable {
+                .miraClickable {
                     preset(100, "Normal 1.0x"); applyScale(100, 100, 100)
                 }.padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
                 Text("Reset", color = pal.text, fontSize = 16.sp,

@@ -4,12 +4,15 @@ import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.content.Intent;
 import android.graphics.Rect;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 
 import com.rrs.dravion.Engine;
 import com.rrs.dravion.EventLog;
+import com.rrs.dravion.PopupHold;
 import com.rrs.dravion.Prefs;
 import com.rrs.dravion.ui.SelfCheck;
 import com.rrs.dravion.wireless.DravionWireless;
@@ -44,6 +47,12 @@ public class DravionAccessibilityService extends AccessibilityService {
     private static final int MAX_CAPTURE_NODES = 220;
 
     private volatile long lastCaptureMs = 0L;
+    // 0.12.3: hold recheck + failed-dispatch retry on the main
+    // looper (Accessibility callbacks already run there).
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private volatile int holdRecheckGen = 0;
+    private volatile String retryPkg = "";
+    private volatile int retryCount = 0;
     /** Package whose rate was successfully applied; dedupe key (Bug5). */
     private volatile String lastWindowPkg = "";
     /** Package with an apply in flight, to avoid duplicate dispatches. */
@@ -114,6 +123,12 @@ public class DravionAccessibilityService extends AccessibilityService {
                     && !Engine.isTransientForeground(this, pkg)) {
                 lastPkg = pkg;
                 dispatch(pkg);
+            } else {
+                // Boot/restart: root is the launcher, a transient
+                // window or unreadable. Recheck shortly; the first
+                // real app in front must get its rate even if its
+                // window-state event was already missed.
+                scheduleHoldRecheck();
             }
         }
         } catch (Throwable t) {
@@ -186,15 +201,21 @@ public class DravionAccessibilityService extends AccessibilityService {
         // was never touched and no rewrite is needed.
         if (Engine.isTransientForeground(this, pkg)) {
             Engine.noteTransientHold(this, pkg);
+            scheduleHoldRecheck();
             return;
         }
-        if (isPopupOverFullscreen(pkg)) return;
+        // 0.12.7: Service OFF means no hold at all; record the
+        // real foreground so OFF->ON applies the right rate.
+        if (Prefs.serviceOn(this) && isPopupOverFullscreen(pkg)) {
+            scheduleHoldRecheck();
+            return;
+        }
         lastPkg = pkg;
         if (!Prefs.serviceOn(this)) {
             // Bug5: OFF clears dedupe so OFF->ON re-applies even when
             // the same app is still in front.
             lastWindowPkg = "";
-            Engine.foregroundPkg = pkg;
+            Engine.setForegroundPkg(pkg);
             return;
         }
         // Only drive rates when Accessibility is the chosen detection engine,
@@ -202,7 +223,7 @@ public class DravionAccessibilityService extends AccessibilityService {
         // prove Accessibility is alive again. When not driving, do not
         // arm dedupe: fixing the engine/permission must retry (Bug5).
         if (!"accessibility".equals(Prefs.detection(this)) && !SelfCheck.inUsageFallback) {
-            Engine.foregroundPkg = pkg;
+            Engine.setForegroundPkg(pkg);
             return;
         }
         if (pkg.equals(lastWindowPkg) && pkg.equals(Engine.foregroundPkg)) return;
@@ -211,74 +232,237 @@ public class DravionAccessibilityService extends AccessibilityService {
     }
 
     /**
-     * 0.11.8: real-app floating popup (e.g. WhatsApp popup, FB
-     * overlay) over a fullscreen app. Event window under 60% of
-     * the screen while the previous foreground app still covers
-     * at least 85% => hold: dispatch nothing, keep
-     * lastPkg/foregroundPkg on the fullscreen app, its rate is
-     * never touched. Split-screen is not held (previous window
-     * ~50%, under the 85% bar, so it dispatches normally); a
-     * PiP/small window of the same package is not held either.
-     * An explicit per-app rate for the popup package always wins.
-     * No windows / no bounds / any failure: fail open and
-     * dispatch as before, never break normal app switching.
-     * Needs FLAG_RETRIEVE_INTERACTIVE_WINDOWS for getWindows() to
-     * return other apps' windows; added at runtime after bind
-     * (0.11.9), never in the XML config (see the XML comment).
+     * 0.12.7: ANY real app's floating popup (WhatsApp, Telegram,
+     * Messenger, ...) over a forced-rate app must not steal the
+     * rate. General window-size rule, no package list. The old
+     * code failed open whenever either window was missing from
+     * getWindows() (game root unreadable / window still
+     * animating), dispatching Auto instantly; and the recheck
+     * dispatched any held window >=60% after ~5s. Phone log
+     * 2026-12-30 23:42: launcher held (package-list transient,
+     * no bounds needed), WhatsApp popup applied Auto 3s later.
+     * Decisions live in PopupHold (unit-tested); here we only
+     * measure window areas. Explicit per-app rate always wins;
+     * split-screen (both windows small) dispatches normally.
      */
     private boolean isPopupOverFullscreen(String pkg) {
         try {
             String prev = Engine.foregroundPkg;
             if (prev.isEmpty() || prev.equals(pkg)) return false;
-            if (Prefs.rateForApp(this, pkg) > 0) return false;
-            List<AccessibilityWindowInfo> windows = getWindows();
-            if (windows == null || windows.isEmpty()) return false;
-            long eventArea = -1, prevArea = -1, maxArea = 0;
-            Rect bounds = new Rect();
-            for (AccessibilityWindowInfo w : windows) {
-                if (w == null) continue;
-                w.getBoundsInScreen(bounds);
-                long area = (long) Math.max(0, bounds.width())
-                        * Math.max(0, bounds.height());
-                if (area <= 0) continue;
-                if (area > maxArea) maxArea = area;
-                AccessibilityNodeInfo root = null;
-                try { root = w.getRoot(); } catch (Exception ignored) {}
-                if (root == null || root.getPackageName() == null) continue;
-                String wpkg = root.getPackageName().toString();
-                if (wpkg.equals(pkg)) eventArea = Math.max(eventArea, area);
-                else if (wpkg.equals(prev)) prevArea = Math.max(prevArea, area);
+            int[] pct = windowPercents(pkg, prev);
+            PopupHold.Decision d = PopupHold.accessibilityEvent(
+                    pct[0], pct[1], Engine.desiredHz(this, prev),
+                    Engine.explicitRateForApp(this, pkg), pct[2]);
+            if (d != PopupHold.Decision.DISPATCH) {
+                Engine.notePopupHold(this, pkg, prev, "accessibility");
+                return true;
             }
-            if (eventArea < 0 || prevArea < 0) return false; // fail open
-            // Area ratio is orientation-proof (width*height is the
-            // same swapped); max window area guards stale metrics.
-            long screenArea = (long) getResources().getDisplayMetrics().widthPixels
-                    * getResources().getDisplayMetrics().heightPixels;
-            if (maxArea > screenArea) screenArea = maxArea;
-            if (screenArea <= 0) return false;
-            boolean popup = eventArea * 100 < screenArea * 60
-                    && prevArea * 100 >= screenArea * 85;
-            if (popup) {
-                EventLog.logThrottled(this, "I", "Accessibility",
-                        "Popup " + pkg + " over " + prev + ", holding rate",
-                        "popup-hold:" + pkg, 60_000L);
-            }
-            return popup;
+            return false;
         } catch (Throwable t) {
-            return false; // fail open: never break normal switching
+            // Never throw out of the event callback; a measurement
+            // failure over a forced app defers to the recheck
+            // instead of dispatching Auto blind.
+            try {
+                String prev = Engine.foregroundPkg;
+                return !prev.isEmpty() && !prev.equals(pkg)
+                        && Engine.desiredHz(this, prev) > 0
+                        && Engine.explicitRateForApp(this, pkg) <= 0;
+            } catch (Throwable ignored) {
+                return false;
+            }
+        }
+    }
+
+    /**
+     * Largest window area of each package as percent of screen,
+     * plus overlap: {eventPct, prevPct, overlapPctOfEvent}.
+     * -1 entries when a window is not reported/readable.
+     * 0.12.14: overlap separates a popup floating OVER the forced
+     * app (overlap ~100% of the popup) from split-screen windows
+     * beside it (overlap ~0), which area percents alone cannot.
+     */
+    private int[] windowPercents(String pkg, String prev) {
+        int[] out = {-1, -1, -1};
+        List<AccessibilityWindowInfo> windows = getWindows();
+        if (windows == null || windows.isEmpty()) return out;
+        long eventArea = -1, prevArea = -1, maxArea = 0;
+        Rect bounds = new Rect();
+        Rect eventBounds = null, prevBounds = null;
+        for (AccessibilityWindowInfo w : windows) {
+            if (w == null) continue;
+            w.getBoundsInScreen(bounds);
+            long area = (long) Math.max(0, bounds.width())
+                    * Math.max(0, bounds.height());
+            if (area <= 0) continue;
+            if (area > maxArea) maxArea = area;
+            AccessibilityNodeInfo root = null;
+            try { root = w.getRoot(); } catch (Exception ignored) {}
+            if (root == null || root.getPackageName() == null) continue;
+            String wpkg = root.getPackageName().toString();
+            if (wpkg.equals(pkg) && area > eventArea) {
+                eventArea = area;
+                eventBounds = new Rect(bounds);
+            } else if (wpkg.equals(prev) && area > prevArea) {
+                prevArea = area;
+                prevBounds = new Rect(bounds);
+            }
+        }
+        long screenArea = (long) getResources().getDisplayMetrics().widthPixels
+                * getResources().getDisplayMetrics().heightPixels;
+        if (maxArea > screenArea) screenArea = maxArea;
+        if (screenArea <= 0) return out;
+        if (eventArea >= 0) out[0] = (int) (eventArea * 100 / screenArea);
+        if (prevArea >= 0) out[1] = (int) (prevArea * 100 / screenArea);
+        if (eventBounds != null && prevBounds != null && eventArea > 0) {
+            Rect inter = new Rect();
+            long overlapArea = inter.setIntersect(eventBounds, prevBounds)
+                    ? (long) inter.width() * inter.height() : 0L;
+            out[2] = (int) (overlapArea * 100 / eventArea);
+        }
+        return out;
+    }
+
+    /**
+     * {candidatePct, prevPct, overlapPctOfCandidate} for the
+     * Engine popup gate / Usage-engine hold, or {-1,-1,-1} when
+     * Accessibility is unbound. Read-only measurement.
+     */
+    public static int[] windowPercentsOf(String pkg, String prev) {
+        try {
+            DravionAccessibilityService s = instance;
+            if (s == null || pkg == null || pkg.isEmpty()) {
+                return new int[]{-1, -1, -1};
+            }
+            return s.windowPercents(pkg, prev != null ? prev : "");
+        } catch (Throwable t) {
+            return new int[]{-1, -1, -1};
+        }
+    }
+
+    /**
+     * Window percent of pkg for the monitor watchdog rescue, or
+     * -1 when Accessibility is unbound / window not reported.
+     */
+    public static int windowPercentOf(String pkg) {
+        try {
+            DravionAccessibilityService s = instance;
+            if (s == null || pkg == null || pkg.isEmpty()) return -1;
+            return s.windowPercents(pkg, "")[0];
+        } catch (Throwable t) {
+            return -1;
         }
     }
 
     private void dispatch(String pkg) {
         dispatchingPkg = pkg;
+        if (!pkg.equals(retryPkg)) {
+            retryPkg = pkg;
+            retryCount = 0;
+        }
         Engine.onForeground(this, pkg, (ok, hz) -> {
             if (pkg.equals(dispatchingPkg)) dispatchingPkg = "";
             // Bug5: dedupe only after success. On failure lastWindowPkg
             // stays clear, so the next window event retries instead of
             // being permanently blocked.
-            if (ok) lastWindowPkg = pkg;
-            else if (pkg.equals(lastWindowPkg)) lastWindowPkg = "";
+            if (ok) {
+                lastWindowPkg = pkg;
+                retryCount = 0;
+            } else {
+                if (pkg.equals(lastWindowPkg)) lastWindowPkg = "";
+                // 0.12.3: a game may emit no further window event,
+                // so retry a failed/backed-off apply on a timer
+                // (capped; the monitor reconcile is the backstop).
+                if (pkg.equals(retryPkg) && retryCount < 2) {
+                    retryCount++;
+                    long delay = retryCount == 1 ? 4_000L : 12_000L;
+                    handler.postDelayed(() -> {
+                        try {
+                            if (pkg.equals(lastPkg)
+                                    && !pkg.equals(lastWindowPkg)
+                                    && Prefs.serviceOn(this)
+                                    && ("accessibility".equals(
+                                            Prefs.detection(this))
+                                            || SelfCheck.inUsageFallback)) {
+                                dispatch(pkg);
+                            }
+                        } catch (Throwable ignored) {}
+                    }, delay);
+                }
+            }
         });
+    }
+
+    /**
+     * 0.12.7 hold recheck: while a popup/transient window is
+     * held, re-examine the active root (1.2s, +3.5s, then every
+     * 6s, capped ~6 min). A popup-sized root over a forced app
+     * holds at every attempt -- no more ">=60% after ~5s steals"
+     * rule. Dispatch only when the root is fullscreen, the
+     * tracked app shrank (split-screen), an explicit rate wins,
+     * or the cap expires with the tracked app no longer
+     * fullscreen (it really closed). Service OFF stops rechecks.
+     */
+    /** Monitor watchdog rescue poke: re-examine the root soon. */
+    public static void pokeHoldRecheck() {
+        try {
+            DravionAccessibilityService s = instance;
+            if (s != null) s.scheduleHoldRecheck();
+        } catch (Throwable ignored) {}
+    }
+
+    private void scheduleHoldRecheck() {
+        int gen = ++holdRecheckGen;
+        handler.postDelayed(() -> holdRecheck(gen, 1),
+                PopupHold.recheckDelayMs(1));
+    }
+
+    private void holdRecheck(int gen, int attempt) {
+        try {
+            if (gen != holdRecheckGen || instance != this) return;
+            if (!Prefs.serviceOn(this)) return;
+            if (!"accessibility".equals(Prefs.detection(this))
+                    && !SelfCheck.inUsageFallback) return;
+            String rootPkg = "";
+            try {
+                AccessibilityNodeInfo root = getRootInActiveWindow();
+                if (root != null && root.getPackageName() != null) {
+                    rootPkg = root.getPackageName().toString();
+                }
+            } catch (Exception ignored) {}
+            String prev = Engine.foregroundPkg;
+            // Popup closed, tracked app back in front: done.
+            if (!rootPkg.isEmpty() && rootPkg.equals(prev)) return;
+            if (!rootPkg.isEmpty() && !rootPkg.equals(prev)
+                    && !rootPkg.equals(lastWindowPkg)
+                    && !Engine.isTransientForeground(this, rootPkg)) {
+                int[] pct = windowPercents(rootPkg, prev);
+                PopupHold.Decision d = prev.isEmpty()
+                        ? PopupHold.Decision.DISPATCH
+                        : PopupHold.accessibilityRecheck(pct[0], pct[1],
+                                Engine.desiredHz(this, prev),
+                                Engine.explicitRateForApp(this, rootPkg),
+                                attempt, pct[2]);
+                if (d == PopupHold.Decision.DISPATCH) {
+                    EventLog.logThrottled(this, "I", "Accessibility",
+                            "Hold recheck: " + rootPkg
+                                    + " is now in front, applying",
+                            "hold-recheck:" + rootPkg, 60_000L);
+                    lastPkg = rootPkg;
+                    dispatch(rootPkg);
+                    return;
+                }
+            }
+            // Past the fast cap, keep a slow 30s recheck while a
+            // popup is held (attempt pinned at cap+1): a long
+            // popup chat holds indefinitely, and expansion to
+            // fullscreen / popup close is still caught.
+            int next = Math.min(attempt + 1,
+                    PopupHold.RECHECK_MAX_ATTEMPTS + 1);
+            handler.postDelayed(() -> holdRecheck(gen, next),
+                    PopupHold.recheckDelayMs(next));
+        } catch (Throwable ignored) {
+            // Never throw out of a service callback (0.11.9 rule).
+        }
     }
 
     /** Collect visible Settings texts and hand them to the pairing hook. Never logged. */

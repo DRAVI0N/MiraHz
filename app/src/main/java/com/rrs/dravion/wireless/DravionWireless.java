@@ -239,7 +239,7 @@ public final class DravionWireless {
         if (cached >= 0) return cached == 1;
         boolean paired;
         try {
-            paired = prefs(ctx).getBoolean(PREF_PAIRED, false)
+            paired = Prefs.boolSafe(prefs(ctx), PREF_PAIRED, false)
                     && keyFile(ctx).exists() && certFile(ctx).exists();
         } catch (Throwable t) { paired = false; }
         pairedCache = paired ? 1 : 0;
@@ -336,8 +336,8 @@ public final class DravionWireless {
         long ok = 0L;
         String err = "";
         try {
-            ok = prefs(ctx).getLong(PREF_LAST_OK, 0);
-            err = prefs(ctx).getString(PREF_LAST_ERR, "");
+            ok = Prefs.longSafe(prefs(ctx), PREF_LAST_OK, 0);
+            err = Prefs.stringSafe(prefs(ctx), PREF_LAST_ERR, "");
         } catch (Throwable ignored) {}
         if (connectedFlag) return "Paired - connected";
         if (!hasSecureSettings(ctx)) {
@@ -545,7 +545,10 @@ public final class DravionWireless {
         KeepAliveRunnable(Context app) { this.app = app; }
         @Override public void run() {
             while (true) {
-                try { Thread.sleep(45000); }
+                // Service OFF: wake every 5 minutes, not 45s
+                // (apply reconnects on demand meanwhile).
+                long nap = Prefs.serviceOn(app) ? 45000L : 300000L;
+                try { Thread.sleep(nap); }
                 catch (InterruptedException e) { return; }
                 // Bug6: keepalive only while paired AND Wireless is
                 // the chosen writer. Service OFF pauses ticks (the
@@ -553,7 +556,13 @@ public final class DravionWireless {
                 // setup); writer change / Forget ends the thread.
                 if (!isPaired(app)) return;
                 if (!"wireless".equals(Prefs.writer(app))) return;
+                // Battery switch checked BEFORE Service OFF: with
+                // both off the thread must exit, not wake forever.
+                if (!Prefs.battOn(app, Prefs.BATT_WIRELESS_KEEPALIVE)) return;
                 if (!Prefs.serviceOn(app)) continue;
+                // Turning keepalive back ON in Settings or a
+                // restore calls refreshKeepAlive; a rate apply
+                // still reconnects on demand either way.
                 keepAliveTick(app);
             }
         }
@@ -567,6 +576,7 @@ public final class DravionWireless {
             this.dialog = dialog;
         }
         @Override public void onClick(View v) {
+            UiKit.vibrate(ctx);
             pairingPendingUntil = System.currentTimeMillis() + 3L * 60 * 1000;
             showPairingNotification(ctx,
                     "Turn on Wireless debugging, tap Pair "
@@ -666,7 +676,7 @@ public final class DravionWireless {
         if (fp == null) {
             throw new IOException("Wireless TLS: server presented no certificate");
         }
-        String stored = prefs(ctx).getString(PREF_SERVER_FP, "");
+        String stored = Prefs.stringSafe(prefs(ctx), PREF_SERVER_FP, "");
         if (stored == null || stored.isEmpty()) {
             prefs(ctx).edit().putString(PREF_SERVER_FP, fp).apply();
             log(ctx, "Wireless TLS: server certificate pinned");
@@ -1206,8 +1216,15 @@ public final class DravionWireless {
     // Fix198: keepalive + reconnect, only while paired. Pings the
     // loopback socket when idle; on failure reconnects cached port
     // first (no Wi-Fi/mDNS needed), then mDNS, then cached again.
+    /** Settings battery switch turned back ON: resume keepalive. */
+    public static void refreshKeepAlive(Context ctx) {
+        startKeepAlive(ctx);
+    }
+
     private static void startKeepAlive(Context ctx) {
         // Bug6: no keepalive unless paired and Wireless is chosen.
+        // Battery switch OFF: never start the guard thread.
+        if (!Prefs.battOn(ctx, Prefs.BATT_WIRELESS_KEEPALIVE)) return;
         if (!isPaired(ctx) || !"wireless".equals(Prefs.writer(ctx))) return;
         synchronized (LOCK) {
             Thread existing = keepAliveThread;
@@ -1246,7 +1263,8 @@ public final class DravionWireless {
             // service change since the runnable's check wins.
             if (gen != forgetGen.get() || !isPaired(app)
                     || !"wireless".equals(Prefs.writer(app))
-                    || !Prefs.serviceOn(app)) {
+                    || !Prefs.serviceOn(app)
+                    || !Prefs.battOn(app, Prefs.BATT_WIRELESS_KEEPALIVE)) {
                 return;
             }
             try {
@@ -1677,7 +1695,7 @@ public final class DravionWireless {
                     + " use Modify/Shizuku fallback meanwhile");
         }
         closeLocked();
-        int cached = prefs(ctx).getInt(PREF_PORT, 0);
+        int cached = Prefs.intSafe(prefs(ctx), PREF_PORT, 0);
         Exception last = null;
         boolean grant = hasSecureSettings(ctx);
         log(ctx, "Wireless connect: state paired=" + isPaired(ctx)
@@ -2583,7 +2601,7 @@ public final class DravionWireless {
             if (rowId == 0) return;
             View row = root.findViewById(rowId);
             if (row == null) return;
-            row.setOnClickListener(v -> showDialog(activity));
+            row.setOnClickListener(v -> { com.rrs.dravion.ui.UiKit.vibrate(activity); showDialog(activity); });
             refreshSettings(activity);
         } catch (Throwable t) {
             Log.w(TAG, "bindSettings failed", t);
@@ -2629,9 +2647,9 @@ public final class DravionWireless {
                 ? new int[]{0xFF12160E, 0xFF1C2116, 0xFF2E3826, 0xFF2E3826,
                         0xFFE9EFE0, 0xFFBCC7AD, 0xFFABFF19, 0xFF171C11,
                         0xFF3A4230, 0xFF1C2116, 0xFF1C2116}
-                : new int[]{0xFFF6F8F0, 0xFFFFFFFF, 0xFFFCFDFA, 0xFFDCE8C8,
+                : new int[]{0xFFF3F5EC, 0xFFE7EDDB, 0xFFEFF3E1, 0xFFDDE8CE,
                         0xFF171C11, 0xFF5F6656, 0xFF4F6430, 0xFFFFFFFF,
-                        0xFFC4CCB6, 0xFFFFFFFF, 0xFFFFFFFF};
+                        0xFFC4CCB6, 0xFFE9EBE0, 0xFFE7EDDB};
     }
 
     private static int dp(Context ctx, int value) {
@@ -2655,6 +2673,7 @@ public final class DravionWireless {
     private static AlertDialog showBottomDialog(Context ctx,
             AlertDialog.Builder builder) {
         AlertDialog dialog = builder.create();
+        dialog.setOnCancelListener(d -> UiKit.vibrate(ctx));
         dialog.show();
         try {
             Window window = dialog.getWindow();
@@ -2668,6 +2687,8 @@ public final class DravionWireless {
                 bg.setCornerRadii(new float[]{r, r, r, r, 0f, 0f, 0f, 0f});
                 bg.setColor(palette(ctx)[10]);
                 window.setBackgroundDrawable(bg);
+                // 0.12.14: dialog window votes like the activity.
+                com.rrs.dravion.WindowRate.applyToWindow(ctx, window);
             }
         } catch (Throwable t) {
             Log.w(TAG, "bottom sheet style failed", t);
@@ -2744,6 +2765,13 @@ public final class DravionWireless {
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = dp(ctx, 10);
         e.setLayoutParams(lp);
+        // Tap buzz without consuming the touch: focus/cursor still work.
+        e.setOnTouchListener((v, event) -> {
+            if (event.getAction() == android.view.MotionEvent.ACTION_UP) {
+                UiKit.vibrate(ctx);
+            }
+            return false;
+        });
         return e;
     }
 
@@ -2884,13 +2912,20 @@ public final class DravionWireless {
                 if (close != null) {
                     close.setAllCaps(false);
                     close.setTextColor(palette(ctx)[6]);
+                    close.setOnClickListener(v -> {
+                        UiKit.vibrate(ctx);
+                        dialog.dismiss();
+                    });
                 }
             } catch (Throwable ignored) {}
 
-            easy.setOnClickListener(v ->
-                    startEasyPairingFromUi(activity, dialog, status));
+            easy.setOnClickListener(v -> {
+                    com.rrs.dravion.ui.UiKit.vibrate(ctx);
+                    startEasyPairingFromUi(activity, dialog, status);
+            });
             devButton.setOnClickListener(new DevSettingsClick(ctx, dialog));
             pairButton.setOnClickListener(v -> {
+                com.rrs.dravion.ui.UiKit.vibrate(ctx);
                 final String code = codeInput.getText().toString().trim();
                 int port = 0;
                 try {
@@ -2918,6 +2953,7 @@ public final class DravionWireless {
                 }).start();
             });
             testButton.setOnClickListener(v -> {
+                com.rrs.dravion.ui.UiKit.vibrate(ctx);
                 status.setText("Testing, please wait");
                 new Thread(() -> {
                     String test = testConnection(ctx);
@@ -2929,6 +2965,7 @@ public final class DravionWireless {
                 }).start();
             });
             forgetButton.setOnClickListener(v -> {
+                com.rrs.dravion.ui.UiKit.vibrate(ctx);
                 forget(ctx);
                 status.setText("Forgetting pairing in background."
                         + " Plain ADB 5555 clear result will be"

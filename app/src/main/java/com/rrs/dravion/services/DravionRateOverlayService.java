@@ -1,6 +1,9 @@
 package com.rrs.dravion.services;
 
 import android.app.Service;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
@@ -11,6 +14,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.util.TypedValue;
 import android.view.Choreographer;
@@ -22,6 +26,7 @@ import android.widget.TextView;
 
 import com.rrs.dravion.EventLog;
 import com.rrs.dravion.Prefs;
+import com.rrs.dravion.WindowRate;
 import com.rrs.dravion.ShellResult;
 import com.rrs.dravion.Writers;
 import com.rrs.dravion.ui.UiKit;
@@ -88,28 +93,95 @@ public class DravionRateOverlayService extends Service {
     private long lastFrameNs = 0L;
     private double emaIntervalNs = 0.0;
 
+    /** Battery switch "Fast overlay updates": ON = panel shell
+     *  read every 2s / Live frame callback every frame (previous
+     *  behaviour). OFF = panel read every 10s and Live samples in
+     *  ~0.5s bursts every ~5s, so the frame callback does not wake
+     *  on every frame all day. */
+    private boolean fastOverlay() {
+        return Prefs.battOn(this, Prefs.BATT_OVERLAY_FAST);
+    }
+
     private final Choreographer.FrameCallback frameCallback = new Choreographer.FrameCallback() {
         @Override
         public void doFrame(long frameTimeNanos) {
             if (destroyed) return;
-            onFrame(frameTimeNanos);
-            if (wantsLive()) Choreographer.getInstance().postFrameCallback(this);
+            boolean windowDone = onFrame(frameTimeNanos);
+            if (!wantsLive()) return;
+            if (!fastOverlay() && windowDone) {
+                // Slow Live: pause between sample bursts.
+                frameWindowStartNs = 0L;
+                frameCount = 0;
+                main.postDelayed(() -> {
+                    if (destroyed || !wantsLive()) return;
+                    Choreographer.getInstance().removeFrameCallback(frameCallback);
+                    Choreographer.getInstance().postFrameCallback(frameCallback);
+                }, 4_500L);
+                return;
+            }
+            Choreographer.getInstance().postFrameCallback(this);
         }
     };
+
+    /** Screen-off: no panel shell reads, no restyle (Chowkidar
+     *  round 4 B4) — overlay left on overnight must not shell
+     *  dumpsys every 2s/10s in the dark. */
+    private boolean screenOn() {
+        try {
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            return pm == null || pm.isInteractive();
+        } catch (Exception ignored) { return true; }
+    }
 
     private final Runnable panelTicker = new Runnable() {
         @Override
         public void run() {
             if (destroyed) return;
+            // One ticker chain only, ever (round 6 Bug 4).
+            main.removeCallbacks(this);
+            if (!screenOn()) {
+                main.postDelayed(this, 30_000L);
+                return;
+            }
             if (wantsPanel()) requestPanelRead();
+            // 0.12.14: pill window votes the held rate over a
+            // forced app, Auto normally (never drags the panel).
+            updateWindowVote();
             applyStyle(false);
-            main.postDelayed(this, PANEL_POLL_MS);
+            main.postDelayed(this, fastOverlay() ? PANEL_POLL_MS : 10_000L);
         }
     };
 
+    // Round 5 Bug 4: wake the ticker on SCREEN_ON instead of
+    // showing the pre-sleep Hz for up to 30s.
+    private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            // Never shell/tick before the start decision has
+            // actually put a pill up (round 6 Bug 4).
+            if (destroyed || pillView == null
+                    || !Prefs.boolSafe(DravionRateOverlayService.this,
+                            "dr_show_refresh_rate", false)) return;
+            main.removeCallbacks(panelTicker);
+            main.post(panelTicker);
+            ensureEngines();
+        }
+    };
+    private boolean screenReceiverRegistered = false;
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        try {
+            registerReceiver(screenReceiver,
+                    new IntentFilter(Intent.ACTION_SCREEN_ON));
+            screenReceiverRegistered = true;
+        } catch (Exception ignored) {}
+    }
+
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (!Prefs.ui(this).getBoolean("dr_show_refresh_rate", false)) {
+        if (!Prefs.boolSafe(this, "dr_show_refresh_rate", false)) {
             EventLog.log(this, "I", "Overlay", "Show refresh rate is off, overlay not started");
             stopSelf();
             return START_NOT_STICKY;
@@ -134,6 +206,7 @@ public class DravionRateOverlayService extends Service {
         running = true;
         lastChangeMs = System.currentTimeMillis();
         ensureEngines();
+        main.removeCallbacks(panelTicker);
         main.post(panelTicker);
         EventLog.log(this, "I", "Overlay", "Overlay on (" + enginePref() + "), drag it to move it");
         return START_STICKY;
@@ -142,7 +215,7 @@ public class DravionRateOverlayService extends Service {
     // ---- Engine selection ----
 
     private String enginePref() {
-        String raw = Prefs.ui(this).getString("dr_overlay_engine", "panel");
+        String raw = Prefs.stringSafe(Prefs.ui(this), "dr_overlay_engine", "panel");
         if (raw == null) raw = "panel";
         raw = raw.toLowerCase(Locale.US);
         if (raw.contains("live")) return "live";
@@ -157,13 +230,15 @@ public class DravionRateOverlayService extends Service {
      * forever while failing, spamming shell + log.
      */
     private boolean wantsPanel() {
+        if (!screenOn()) return false;
         long now = System.currentTimeMillis();
         switch (enginePref()) {
             case "live": return false;
             case "auto":
             default:
                 if (!panelWorks && now < nextPanelRetryMs) return false;
-                return now - lastPanelReadMs >= PANEL_READ_MS;
+                return now - lastPanelReadMs
+                        >= (fastOverlay() ? PANEL_READ_MS : 10_000L);
         }
     }
 
@@ -287,12 +362,13 @@ public class DravionRateOverlayService extends Service {
 
     // ---- Live mode: Choreographer frame estimate ----
 
-    private void onFrame(long frameTimeNanos) {
+    /** Returns true when a ~0.5s sample window completed. */
+    private boolean onFrame(long frameTimeNanos) {
         if (frameWindowStartNs == 0L) {
             frameWindowStartNs = frameTimeNanos;
             lastFrameNs = frameTimeNanos;
             frameCount = 0;
-            return;
+            return false;
         }
         long interval = frameTimeNanos - lastFrameNs;
         lastFrameNs = frameTimeNanos;
@@ -309,7 +385,9 @@ public class DravionRateOverlayService extends Service {
             showHz(snap(Math.min(emaHz, fps * 1.15)), true);
             frameCount = 0;
             frameWindowStartNs = frameTimeNanos;
+            return true;
         }
+        return false;
     }
 
     private int snap(double hz) {
@@ -343,10 +421,12 @@ public class DravionRateOverlayService extends Service {
                             | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                     PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.TOP | Gravity.START;
+            // 0.12.14: vote before the pill first appears.
+            WindowRate.applyToLayoutParams(this, lp, defaultDisplay());
             // Bug31: restored position clamped onto the screen, so a
             // stale/backup x/y can never park the pill off-screen.
-            lp.x = clampX(ui.getInt("dr_overlay_x", dp(24)), view);
-            lp.y = clampY(ui.getInt("dr_overlay_y", dp(120)), view);
+            lp.x = clampX(Prefs.intSafe(ui, "dr_overlay_x", dp(24)), view);
+            lp.y = clampY(Prefs.intSafe(ui, "dr_overlay_y", dp(120)), view);
             view.setOnTouchListener(new DragListener());
             WindowManager wm = (WindowManager) getSystemService(WINDOW_SERVICE);
             wm.addView(view, lp);
@@ -360,6 +440,27 @@ public class DravionRateOverlayService extends Service {
                     "Overlay add failed " + e.getClass().getSimpleName() + " " + e.getMessage());
             return false;
         }
+    }
+
+    private android.view.Display defaultDisplay() {
+        try {
+            android.hardware.display.DisplayManager dm =
+                    (android.hardware.display.DisplayManager)
+                            getSystemService(DISPLAY_SERVICE);
+            return dm != null
+                    ? dm.getDisplay(android.view.Display.DEFAULT_DISPLAY)
+                    : null;
+        } catch (Exception ignored) { return null; }
+    }
+
+    private void updateWindowVote() {
+        try {
+            if (pillView != null && params != null && windowManager != null
+                    && WindowRate.applyToLayoutParams(
+                            this, params, defaultDisplay())) {
+                windowManager.updateViewLayout(pillView, params);
+            }
+        } catch (Exception ignored) {}
     }
 
     private int clampX(int x, View view) {
@@ -462,33 +563,33 @@ public class DravionRateOverlayService extends Service {
         if (!force) {
             // Bug17: the 700ms ticker must not rebuild drawables when
             // nothing visible changed (dim state included in the sig).
-            boolean dimmedNow = ui.getBoolean("dr_overlay_idle_dim", false)
+            boolean dimmedNow = Prefs.boolSafe(ui, "dr_overlay_idle_dim", false)
                     && System.currentTimeMillis() - lastChangeMs >= IDLE_DIM_AFTER_MS;
             String sig = displayedHz + "|" + dimmedNow + "|"
-                    + ui.getInt("dr_overlay_text_sp", 12) + "|"
-                    + ui.getBoolean("dr_overlay_hz_color", false) + "|"
-                    + ui.getBoolean("dr_overlay_accent", false) + "|"
-                    + ui.getInt("dr_overlay_hue", 0) + "|"
-                    + ui.getBoolean("dr_overlay_pill", true) + "|"
-                    + ui.getInt("dr_overlay_opacity", 100) + "|"
-                    + ui.getString("dr_theme", "") + "|"
-                    + ui.getString("dr_accent", "");
+                    + Prefs.intSafe(ui, "dr_overlay_text_sp", 12) + "|"
+                    + Prefs.boolSafe(ui, "dr_overlay_hz_color", false) + "|"
+                    + Prefs.boolSafe(ui, "dr_overlay_accent", false) + "|"
+                    + Prefs.intSafe(ui, "dr_overlay_hue", 0) + "|"
+                    + Prefs.boolSafe(ui, "dr_overlay_pill", true) + "|"
+                    + Prefs.intSafe(ui, "dr_overlay_opacity", 100) + "|"
+                    + Prefs.stringSafe(ui, "dr_theme", "") + "|"
+                    + Prefs.stringSafe(ui, "dr_accent", "");
             if (sig.equals(lastStyleSig)) return;
             lastStyleSig = sig;
         } else {
             lastStyleSig = "";
         }
-        int textSp = Math.max(8, Math.min(32, ui.getInt("dr_overlay_text_sp", 12)));
+        int textSp = Math.max(8, Math.min(32, Prefs.intSafe(ui, "dr_overlay_text_sp", 12)));
         view.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSp);
 
         int hz = displayedHz;
         int color;
-        if (ui.getBoolean("dr_overlay_hz_color", false) && hz > 0) {
+        if (Prefs.boolSafe(ui, "dr_overlay_hz_color", false) && hz > 0) {
             color = colorForHz(hz);
-        } else if (ui.getBoolean("dr_overlay_accent", false)) {
+        } else if (Prefs.boolSafe(ui, "dr_overlay_accent", false)) {
             color = accentColor();
         } else {
-            int hue = ui.getInt("dr_overlay_hue", 0);
+            int hue = Prefs.intSafe(ui, "dr_overlay_hue", 0);
             if (hue >= 1 && hue <= 360) {
                 color = Color.HSVToColor(new float[]{hue, 1f, 1f});
             } else {
@@ -497,7 +598,7 @@ public class DravionRateOverlayService extends Service {
         }
         view.setTextColor(color);
 
-        if (ui.getBoolean("dr_overlay_pill", true)) {
+        if (Prefs.boolSafe(ui, "dr_overlay_pill", true)) {
             GradientDrawable bg = new GradientDrawable();
             bg.setShape(GradientDrawable.RECTANGLE);
             bg.setCornerRadius(dp(999));
@@ -508,8 +609,8 @@ public class DravionRateOverlayService extends Service {
             view.setBackground(null);
         }
 
-        float opacity = Math.max(30, Math.min(100, ui.getInt("dr_overlay_opacity", 100))) / 100f;
-        boolean dimmed = ui.getBoolean("dr_overlay_idle_dim", false)
+        float opacity = Math.max(30, Math.min(100, Prefs.intSafe(ui, "dr_overlay_opacity", 100))) / 100f;
+        boolean dimmed = Prefs.boolSafe(ui, "dr_overlay_idle_dim", false)
                 && System.currentTimeMillis() - lastChangeMs >= IDLE_DIM_AFTER_MS;
         view.setAlpha(dimmed ? opacity * 0.35f : opacity);
         if (force) view.requestLayout();
@@ -532,7 +633,7 @@ public class DravionRateOverlayService extends Service {
     }
 
     private int themeTextColor() {
-        String theme = Prefs.ui(this).getString("dr_theme", "");
+        String theme = Prefs.stringSafe(Prefs.ui(this), "dr_theme", "");
         if (theme == null) theme = "";
         theme = theme.toLowerCase(Locale.US);
         boolean night = (getResources().getConfiguration().uiMode
@@ -540,7 +641,7 @@ public class DravionRateOverlayService extends Service {
         boolean dark = theme.contains("dark") || theme.contains("amoled")
                 || (theme.isEmpty() || theme.contains("system")) && night;
         // Pill background is dark, so theme text stays light unless pill is off on light theme.
-        return (dark || Prefs.ui(this).getBoolean("dr_overlay_pill", true))
+        return (dark || Prefs.boolSafe(this, "dr_overlay_pill", true))
                 ? Color.WHITE : Color.rgb(20, 24, 20);
     }
 
@@ -551,6 +652,11 @@ public class DravionRateOverlayService extends Service {
     @Override
     public void onDestroy() {
         destroyed = true;
+        if (screenReceiverRegistered) {
+            try { unregisterReceiver(screenReceiver); }
+            catch (Exception ignored) {}
+            screenReceiverRegistered = false;
+        }
         running = false;
         main.removeCallbacks(panelTicker);
         try { Choreographer.getInstance().removeFrameCallback(frameCallback); }

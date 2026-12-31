@@ -5,6 +5,7 @@ import android.os.Bundle;
 import androidx.activity.ComponentActivity;
 
 import com.rrs.dravion.EventLog;
+import com.rrs.dravion.WindowRate;
 import com.rrs.dravion.compose.ComposeHost;
 
 /**
@@ -18,7 +19,7 @@ public class CategoryDetailActivity extends ComponentActivity {
     protected void onCreate(Bundle savedInstanceState) {
         ComposeHost.ensureDefaults(this);
         super.onCreate(savedInstanceState);
-        TabActivity.request120(this);
+        WindowRate.apply(this);
         String category = getIntent() != null ? getIntent().getStringExtra("category") : null;
         if (category == null && getIntent() != null) {
             category = getIntent().getStringExtra("category_name");
@@ -42,6 +43,12 @@ public class CategoryDetailActivity extends ComponentActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        TabActivity.request120(this);
+        WindowRate.resume(this);
+    }
+
+    @Override
+    protected void onPause() {
+        WindowRate.pause(this);
+        super.onPause();
     }
 }

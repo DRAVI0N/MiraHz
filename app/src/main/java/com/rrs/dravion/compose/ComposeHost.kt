@@ -46,7 +46,7 @@ object ComposeHost {
         val result = MainApplication.consumeCrashForLaunch(a)
         crashHandoff.value =
             if (MainApplication.crashPending(a))
-                try { Prefs.ui(a).getString("crash_info227", null) }
+                try { Prefs.stringSafe(Prefs.ui(a), "crash_info227", null) }
                 catch (_: Exception) { null }
             else null
         return result == MainApplication.CRASH_FRESH
@@ -78,7 +78,7 @@ object ComposeHost {
             // Legacy theme (bug 53): an old appearance_mode=dark must be
             // respected, never overwritten by the light first-open seed.
             put("dr_theme") {
-                val legacy = p.getString("appearance_mode", null)
+                val legacy = Prefs.stringSafe(p, "appearance_mode", null)
                     ?.lowercase()?.trim()
                 e.putString("dr_theme",
                     if (legacy == "dark" || legacy == "light" ||
@@ -100,7 +100,7 @@ object ComposeHost {
     }
 
     private fun needsFirstRunPermissions(a: Activity): Boolean {
-        if (Prefs.ui(a).getBoolean("dr_perm_page_seen", false)) return false
+        if (Prefs.boolSafe(a, "dr_perm_page_seen", false)) return false
         val detection = try {
             Settings.Secure.getString(
                 a.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES

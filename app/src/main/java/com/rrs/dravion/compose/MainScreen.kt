@@ -34,8 +34,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalOverscrollConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,6 +50,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -107,7 +107,9 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -122,6 +124,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -132,9 +135,11 @@ import com.rrs.dravion.Engine
 import com.rrs.dravion.EventLog
 import com.rrs.dravion.Prefs
 import com.rrs.dravion.R
+import com.rrs.dravion.WindowRate
 import com.rrs.dravion.ui.UiKit
 import java.util.concurrent.Executors
 import kotlin.math.PI
+import kotlin.math.ceil
 import kotlin.math.sin
 
 // ---------------------------------------------------------------------------
@@ -189,7 +194,7 @@ fun miraRateForCategory(c: Context, name: String): Int =
 fun miraSetRateCategory(c: Context, name: String, hz: Int) =
     Prefs.setRateCategory(c, name, hz)
 
-fun miraServiceOn(c: Context): Boolean = Prefs.ui(c).getBoolean("dr_service_on", true)
+fun miraServiceOn(c: Context): Boolean = Prefs.boolSafe(c, "dr_service_on", true)
 
 /** 0.12.1: one dedicated rounded-stroke icon per category (same family,
  *  no duplicates: Social/Maps and Video/Others used to share glyphs). */
@@ -208,7 +213,7 @@ fun miraCategoryIconRes(category: String): Int = when (category) {
 
 fun miraGridColumns(c: Context): Int {
     val base = when (
-        (Prefs.ui(c).getString("dr_grid_density", "default") ?: "default").lowercase()
+        (Prefs.stringSafe(Prefs.ui(c), "dr_grid_density", "default") ?: "default").lowercase()
     ) {
         "compact" -> 6
         "large" -> 4
@@ -336,8 +341,8 @@ object MiraAppData {
     }
 }
 
-fun miraExtraFilter(c: Context): Int = Prefs.ui(c).getInt("dr_app_extra_filter", 0)
-fun miraSortFilter(c: Context): Int = Prefs.ui(c).getInt("dr_app_sort_filter", 0)
+fun miraExtraFilter(c: Context): Int = Prefs.intSafe(Prefs.ui(c), "dr_app_extra_filter", 0)
+fun miraSortFilter(c: Context): Int = Prefs.intSafe(Prefs.ui(c), "dr_app_sort_filter", 0)
 fun miraFilterActive(c: Context): Boolean = miraExtraFilter(c) != 0 || miraSortFilter(c) != 0
 
 fun miraApplyFilterSort(
@@ -652,7 +657,11 @@ fun MiraSheetShell(
     val colors = LocalMiraColors.current
     val context = LocalContext.current
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        // Scrim tap / swipe dismiss buzzes like every other tap (0.12.6).
+        onDismissRequest = {
+            try { UiKit.vibrate(context) } catch (_: Exception) {}
+            onDismiss()
+        },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.sheet,
         contentColor = colors.text,
@@ -667,6 +676,22 @@ fun MiraSheetShell(
             )
         }
     ) {
+        // 0.12.14 (Chowkidar R1): this sheet is its own dialog
+        // window and votes like the activity, or opening it in
+        // a MiraHz popup over a game dips the panel to 60.
+        val sheetView = androidx.compose.ui.platform.LocalView.current
+        LaunchedEffect(sheetView) {
+            while (true) {
+                try {
+                    val provider = sheetView.parent as?
+                        androidx.compose.ui.window.DialogWindowProvider
+                    if (provider != null) {
+                        WindowRate.applyToWindow(context, provider.window)
+                    }
+                } catch (_: Exception) {}
+                kotlinx.coroutines.delay(700L)
+            }
+        }
         Text(
             title, color = colors.text, fontFamily = MiraFont,
             fontWeight = FontWeight.Bold, fontSize = 20.sp,
@@ -693,7 +718,7 @@ fun MiraSheetShell(
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(999.dp))
-                .clickable(role = Role.Button) { UiKit.vibrate(context); onDismiss() }
+                .miraClickable(role = Role.Button) { onDismiss() }
                 .padding(horizontal = 20.dp, vertical = 12.dp)
                 .navigationBarsPadding(),
             contentAlignment = Alignment.CenterEnd
@@ -726,7 +751,7 @@ fun MiraOptionRow(label: String, selected: Boolean, onClick: () -> Unit) {
                 ) else Modifier
             )
             .semantics { this.selected = selected; role = Role.RadioButton }
-            .clickable(role = Role.Button, onClick = onClick)
+            .miraClickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -759,7 +784,6 @@ fun MiraRateSheet(
                 label = if (hz == 0) "Auto" else "${hz}Hz",
                 selected = hz == currentHz
             ) {
-                UiKit.vibrate(context)
                 onDismiss()
                 onPick(hz)
             }
@@ -790,7 +814,6 @@ fun MiraFilterSheet(onDismiss: () -> Unit, onChanged: () -> Unit) {
         ) + miraRates(context).filter { it > 0 }.map { it to "${it}Hz" }
         for ((value, label) in shows) {
             MiraOptionRow(label, extra == value) {
-                UiKit.vibrate(context)
                 Prefs.ui(context).edit().putInt("dr_app_extra_filter", value).apply()
                 UiKit.pill(context, "Filter: $label")
                 onChanged(); tick++
@@ -800,7 +823,6 @@ fun MiraFilterSheet(onDismiss: () -> Unit, onChanged: () -> Unit) {
         val sorts = listOf(0 to "A-Z", 1 to "Z-A", 2 to "Configured first")
         for ((value, label) in sorts) {
             MiraOptionRow(label, sort == value) {
-                UiKit.vibrate(context)
                 Prefs.ui(context).edit().putInt("dr_app_sort_filter", value).apply()
                 UiKit.pill(context, "Sort: $label")
                 onChanged(); tick++
@@ -813,10 +835,10 @@ fun MiraFilterSheet(onDismiss: () -> Unit, onChanged: () -> Unit) {
                     .height(52.dp)
                     .clip(RoundedCornerShape(999.dp))
                     .background(colors.cardInner)
-                    .clickable(role = Role.Button) {
+                    .miraClickable(role = Role.Button) {
                         Prefs.ui(context).edit().putInt("dr_app_extra_filter", 0)
                             .putInt("dr_app_sort_filter", 0).apply()
-                        UiKit.vibrate(context); UiKit.pill(context, "Filter reset")
+                        UiKit.pill(context, "Filter reset")
                         onChanged(); tick++
                     },
                 contentAlignment = Alignment.Center
@@ -833,7 +855,7 @@ fun MiraFilterSheet(onDismiss: () -> Unit, onChanged: () -> Unit) {
                     .height(52.dp)
                     .clip(RoundedCornerShape(999.dp))
                     .background(colors.accent)
-                    .clickable(role = Role.Button) { UiKit.vibrate(context); onDismiss() },
+                    .miraClickable(role = Role.Button) { onDismiss() },
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -883,7 +905,6 @@ fun MiraSheetHost(
                 onDismiss
             ) {
                 MiraOptionRow("Change category", false) {
-                    UiKit.vibrate(context)
                     onOpenSheet(MiraSheet.AppCategory(app))
                 }
                 MiraOptionRow("App info", false) {
@@ -903,14 +924,12 @@ fun MiraSheetHost(
                 MiraOptionRow(
                     "Automatic (detected)", app.manualCategory == null
                 ) {
-                    UiKit.vibrate(context)
                     onDismiss()
                     miraPickAppCategory(activity, app, null)
                     onAppsChanged()
                 }
                 for (category in MIRA_CATEGORIES) {
                     MiraOptionRow(category, app.manualCategory == category) {
-                        UiKit.vibrate(context)
                         onDismiss()
                         miraPickAppCategory(activity, app, category)
                         onAppsChanged()
@@ -955,7 +974,7 @@ private fun MiraIconCircle(
             .clip(CircleShape)
             .background(colors.card)
             .border(1.dp, colors.outline.copy(alpha = 0.55f), CircleShape)
-            .clickable(role = Role.Button, onClick = onClick)
+            .miraClickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center
     ) {
@@ -975,7 +994,7 @@ private fun MiraChip(label: String, selected: Boolean, modifier: Modifier, onCli
             .clip(RoundedCornerShape(999.dp))
             .background(if (selected) colors.accent else colors.card)
             .semantics { this.selected = selected; role = Role.Tab }
-            .clickable(role = Role.Button, onClick = onClick)
+            .miraClickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -995,21 +1014,42 @@ private fun MiraServiceCard(refreshTick: Int, onToggled: () -> Unit) {
     val colors = LocalMiraColors.current
     val context = LocalContext.current
     var hzTick by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
-        while (true) {
+    // Battery audit (Chowkidar BUG-2): tick only while RESUMED.
+    // Composition alone survives backgrounding (process kept alive
+    // by the monitor/Accessibility), so an unguarded loop woke
+    // every 1.5s forever with the app in the background.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var resumed by remember {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState
+            .isAtLeast(Lifecycle.State.RESUMED))
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> resumed = true
+                Lifecycle.Event.ON_PAUSE -> resumed = false
+                else -> { }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val screenUpdates = Prefs.battOn(context, Prefs.BATT_SCREEN_UPDATES)
+    LaunchedEffect(resumed, screenUpdates) {
+        while (resumed && screenUpdates) {
             kotlinx.coroutines.delay(1500)
             hzTick++
         }
     }
     val serviceOn = remember(refreshTick, hzTick) { miraServiceOn(context) }
     val detection = remember(refreshTick, hzTick) {
-        when (Prefs.ui(context).getString("dr_active_engine", "accessibility")) {
+        when (Prefs.stringSafe(Prefs.ui(context), "dr_active_engine", "accessibility")) {
             "usage" -> "Usage Access"
             else -> "Accessibility"
         }
     }
     val writing = remember(refreshTick, hzTick) {
-        when (Prefs.ui(context).getString("dr_writer_engine", "modify")) {
+        when (Prefs.stringSafe(Prefs.ui(context), "dr_writer_engine", "modify")) {
             "wireless" -> "Wireless debugging"
             "shizuku" -> "Shizuku"
             else -> "Modify system settings"
@@ -1020,7 +1060,6 @@ private fun MiraServiceCard(refreshTick: Int, onToggled: () -> Unit) {
 
     fun toggle(on: Boolean) {
         Prefs.ui(context).edit().putBoolean("dr_service_on", on).apply()
-        UiKit.vibrate(context)
         if (on) {
             miraStartMonitor(context)
             Thread { Engine.refresh(context.applicationContext) }.start()
@@ -1046,7 +1085,7 @@ private fun MiraServiceCard(refreshTick: Int, onToggled: () -> Unit) {
             .shadow(colors.glowDp.dp, RoundedCornerShape(24.dp), ambientColor = colors.accentReadable, spotColor = colors.accentReadable)
             .clip(RoundedCornerShape(24.dp))
             .background(colors.card)
-            .clickable(role = Role.Button) { toggle(!serviceOn) }
+            .miraClickable(role = Role.Button) { toggle(!serviceOn) }
             .padding(horizontal = 14.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1080,6 +1119,27 @@ private fun MiraServiceCard(refreshTick: Int, onToggled: () -> Unit) {
             contentDescription = "Service"
         )
     }
+}
+
+/**
+ * Floating-header height estimate for the first frame, before
+ * onSizeChanged lands (0.12.12). Title is 32sp MiraSoft
+ * (line ratio 1.276 = 40.83dp at fontScale 1), so the estimate
+ * scales with density.fontScale - a fixed-dp estimate jumped
+ * ~12dp on first visit at fontScale 1.3. Non-App-List pill:
+ * status + 6 + 10 + (title + 18 subtitle) + 16. App List adds
+ * search 66 + chips 56 + service card 8 + max(60 switch row,
+ * 12 + 48.49*fontScale two-line text). Ceiled, and callers
+ * floor padding at the estimate so it never shrinks when the
+ * measurement (or subtitle animation) lands.
+ */
+private fun miraHeaderEstimateDp(statusTop: Dp, fontScale: Float,
+                                 appList: Boolean): Dp {
+    val title = 40.83f * fontScale
+    val fixed = if (appList)
+        180f + maxOf(60f, 12f + 48.49f * fontScale)
+    else 50f
+    return statusTop + ceil(fixed + title).dp
 }
 
 @Composable
@@ -1144,6 +1204,7 @@ private fun MiraDock(tab: Int, onTab: (Int) -> Unit) {
                 )
                 .clip(RoundedCornerShape(36.dp))
                 .background(colors.dock)
+                .miraBlockTouches()
         )
         // Tilted elliptical glow over the dock surface, under the tabs,
         // unclipped so it spills outside the dock like the reference.
@@ -1199,9 +1260,9 @@ private fun MiraDock(tab: Int, onTab: (Int) -> Unit) {
                         .fillMaxHeight()
                         .scale(pulse.value)
                         .clip(RoundedCornerShape(999.dp))
-                        .clickable(
+                        .miraClickable(
                             interactionSource = remember { MutableInteractionSource() },
-                            indication = null, role = Role.Tab
+                            indication = null, useDefaultIndication = false, role = Role.Tab
                         ) { onTab(index) }
                         .semantics {
                             contentDescription = label
@@ -1250,7 +1311,7 @@ private fun MiraAppTile(
             .heightIn(min = 94.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(colors.card)
-            .combinedClickable(
+            .miraCombinedClickable(
                 role = Role.Button, onClick = onClick, onLongClick = onLongClick
             )
             .padding(horizontal = if (compact) 3.dp else 7.dp, vertical = 8.dp)
@@ -1283,7 +1344,7 @@ private fun MiraAppRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
             .background(colors.card)
-            .combinedClickable(
+            .miraCombinedClickable(
                 role = Role.Button, onClick = onClick, onLongClick = onLongClick
             )
             .padding(horizontal = 20.dp, vertical = 12.dp)
@@ -1310,7 +1371,6 @@ private fun MiraAppRow(
 }
 
 private fun miraOpenAppInfo(a: Activity, app: MiraAppEntry) {
-    UiKit.vibrate(a)
     try {
         a.startActivity(
             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
@@ -1336,7 +1396,9 @@ private fun MiraAppListPage(
     ratesTick: Int,
     onRefresh: () -> Unit,
     onSheet: (MiraSheet) -> Unit,
-    onScrollCollapse: (Boolean) -> Unit
+    onScrollCollapse: (Boolean) -> Unit,
+    topContentPadding: Dp = 10.dp,
+    bottomContentPadding: Dp = 132.dp
 ) {
     val colors = LocalMiraColors.current
     val context = LocalContext.current
@@ -1375,7 +1437,7 @@ private fun MiraAppListPage(
                         spinning = refreshing,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
-                            .padding(top = 8.dp)
+                            .padding(top = topContentPadding)
                     )
                 }
             }
@@ -1405,7 +1467,7 @@ private fun MiraAppListPage(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
-                        start = 16.dp, end = 16.dp, top = 10.dp, bottom = 28.dp
+                        start = 16.dp, end = 16.dp, top = topContentPadding, bottom = bottomContentPadding
                     ),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -1416,10 +1478,9 @@ private fun MiraAppListPage(
                             app, hz, miraEffectiveHz(context, app),
                             overridden = hz > 0 && catHz > 0 && hz != catHz,
                             onClick = {
-                                UiKit.vibrate(context)
                                 onSheet(MiraSheet.AppRate(app))
                             },
-                            onLongClick = { UiKit.vibrate(context); onSheet(MiraSheet.AppOptions(app)) }
+                            onLongClick = { onSheet(MiraSheet.AppOptions(app)) }
                         )
                     }
                 }
@@ -1428,7 +1489,7 @@ private fun MiraAppListPage(
                     state = gridState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
-                        start = 14.dp, end = 14.dp, top = 10.dp, bottom = 28.dp
+                        start = 14.dp, end = 14.dp, top = topContentPadding, bottom = bottomContentPadding
                     ),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -1438,10 +1499,9 @@ private fun MiraAppListPage(
                             app, miraEffectiveHz(context, app),
                             compact = miraGridColumns(context) >= 6,
                             onClick = {
-                                UiKit.vibrate(context)
                                 onSheet(MiraSheet.AppRate(app))
                             },
-                            onLongClick = { UiKit.vibrate(context); onSheet(MiraSheet.AppOptions(app)) }
+                            onLongClick = { onSheet(MiraSheet.AppOptions(app)) }
                         )
                     }
                 }
@@ -1458,7 +1518,9 @@ private fun MiraCategoriesPage(
     refreshing: Boolean,
     ratesTick: Int,
     onRefresh: () -> Unit,
-    onSheet: (MiraSheet) -> Unit
+    onSheet: (MiraSheet) -> Unit,
+    topContentPadding: Dp = 12.dp,
+    bottomContentPadding: Dp = 132.dp
 ) {
     val colors = LocalMiraColors.current
     val context = LocalContext.current
@@ -1480,7 +1542,7 @@ private fun MiraCategoriesPage(
                         spinning = refreshing,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
-                            .padding(top = 8.dp)
+                            .padding(top = topContentPadding)
                     )
                 }
             }
@@ -1489,7 +1551,7 @@ private fun MiraCategoriesPage(
                 columns = GridCells.Fixed(2),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp
+                    start = 16.dp, end = 16.dp, top = topContentPadding, bottom = bottomContentPadding
                 ),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -1506,10 +1568,9 @@ private fun MiraCategoriesPage(
                                 ambientColor = colors.accentReadable, spotColor = colors.accentReadable)
                             .clip(RoundedCornerShape(24.dp))
                             .background(colors.card)
-                            .combinedClickable(
+                            .miraCombinedClickable(
                                 role = Role.Button,
                                 onClick = {
-                                    UiKit.vibrate(context)
                                     activity.startActivity(
                                         Intent().setClassName(
                                             activity,
@@ -1519,7 +1580,6 @@ private fun MiraCategoriesPage(
                                     )
                                 },
                                 onLongClick = {
-                                    UiKit.vibrate(context)
                                     onSheet(MiraSheet.CategoryRate(category))
                                 }
                             )
@@ -1570,8 +1630,7 @@ private fun MiraCategoriesPage(
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(16.dp))
-                                .clickable(role = Role.Button) {
-                                    UiKit.vibrate(context)
+                                .miraClickable(role = Role.Button) {
                                     onSheet(MiraSheet.CategoryRate(category))
                                 }
                                 .padding(horizontal = 14.dp, vertical = 6.dp),
@@ -1614,10 +1673,10 @@ fun MainScreen(activity: Activity, startTab: Int) {
     var refreshing by remember { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var chip by rememberSaveable {
-        mutableStateOf(Prefs.ui(context).getString("dr_app_chip", "all") ?: "all")
+        mutableStateOf(Prefs.stringSafe(Prefs.ui(context), "dr_app_chip", "all") ?: "all")
     }
     var listMode by rememberSaveable {
-        mutableStateOf(Prefs.ui(context).getBoolean("dr_app_list_view", false))
+        mutableStateOf(Prefs.boolSafe(context, "dr_app_list_view", false))
     }
     var sheet by remember { mutableStateOf<MiraSheet?>(null) }
     var ratesTick by remember { mutableIntStateOf(0) }
@@ -1634,6 +1693,19 @@ fun MainScreen(activity: Activity, startTab: Int) {
         }
     }
     val loadAppsState = rememberUpdatedState(::loadApps)
+
+    // 0.12.13: switching page (or first open) never opens the
+    // keyboard. Only hide it here - never clearFocus: clearing
+    // the only focusable node makes Android immediately
+    // re-focus the search field (rootViewRequestFocus), which
+    // was the 0.12.12 launch-crash loop. The old page's field
+    // leaves composition with the tab, and the new page's field
+    // starts locked by its no-autofocus guard, so focus cannot
+    // move to it by itself. Keyboard opens only on a tap.
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(tab) {
+        try { keyboard?.hide() } catch (_: Exception) {}
+    }
 
     LaunchedEffect(Unit) { loadAppsState.value(false, false, "") }
 
@@ -1655,8 +1727,8 @@ fun MainScreen(activity: Activity, startTab: Int) {
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                val pending = Prefs.ui(context)
-                    .getBoolean("appearance_refresh_pending", false)
+                val pending = Prefs.boolSafe(context,
+                    "appearance_refresh_pending", false)
                 if (pending) {
                     // Appearance applies live by recomposition (bug 33);
                     // never recreate, so tab/scroll/query/pill survive.
@@ -1690,7 +1762,6 @@ fun MainScreen(activity: Activity, startTab: Int) {
     fun selectChip(value: String) {
         chip = value
         Prefs.ui(context).edit().putString("dr_app_chip", value).apply()
-        UiKit.vibrate(context)
         UiKit.pill(
             context, when (value) {
                 "system" -> "System apps"
@@ -1712,23 +1783,108 @@ fun MainScreen(activity: Activity, startTab: Int) {
         3 -> "Detection and writing engines"
         else -> "Engine, appearance and more"
     }
+    // 0.12.12 floating header: the header pill overlays the
+    // page like the dock - no background strip above/around it,
+    // content scrolls under it (immersive status bar). Pages
+    // get top content padding from the measured header height
+    // (max per tab, so App List collapse never makes the list
+    // jump) so the first item always starts clear of the pill.
+    val density = LocalDensity.current
+    // Measured header height cached per tab (fix round: a
+    // per-tab reset made every switch jump and left the first
+    // frame's items under the pill). First visit to a tab uses
+    // a status/fontScale-aware estimate close to the real
+    // pill, then the measured height takes over (floored at
+    // the estimate) for every later switch.
+    var headerHeightsPx by remember { mutableStateOf(IntArray(4)) }
+    val statusTopDp = with(density) {
+        WindowInsets.statusBars.getTop(density).toDp()
+    }
+    val measuredHeaderDp = with(density) {
+        headerHeightsPx[tab].toDp()
+    }
+    // Floor at the estimate: measured height during the
+    // subtitle expand animation is below final, so padding
+    // must never shrink from estimate to a mid-animation
+    // measurement. Estimate scales with fontScale (see
+    // miraHeaderEstimateDp).
+    val estimateHeaderDp = miraHeaderEstimateDp(
+        statusTopDp, density.fontScale, tab == 0)
+    val topContentPadding =
+        maxOf(estimateHeaderDp, measuredHeaderDp) + 12.dp
+    // Dock clearance from the real nav inset (fix round:
+    // fixed 132dp left the last item under the pill on
+    // 3-button nav): pill top is nav + 16 + 72, plus dash/
+    // glow and breathing room. While the keyboard is up the
+    // dock is covered, so Settings/App List end padding
+    // shrinks instead of leaving a blank strip (0.12.9 rule).
+    val navBottomDp = with(density) {
+        WindowInsets.navigationBars.getBottom(density).toDp()
+    }
+    val dockClearance = navBottomDp + 112.dp
+    val imeVisible = WindowInsets.ime.getBottom(density) > 0
 
     Box(Modifier.fillMaxSize().background(colors.bg)) {
-        // Soft top fade in the exact page background (dr_top_fade, 84dp).
+        // Content first, full height behind header + dock.
+        // Consume the status-bar inset so embedded
+        // Settings/Permissions don't pad for it a second time
+        // (their standalone activities still do); clearance
+        // comes from topContentPadding inside each page.
         Box(
             Modifier
-                .fillMaxWidth()
-                .height(84.dp)
-                .background(
-                    Brush.verticalGradient(
-                        0f to colors.bg, 0.5f to colors.bg, 1f to Color.Transparent
-                    )
+                .fillMaxSize()
+                .consumeWindowInsets(WindowInsets.statusBars)
+        ) {
+            when (tab) {
+                0 -> MiraAppListPage(
+                    activity = activity, apps = apps, loading = loading,
+                    refreshing = refreshing, query = query, chip = chip,
+                    listMode = listMode, ratesTick = ratesTick,
+                    onRefresh = {
+                        refreshing = true
+                        loadApps(true, true, "Apps refreshed")
+                    },
+                    onSheet = { sheet = it },
+                    onScrollCollapse = { collapsed = it },
+                    topContentPadding = topContentPadding,
+                    bottomContentPadding =
+                        if (imeVisible) 28.dp else dockClearance
                 )
-        )
-        Column(Modifier.fillMaxSize()) {
-            // Floating header pill (dr_header: dock surface, 36dp radius).
+                1 -> MiraCategoriesPage(
+                    activity = activity, apps = apps, refreshing = refreshing,
+                    ratesTick = ratesTick,
+                    onRefresh = {
+                        refreshing = true
+                        loadApps(true, true, "Categories refreshed")
+                    },
+                    onSheet = { sheet = it },
+                    topContentPadding = topContentPadding,
+                    bottomContentPadding = dockClearance
+                )
+                3 -> PermissionsScreen(onBack = { showTab(0) },
+                    bottomContentPadding = dockClearance,
+                    topContentPadding = topContentPadding)
+                else -> SettingsScreen(onOpenPermissions = {
+                    tab = 3
+                    collapsed = false
+                    ratesTick++
+                }, bottomContentPadding =
+                    if (imeVisible) 16.dp else dockClearance,
+                    topContentPadding = topContentPadding)
+            }
+        }
+        // Floating header pill (dr_header: dock surface, 36dp
+        // radius), over the content, page background/content
+        // visible on every side of it.
             Column(
                 Modifier
+                    .align(Alignment.TopCenter)
+                    .onSizeChanged {
+                        if (it.height > headerHeightsPx[tab]) {
+                            headerHeightsPx = headerHeightsPx.copyOf()
+                                .also { a -> a[tab] = it.height }
+                        }
+                    }
                     .statusBarsPadding()
                     .padding(horizontal = 20.dp)
                     .padding(top = 6.dp)
@@ -1736,6 +1892,7 @@ fun MainScreen(activity: Activity, startTab: Int) {
                     .shadow(colors.glowDp.dp, RoundedCornerShape(36.dp), ambientColor = colors.accentReadable, spotColor = colors.accentReadable)
                     .clip(RoundedCornerShape(36.dp))
                     .background(colors.dock)
+                    .miraBlockTouches()
                     .padding(horizontal = 16.dp)
                     .padding(top = 10.dp, bottom = 16.dp)
             ) {
@@ -1787,7 +1944,6 @@ fun MainScreen(activity: Activity, startTab: Int) {
                                 listMode = !listMode
                                 Prefs.ui(context).edit()
                                     .putBoolean("dr_app_list_view", listMode).apply()
-                                UiKit.vibrate(context)
                                 UiKit.pill(context, if (listMode) "List view" else "Grid view")
                             }
                         )
@@ -1820,7 +1976,7 @@ fun MainScreen(activity: Activity, startTab: Int) {
                                             this.selected = selected
                                             role = Role.Tab
                                         }
-                                        .clickable(role = Role.Button) { selectChip(value) },
+                                        .miraClickable(role = Role.Button) { selectChip(value) },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -1861,7 +2017,6 @@ fun MainScreen(activity: Activity, startTab: Int) {
                                         iconRes = R.drawable.dr_ic_filter,
                                         description = "Filter apps",
                                         onClick = {
-                                            UiKit.vibrate(context)
                                             sheet = MiraSheet.Filter
                                         }
                                     )
@@ -1901,47 +2056,6 @@ fun MainScreen(activity: Activity, startTab: Int) {
                 }
             }
 
-            // Content (viewport below the header, 96dp reserved for the dock).
-            // Header already took the status-bar inset; consume it here so
-            // embedded Settings/Permissions tabs don't add it a second time
-            // (their standalone activities still pad for the status bar).
-            Box(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .consumeWindowInsets(WindowInsets.statusBars)
-                    .padding(top = 12.dp, bottom = 96.dp)
-            ) {
-                when (tab) {
-                    0 -> MiraAppListPage(
-                        activity = activity, apps = apps, loading = loading,
-                        refreshing = refreshing, query = query, chip = chip,
-                        listMode = listMode, ratesTick = ratesTick,
-                        onRefresh = {
-                            refreshing = true
-                            loadApps(true, true, "Apps refreshed")
-                        },
-                        onSheet = { sheet = it },
-                        onScrollCollapse = { collapsed = it }
-                    )
-                    1 -> MiraCategoriesPage(
-                        activity = activity, apps = apps, refreshing = refreshing,
-                        ratesTick = ratesTick,
-                        onRefresh = {
-                            refreshing = true
-                            loadApps(true, true, "Categories refreshed")
-                        },
-                        onSheet = { sheet = it }
-                    )
-                    3 -> PermissionsScreen(onBack = { showTab(0) })
-                    else -> SettingsScreen(onOpenPermissions = {
-                        tab = 3
-                        collapsed = false
-                        ratesTick++
-                    })
-                }
-            }
-        }
         Box(Modifier.align(Alignment.BottomCenter)) {
             MiraDock(tab) { showTab(it) }
         }
@@ -1999,21 +2113,84 @@ fun CategoryDetailScreen(activity: Activity, category: String) {
     val collapseF = if (listState.firstVisibleItemIndex > 0) 1f
     else (listState.firstVisibleItemScrollOffset / 240f).coerceIn(0f, 1f)
 
+    // 0.12.12 floating header, same as the main header: pill
+    // overlays the list, no background strip, first item clear
+    // via measured top padding.
+    val catDensity = LocalDensity.current
+    // Saveable across recreation; a fresh entry uses the
+    // status/fontScale-aware estimate below.
+    var catHeaderHeightPx by rememberSaveable { mutableIntStateOf(0) }
+    val catTopPadding = with(catDensity) {
+        maxOf(
+            miraHeaderEstimateDp(
+                WindowInsets.statusBars.getTop(catDensity).toDp(),
+                catDensity.fontScale, false),
+            catHeaderHeightPx.toDp()
+        ) + 12.dp
+    }
     Box(Modifier.fillMaxSize().background(colors.bg)) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(84.dp)
-                .background(
-                    Brush.verticalGradient(
-                        0f to colors.bg, 0.5f to colors.bg, 1f to Color.Transparent
-                    )
-                )
-        )
         Column(Modifier.fillMaxSize()) {
+            val pullState = rememberPullToRefreshState()
+            CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
+                PullToRefreshBox(
+                    isRefreshing = refreshing,
+                    onRefresh = { refreshing = true; load(true, true) },
+                    state = pullState,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    indicator = {
+                        if (refreshing || pullState.distanceFraction > 0f) {
+                            MiraWavePill(
+                                label = "Refreshing apps",
+                                pull = pullState.distanceFraction,
+                                spinning = refreshing,
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .padding(top = catTopPadding)
+                            )
+                        }
+                    }
+                ) {
+                    if (loading && apps.isEmpty()) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(
+                                color = colors.accentReadable,
+                                modifier = Modifier.size(48.dp)
+                            )
+                        }
+                    } else {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(
+                                start = 16.dp, end = 16.dp,
+                                top = catTopPadding, bottom = 128.dp
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listItems(apps, key = { it.pkg }) { app ->
+                                val hz = miraRateForApp(context, app.pkg)
+                                val effective = if (hz > 0) hz else catHz
+                                MiraAppRow(
+                                    app, hz, effective,
+                                    overridden = hz > 0 && catHz > 0 && hz != catHz,
+                                    onClick = {
+                                        sheet = MiraSheet.AppRate(app)
+                                    },
+                                    onLongClick = {
+                                        sheet = MiraSheet.AppOptions(app)
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
             // Header card (dr_cat_header), tap opens the category rate sheet.
             Row(
                 Modifier
+                    .align(Alignment.TopCenter)
+                    .onSizeChanged { catHeaderHeightPx = it.height }
                     .statusBarsPadding()
                     .padding(horizontal = 20.dp)
                     .padding(top = 6.dp)
@@ -2021,8 +2198,7 @@ fun CategoryDetailScreen(activity: Activity, category: String) {
                     .shadow(colors.glowDp.dp, RoundedCornerShape(36.dp), ambientColor = colors.accentReadable, spotColor = colors.accentReadable)
                     .clip(RoundedCornerShape(36.dp))
                     .background(colors.dock)
-                    .clickable(role = Role.Button) {
-                        UiKit.vibrate(context)
+                    .miraClickable(role = Role.Button) {
                         sheet = MiraSheet.CategoryRate(category)
                     }
                     .padding(horizontal = 16.dp)
@@ -2059,63 +2235,6 @@ fun CategoryDetailScreen(activity: Activity, category: String) {
                 }
             }
 
-            val pullState = rememberPullToRefreshState()
-            CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
-                PullToRefreshBox(
-                    isRefreshing = refreshing,
-                    onRefresh = { refreshing = true; load(true, true) },
-                    state = pullState,
-                    modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 12.dp),
-                    indicator = {
-                        if (refreshing || pullState.distanceFraction > 0f) {
-                            MiraWavePill(
-                                label = "Refreshing apps",
-                                pull = pullState.distanceFraction,
-                                spinning = refreshing,
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .padding(top = 8.dp)
-                            )
-                        }
-                    }
-                ) {
-                    if (loading && apps.isEmpty()) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(
-                                color = colors.accentReadable,
-                                modifier = Modifier.size(48.dp)
-                            )
-                        }
-                    } else {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(
-                                start = 16.dp, end = 16.dp, top = 0.dp, bottom = 128.dp
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            listItems(apps, key = { it.pkg }) { app ->
-                                val hz = miraRateForApp(context, app.pkg)
-                                val effective = if (hz > 0) hz else catHz
-                                MiraAppRow(
-                                    app, hz, effective,
-                                    overridden = hz > 0 && catHz > 0 && hz != catHz,
-                                    onClick = {
-                                        UiKit.vibrate(context)
-                                        sheet = MiraSheet.AppRate(app)
-                                    },
-                                    onLongClick = {
-                                        UiKit.vibrate(context)
-                                        sheet = MiraSheet.AppOptions(app)
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
         // FAB (mini, accent): category rate sheet.
         Box(
             Modifier
@@ -2126,8 +2245,7 @@ fun CategoryDetailScreen(activity: Activity, category: String) {
                 .shadow(colors.glowDp.dp, RoundedCornerShape(16.dp), ambientColor = colors.accentReadable, spotColor = colors.accentReadable)
                 .clip(RoundedCornerShape(16.dp))
                 .background(colors.accent)
-                .clickable(role = Role.Button) {
-                    UiKit.vibrate(context)
+                .miraClickable(role = Role.Button) {
                     sheet = MiraSheet.CategoryRate(category)
                 }
                 .semantics {

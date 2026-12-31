@@ -129,7 +129,7 @@ public final class SelfCheck {
         try {
             Context ctx = c.getApplicationContext();
             SharedPreferences p = prefs(ctx);
-            long at = p.getLong("sc_rebind_pending_at", 0L);
+            long at = Prefs.longSafe(p, "sc_rebind_pending_at", 0L);
             if (at == 0L) return;
             if (System.currentTimeMillis() - at > 120_000L) {
                 p.edit().remove("sc_rebind_pending_at").apply();
@@ -277,8 +277,8 @@ public final class SelfCheck {
         SharedPreferences p = prefs(ctx);
         Calendar cal = Calendar.getInstance();
         int day = cal.get(Calendar.YEAR) * 1000 + cal.get(Calendar.DAY_OF_YEAR);
-        int count = p.getInt("sc_day", -1) == day ? p.getInt("sc_count", 0) : 0;
-        long last = p.getLong("sc_last_rebind", 0L);
+        int count = Prefs.intSafe(p, "sc_day", -1) == day ? Prefs.intSafe(p, "sc_count", 0) : 0;
+        long last = Prefs.longSafe(p, "sc_last_rebind", 0L);
         long now = System.currentTimeMillis();
         if (count >= MAX_REBINDS_PER_DAY) {
             EventLog.log(ctx, "W", "SelfCheck",
@@ -343,7 +343,7 @@ public final class SelfCheck {
                     // Only re-add while our pending flag stands. If it
                     // was cleared (recovery ran / bound already), do
                     // not fight the current state.
-                    if (p.getLong("sc_rebind_pending_at", 0L) == 0L) return;
+                    if (Prefs.longSafe(p, "sc_rebind_pending_at", 0L) == 0L) return;
                     String current = Settings.Secure.getString(resolver,
                             Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
                     if (current == null) current = "";
@@ -385,7 +385,7 @@ public final class SelfCheck {
     private static void notifyFallback(Context c, boolean usageOk) {
         SharedPreferences p = prefs(c);
         long now = System.currentTimeMillis();
-        if (now - p.getLong("sc_last_notify", 0L) < NOTIFY_COOLDOWN_MS) return;
+        if (now - Prefs.longSafe(p, "sc_last_notify", 0L) < NOTIFY_COOLDOWN_MS) return;
         p.edit().putLong("sc_last_notify", now).apply();
         try {
             NotificationManager nm = (NotificationManager)

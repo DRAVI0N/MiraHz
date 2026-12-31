@@ -76,20 +76,55 @@ public final class Backup {
             "dr_service_on", "dr_boot_autostart", "dr_touch_adaptive",
             "dr_anim_mode", "dr_anim_w", "dr_anim_t", "dr_anim_a", "dr_anim_applied",
             "dr_app_list_view", "dr_app_extra_filter", "dr_app_sort_filter",
-            "dr_recent_colors", "dr_app_chip"
+            "dr_recent_colors", "dr_app_chip",
+            // Battery saver switches (0.12.3). Old backups without
+            // them restore untouched: every switch stays at its
+            // default ON (previous behaviour), never a crash.
+            "dr_batt_fast_checks", "dr_batt_reconcile",
+            "dr_batt_usage_rescue", "dr_batt_event_log",
+            "dr_batt_wireless_keepalive", "dr_batt_overlay_fast",
+            "dr_batt_diag_refresh", "dr_batt_screen_updates",
+            // Settings collapsed sections (0.12.4). Old backups
+            // without them leave the current layout untouched.
+            "dr_settings_collapsed_engine", "dr_settings_collapsed_battery",
+            "dr_settings_collapsed_batt_savers",
+            "dr_settings_collapsed_automation",
+            "dr_settings_collapsed_appearance",
+            "dr_settings_collapsed_overlay",
+            "dr_settings_collapsed_animation", "dr_settings_collapsed_data",
+            // Diagnostics Logs collapsed section (0.12.12). Old
+            // backups without it leave the layout untouched.
+            "dr_diag_logs_collapsed"
     };
     private static final Set<String> BOOL_KEYS = new HashSet<>(Arrays.asList(
             "dr_amoled", "dr_dynamic", "dr_motion_fx", "dr_ripple_fx", "dr_haptic_fx",
             "dr_show_refresh_rate", "dr_overlay_accent", "dr_overlay_pill",
             "dr_overlay_hz_color", "dr_overlay_idle_dim", "dr_service_on",
             "dr_boot_autostart", "dr_touch_adaptive", "dr_anim_applied",
-            "dr_app_list_view", "batteryEnabled", "sched_on", "power_on"));
+            "dr_app_list_view", "batteryEnabled", "sched_on", "power_on",
+            "dr_batt_fast_checks", "dr_batt_reconcile",
+            "dr_batt_usage_rescue", "dr_batt_event_log",
+            "dr_batt_wireless_keepalive", "dr_batt_overlay_fast",
+            "dr_batt_diag_refresh", "dr_batt_screen_updates",
+            "dr_settings_collapsed_engine", "dr_settings_collapsed_battery",
+            "dr_settings_collapsed_batt_savers",
+            "dr_settings_collapsed_automation",
+            "dr_settings_collapsed_appearance",
+            "dr_settings_collapsed_overlay",
+            "dr_settings_collapsed_animation",
+            "dr_settings_collapsed_data",
+            "dr_diag_logs_collapsed"));
     private static final Set<String> INT_KEYS = new HashSet<>(Arrays.asList(
             "dr_accent_custom", "dr_haptic_strength", "dr_overlay_x", "dr_overlay_y",
             "dr_overlay_text_sp", "dr_overlay_hue", "dr_overlay_opacity",
             "dr_anim_mode", "dr_anim_w", "dr_anim_t", "dr_anim_a",
             "dr_app_extra_filter", "dr_app_sort_filter",
             "sched_start", "sched_end", "sched_hz", "power_hz", "power_thresh"));
+    private static final String[] BATT_KEYS = {
+            Prefs.BATT_FAST_CHECKS, Prefs.BATT_RECONCILE,
+            Prefs.BATT_USAGE_RESCUE, Prefs.BATT_EVENT_LOG,
+            Prefs.BATT_WIRELESS_KEEPALIVE, Prefs.BATT_OVERLAY_FAST,
+            Prefs.BATT_DIAG_REFRESH, Prefs.BATT_SCREEN_UPDATES};
     private static final String[] SETTINGS_KEYS = {
             "batteryEnabled", "batteryLevel", "overrideRefreshMode"};
     private static final String[] RULES_KEYS = {
@@ -209,6 +244,20 @@ public final class Backup {
             for (String k : APPEARANCE_KEYS) {
                 if (ui.contains(k)) appearance.put(k, ui.getAll().get(k));
             }
+            // Battery switches always export their effective value
+            // (default ON when never toggled), so a backup captures
+            // the real state instead of "key absent".
+            for (String k : BATT_KEYS) {
+                appearance.put(k, Prefs.battOn(c, k));
+            }
+            // Collapsed sections export their effective value
+            // (default when never toggled), like the battery
+            // switches, so restore reproduces the exact layout.
+            for (String k : Prefs.SETTINGS_SECTION_KEYS) {
+                appearance.put(k, Prefs.sectionCollapsed(c, k));
+            }
+            appearance.put(Prefs.SECTION_DIAG_LOGS,
+                    Prefs.sectionCollapsed(c, Prefs.SECTION_DIAG_LOGS));
             // 0.11.7: per-app Smart Session dismissals round-trip too.
             JSONObject smartDismiss = new JSONObject();
             for (Map.Entry<String, ?> e : ui.getAll().entrySet()) {
@@ -320,10 +369,35 @@ public final class Backup {
         if (text == null || text.length() > MAX_BACKUP_BYTES) {
             return "Restore failed: file too large or empty";
         }
+        // Chowkidar round 4 B6: a deeply nested crafted file
+        // (2MB of "[[[[...") makes org.json recurse into
+        // StackOverflowError, which Exception does not catch.
+        // Reject absurd nesting before parsing; a real MiraHz
+        // backup nests only a few levels.
+        int depth = 0;
+        boolean inString = false;
+        boolean escaped = false;
+        for (int i = 0; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            if (inString) {
+                if (escaped) escaped = false;
+                else if (ch == '\\') escaped = true;
+                else if (ch == '"') inString = false;
+                continue;
+            }
+            if (ch == '"') inString = true;
+            else if (ch == '{' || ch == '[') {
+                if (++depth > 64) {
+                    return "Restore failed: not a MiraHz backup file";
+                }
+            } else if (ch == '}' || ch == ']') {
+                if (depth > 0) depth--;
+            }
+        }
         JSONObject root;
         try {
             root = new JSONObject(text);
-        } catch (Exception e) {
+        } catch (Throwable e) {
             EventLog.log(c, "E", "Backup", "restore invalid JSON " + e.getMessage());
             return "Restore failed: not a MiraHz backup file";
         }
@@ -396,6 +470,19 @@ public final class Backup {
                             stagedUi.put(k, sd.optBoolean(k));
                         }
                     }
+                }
+            }
+            // Old backup (before battery switches existed):
+            // every feature was always on then, so restoring
+            // it returns the switches to ON. Only when the
+            // appearance section carries at least one valid
+            // key: an empty/invalid section must stay a failed
+            // restore (Bug56), never a false success that
+            // flips switches. No appearance section at all
+            // stays untouched.
+            if (appearance != null && !stagedUi.isEmpty()) {
+                for (String k : BATT_KEYS) {
+                    if (!appearance.has(k)) stagedUi.put(k, true);
                 }
             }
             JSONObject settings = root.optJSONObject("settings");
@@ -556,15 +643,39 @@ public final class Backup {
         }
 
         SharedPreferences ui = Prefs.ui(c);
-        if (ui.getBoolean("dr_show_refresh_rate", false) && Settings.canDrawOverlays(c)) {
-            try {
-                Intent i = new Intent();
-                i.setClassName(c, "com.rrs.dravion.services.DravionRateOverlayService");
+        try {
+            Intent i = new Intent();
+            i.setClassName(c, "com.rrs.dravion.services.DravionRateOverlayService");
+            if (Prefs.boolSafe(c, "dr_show_refresh_rate", false)
+                    && Settings.canDrawOverlays(c)) {
+                // Restart so restored overlay/battery values apply now.
+                c.stopService(i);
                 c.startService(i);
-            } catch (Exception e) {
-                EventLog.log(c, "W", "Backup", "overlay restart failed " + e.getMessage());
+            } else {
+                // Restored OFF (or permission gone): stop a running
+                // overlay now, never leave it spending battery
+                // against the restored setting.
+                c.stopService(i);
             }
+        } catch (Exception e) {
+            EventLog.log(c, "W", "Backup", "overlay restart failed " + e.getMessage());
         }
+        // Restored Service ON/OFF applies live (Chowkidar B2):
+        // OFF restores Auto and stops the monitor now (forced keys
+        // must not stay), ON starts the monitor when an engine
+        // path is ready. Engine.refresh alone did neither.
+        if (!Prefs.serviceOn(c)) {
+            Engine.serviceOff(c);
+            Engine.stopMonitor(c);
+        } else if (anyEnginePathReady(c)) {
+            Engine.startMonitor(c);
+        }
+        // Restored battery switches take effect now, not next tick:
+        // monitor interval, wireless keepalive thread.
+        try {
+            com.rrs.dravion.services.ForegroundDetectorService.pokePoll();
+        } catch (Exception ignored) {}
+        try { DravionWireless.refreshKeepAlive(c); } catch (Exception ignored) {}
         Engine.refresh(c);
         StringBuilder msg = new StringBuilder("Backup restored");
         if (skipped > 0) msg.append(" (").append(skipped).append(" invalid skipped)");

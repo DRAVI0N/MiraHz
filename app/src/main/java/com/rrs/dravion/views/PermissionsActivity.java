@@ -6,6 +6,7 @@ import android.widget.FrameLayout;
 import androidx.activity.ComponentActivity;
 
 import com.rrs.dravion.EventLog;
+import com.rrs.dravion.WindowRate;
 import com.rrs.dravion.Prefs;
 import com.rrs.dravion.compose.ComposeHost;
 import com.rrs.dravion.ui.UiKit;
@@ -16,6 +17,9 @@ public class PermissionsActivity extends ComponentActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // 0.12.14: own-window vote (held rate over a forced
+        // app, Auto normally) before content is set.
+        WindowRate.apply(this);
         Prefs.ui(this).edit().putBoolean("dr_perm_page_seen", true).apply();
         try {
             ComposeHost.setPermissions(this);
@@ -26,5 +30,17 @@ public class PermissionsActivity extends ComponentActivity {
             setContentView(new FrameLayout(this));
             UiKit.pill(this, "Permissions layout is missing");
         }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        WindowRate.resume(this);
+    }
+
+    @Override
+    protected void onPause() {
+        WindowRate.pause(this);
+        super.onPause();
     }
 }

@@ -39,6 +39,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.rrs.dravion.Prefs;
+import com.rrs.dravion.WindowRate;
 import com.rrs.dravion.R;
 
 import java.util.Locale;
@@ -136,8 +137,8 @@ public final class UiKit {
     }
 
     public static String themeMode(Context c) {
-        String v = Prefs.ui(c).getString("dr_theme", null);
-        if (v == null) v = Prefs.ui(c).getString("appearance_mode", "light");
+        String v = Prefs.stringSafe(Prefs.ui(c), "dr_theme", null);
+        if (v == null) v = Prefs.stringSafe(Prefs.ui(c), "appearance_mode", "light");
         return (v != null ? v : "light").toLowerCase(Locale.US);
     }
 
@@ -145,7 +146,7 @@ public final class UiKit {
      *  but it never forces a Light theme dark. It applies again as soon
      *  as the base theme is Dark (or System with the phone in night). */
     public static boolean isAmoled(Context c) {
-        return Prefs.ui(c).getBoolean("dr_amoled", false) && isBaseDark(c);
+        return Prefs.boolSafe(c, "dr_amoled", false) && isBaseDark(c);
     }
 
     private static boolean isBaseDark(Context c) {
@@ -161,7 +162,7 @@ public final class UiKit {
         }
     }
     public static boolean isDynamic(Context c) {
-        return Prefs.ui(c).getBoolean("dr_dynamic", false);
+        return Prefs.boolSafe(c, "dr_dynamic", false);
     }
 
     public static boolean isDark(Context c) {
@@ -169,7 +170,7 @@ public final class UiKit {
     }
 
     public static String accentName(Context c) {
-        String v = Prefs.ui(c).getString("dr_accent", "lime");
+        String v = Prefs.stringSafe(Prefs.ui(c), "dr_accent", "lime");
         return (v != null ? v : "lime").toLowerCase(Locale.US);
     }
 
@@ -189,7 +190,7 @@ public final class UiKit {
             case "purple": return 0xFF7C4DFF;
             case "pink": return 0xFFFF4081;
             case "orange": return 0xFFFF6D00;
-            case "custom": return Prefs.ui(c).getInt("dr_accent_custom", ACCENT_LIME);
+            case "custom": return Prefs.intSafe(Prefs.ui(c), "dr_accent_custom", ACCENT_LIME);
             default: return ACCENT_LIME;
         }
     }
@@ -207,29 +208,31 @@ public final class UiKit {
 
     public static String themeSig(Context c) {
         return themeMode(c) + "|" + isAmoled(c) + "|" + accentName(c) + "|"
-                + Prefs.ui(c).getInt("dr_accent_custom", 0) + "|" + isDynamic(c);
+                + Prefs.intSafe(Prefs.ui(c), "dr_accent_custom", 0) + "|" + isDynamic(c);
     }
 
-    // Exact Kotlin overlay table, merged base+accent.
+    // Exact Kotlin overlay table, merged base+accent. Light cardInner is a
+    // tinted olive/cream family tone (0.12.6), never plain white: inner
+    // cards sit one step lighter than the section card, same family.
     // {bg, card, cardInner, sage, text, muted, primary, onPrimary, outline, dock, sheet}
     private static final int[][] PALETTE_LIGHT = {
             // lime
-            {0xFFF3F5EC, 0xFFE7EDDB, 0xFFFCFDFA, 0xFFDDE8CE, 0xFF171C11, 0xFF5F6656,
+            {0xFFF3F5EC, 0xFFE7EDDB, 0xFFEFF3E1, 0xFFDDE8CE, 0xFF171C11, 0xFF5F6656,
              0xFF4F6430, 0xFFFFFFFF, 0xFFC4CCB6, 0xFFE9EBE0, 0xFFE7EDDB},
             // blue
-            {0xFFF1F6FB, 0xFFE1EBF7, 0xFFF8FAFD, 0xFFD6E4F5, 0xFF17272B, 0xFF496676,
+            {0xFFF1F6FB, 0xFFE1EBF7, 0xFFE9F1FA, 0xFFD6E4F5, 0xFF17272B, 0xFF496676,
              0xFF1565C0, 0xFFFFFFFF, 0xFFADC9E9, 0xFFE8F0F9, 0xFFE1EBF7},
             // teal
-            {0xFFF0F7F6, 0xFFDEEEEC, 0xFFF7FBFB, 0xFFCCE8E2, 0xFF142A1E, 0xFF426C5C,
+            {0xFFF0F7F6, 0xFFDEEEEC, 0xFFE7F3F1, 0xFFCCE8E2, 0xFF142A1E, 0xFF426C5C,
              0xFF00796B, 0xFFFFFFFF, 0xFFA6D0CB, 0xFFE6F2F0, 0xFFDEEEEC},
             // purple
-            {0xFFF6F3FB, 0xFFEBE5F6, 0xFFFAF9FD, 0xFFE3D9F6, 0xFF23202A, 0xFF615973,
+            {0xFFF6F3FB, 0xFFEBE5F6, 0xFFF2EDF9, 0xFFE3D9F6, 0xFF23202A, 0xFF615973,
              0xFF673AB7, 0xFFFFFFFF, 0xFFCABAE6, 0xFFF0EBF8, 0xFFEBE5F6},
             // pink
-            {0xFFFBF1F5, 0xFFF7E1EA, 0xFFFDF8FA, 0xFFF8D7E3, 0xFF311B1C, 0xFF7D4F58,
+            {0xFFFBF1F5, 0xFFF7E1EA, 0xFFFAEDF2, 0xFFF8D7E3, 0xFF311B1C, 0xFF7D4F58,
              0xFFC2185B, 0xFFFFFFFF, 0xFFEAAEC6, 0xFFF9E8EF, 0xFFF7E1EA},
             // orange
-            {0xFFFEF5F0, 0xFFFCE8DE, 0xFFFEFAF7, 0xFFFBE3D3, 0xFF36240E, 0xFF88603C,
+            {0xFFFEF5F0, 0xFFFCE8DE, 0xFFFDF0E6, 0xFFFBE3D3, 0xFF36240E, 0xFF88603C,
              0xFFE65100, 0xFFFFFFFF, 0xFFF6C2A6, 0xFFFCEEE6, 0xFFFCE8DE},
     };
     private static final int[][] PALETTE_DARK = {
@@ -326,7 +329,7 @@ public final class UiKit {
     }
 
     /**
-     * Apply theme bars + 120Hz window request. Call after super.onCreate,
+     * Apply theme bars + own-window rate vote (0.12.14). Call after super.onCreate,
      * before setContentView. No appcompat night mode: Compose reads palette(c)
      * and the platform theme only carries font/window defaults.
      */
@@ -355,33 +358,11 @@ public final class UiKit {
         request120(a);
     }
 
-    /** Ask the panel for its fastest mode for this window only (120Hz). */
+    /** 0.12.14: own-window vote follows the held/own rate, Auto
+     *  normally (see WindowRate). Kept as a delegate so no caller
+     *  can reintroduce a blanket panel-max vote. */
     public static void request120(Activity a) {
-        try {
-            WindowManager.LayoutParams lp = a.getWindow().getAttributes();
-            lp.preferredRefreshRate = 120f;
-            if (Build.VERSION.SDK_INT >= 30) {
-                android.view.Display display = a.getDisplay();
-                if (display == null) {
-                    @SuppressWarnings("deprecation")
-                    android.view.Display d = a.getWindowManager().getDefaultDisplay();
-                    display = d;
-                }
-                android.view.Display.Mode best = null;
-                if (display != null) {
-                    for (android.view.Display.Mode m : display.getSupportedModes()) {
-                        if (m.getRefreshRate() >= 89.5f
-                                && (best == null || m.getRefreshRate() > best.getRefreshRate())) {
-                            best = m;
-                        }
-                    }
-                }
-                if (best != null && best.getRefreshRate() >= 119.5f) {
-                    lp.preferredDisplayModeId = best.getModeId();
-                }
-            }
-            a.getWindow().setAttributes(lp);
-        } catch (Exception ignored) {}
+        WindowRate.apply(a);
     }
 
     // ---- Pill toast ---------------------------------------------------------
@@ -425,7 +406,13 @@ public final class UiKit {
                 // on the wave too, not keep the first pill's colour.
                 if (pillWave != null) {
                     pillWave.setColor(accent(a));
-                    pillWave.animateOnce(900L);
+                    // Animations & effects OFF: wave stays fully
+                    // drawn, no 900ms animator wakeups.
+                    if (Prefs.boolSafe(a, "dr_motion_fx", true)) {
+                        pillWave.animateOnce(900L);
+                    } else {
+                        pillWave.setProgress(1f);
+                    }
                 }
                 if (pillText != null) {
                     pillText.setText(msg);
@@ -481,21 +468,34 @@ public final class UiKit {
                 pillWave = wave;
                 row.setAlpha(0f);
                 row.setTranslationY(dpF(a, 18f));
-                row.animate().alpha(1f).translationY(0f).setDuration(240).start();
-                wave.animateOnce(900L);
+                if (Prefs.boolSafe(a, "dr_motion_fx", true)) {
+                    row.animate().alpha(1f).translationY(0f).setDuration(240).start();
+                    wave.animateOnce(900L);
+                } else {
+                    row.setAlpha(1f);
+                    row.setTranslationY(0f);
+                    wave.setProgress(1f);
+                }
             }
             Runnable hide = () -> {
                 View v = pillView;
                 if (v != null) {
-                    v.animate().alpha(0f).translationY(dpF(a, 14f)).setDuration(220)
-                            .withEndAction(() -> {
-                                if (v.getParent() instanceof ViewGroup) {
-                                    ((ViewGroup) v.getParent()).removeView(v);
-                                }
-                                if (pillView == v) {
-                                    pillView = null; pillText = null; pillWave = null;
-                                }
-                            }).start();
+                    Runnable remove = () -> {
+                        if (v.getParent() instanceof ViewGroup) {
+                            ((ViewGroup) v.getParent()).removeView(v);
+                        }
+                        if (pillView == v) {
+                            pillView = null; pillText = null; pillWave = null;
+                        }
+                    };
+                    if (Prefs.boolSafe(a, "dr_motion_fx", true)) {
+                        v.animate().alpha(0f).translationY(dpF(a, 14f))
+                                .setDuration(220)
+                                .withEndAction(remove).start();
+                    } else {
+                        // Animations OFF: no hide animator either.
+                        remove.run();
+                    }
                 }
             };
             pillHide = hide;
@@ -515,6 +515,7 @@ public final class UiKit {
         Dialog dialog = new Dialog(a);
         dialog.setContentView(view);
         dialog.setCanceledOnTouchOutside(true);
+        dialog.setOnCancelListener(d -> vibrate(a));
         Window w = dialog.getWindow();
         if (w != null) {
             w.setBackgroundDrawableResource(android.R.color.transparent);
@@ -523,6 +524,8 @@ public final class UiKit {
             w.setLayout(WindowManager.LayoutParams.MATCH_PARENT,
                     WindowManager.LayoutParams.WRAP_CONTENT);
         }
+        // 0.12.14: sheet window votes like the activity window.
+        WindowRate.applyToWindow(a, dialog.getWindow());
         dialog.show();
         return dialog;
     }
@@ -577,19 +580,42 @@ public final class UiKit {
     }
 
     // ---- Vibration ------------------------------------------------------------
+    // One shared haptic helper for the whole UI (0.12.6): every tap goes
+    // through vibrate(), slider steps through vibrateTick(). Both respect
+    // the Click vibrations switch (dr_haptic_fx, default OFF) and the
+    // strength slider; a short debounce stops nested clickables / a row
+    // plus its switch from buzzing twice for one tap. Devices without a
+    // vibrator are a silent no-op, never a crash.
+
+    private static volatile long lastVibrateMs = 0L;
+    private static volatile long lastTickMs = 0L;
 
     public static void vibrate(Context c) {
+        long now = System.currentTimeMillis();
+        if (now - lastVibrateMs < 90L) return; // one buzz per tap
         SharedPreferences p = Prefs.ui(c);
-        if (!p.getBoolean("dr_haptic_fx", false)) return;
-        int strength = Math.max(0, Math.min(100, p.getInt("dr_haptic_strength", 25)));
+        if (!Prefs.boolSafe(c, "dr_haptic_fx", false)) return;
+        int strength = Math.max(0, Math.min(100, Prefs.intSafe(p, "dr_haptic_strength", 25)));
         if (strength <= 0) return; // 0% = no vibration
-        vibrateForced(c, strength);
+        lastVibrateMs = now;
+        vibrateForced(c, strength, 24L);
     }
 
-    public static void vibrateForced(Context c) { vibrateForced(c, 25); }
+    /** Lighter tick for slider value steps (0.12.6). */
+    public static void vibrateTick(Context c) {
+        long now = System.currentTimeMillis();
+        if (now - lastTickMs < 40L) return; // steps only, never per pixel
+        SharedPreferences p = Prefs.ui(c);
+        if (!Prefs.boolSafe(c, "dr_haptic_fx", false)) return;
+        int strength = Math.max(0, Math.min(100, Prefs.intSafe(p, "dr_haptic_strength", 25)));
+        if (strength <= 0) return;
+        lastTickMs = now;
+        lastVibrateMs = now; // a tick also covers the tap buzz
+        vibrateForced(c, Math.max(1, strength * 3 / 5), 14L);
+    }
 
-    public static void vibrateForced(Context c, int strengthPercent) {
-        if (strengthPercent <= 0) return; // 0% = no vibration
+    public static void vibrateForced(Context c, int strengthPercent, long durationMs) {
+        if (strengthPercent <= 0) return;
         try {
             Vibrator vibrator;
             if (Build.VERSION.SDK_INT >= 31) {
@@ -601,12 +627,17 @@ public final class UiKit {
                 Vibrator v = (Vibrator) c.getSystemService(Context.VIBRATOR_SERVICE);
                 vibrator = v;
             }
+            if (vibrator == null || !vibrator.hasVibrator()) return;
             int amp = Math.max(1, Math.min(255,
                     Math.max(1, Math.min(100, strengthPercent)) * 255 / 100));
-            if (vibrator != null) {
-                vibrator.vibrate(VibrationEffect.createOneShot(24L, amp));
-            }
+            vibrator.vibrate(VibrationEffect.createOneShot(durationMs, amp));
         } catch (Exception ignored) {}
+    }
+
+    public static void vibrateForced(Context c) { vibrateForced(c, 25); }
+
+    public static void vibrateForced(Context c, int strengthPercent) {
+        vibrateForced(c, strengthPercent, 24L);
     }
 
     /** Tint an icon with the readable accent (header/dock/segment icons). */

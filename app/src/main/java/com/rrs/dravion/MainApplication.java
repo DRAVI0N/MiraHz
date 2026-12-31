@@ -79,6 +79,57 @@ public class MainApplication extends Application {
         // (entry removed, re-add never ran), restore it now instead
         // of leaving Accessibility permanently OFF.
         try { SelfCheck.recoverPendingRebind(this); } catch (Exception ignored) {}
+        purgeRemovedTouchProbeState();
+    }
+
+    /**
+     * 0.12.12: the touch-probe feature was removed at the user's
+     * order (it did not work on his phone). On update, purge its
+     * stored route/result state so nothing of it is left behind:
+     * every ut_* key in the diag prefs and its result/snapshot
+     * files in the private files dir (matched by suffix; the
+     * only other files there are event.log and the wireless
+     * keys, which never match). Runs once per process on a
+     * background thread, never crashes launch, and touches no
+     * user setting or backup data. Idempotent: a fresh install
+     * simply finds nothing.
+     */
+    private void purgeRemovedTouchProbeState() {
+        try {
+            new Thread(() -> {
+                try {
+                    SharedPreferences.Editor e = Prefs.diag(this).edit();
+                    for (String k : new String[]{
+                            "ut_writable", "ut_state", "ut_original",
+                            "ut_status", "ut_node", "ut_node_on",
+                            "ut_node_off", "ut_key_ns", "ut_key_name",
+                            "ut_key_on", "ut_key_off",
+                            "ut_diff_before_at",
+                            "ut_route_rules_version"}) {
+                        e.remove(k);
+                    }
+                    e.apply();
+                } catch (Exception ignored) {}
+                try {
+                    java.io.File[] files = getFilesDir().listFiles();
+                    if (files != null) {
+                        for (java.io.File f : files) {
+                            String n = f.getName();
+                            if (n.endsWith("_probe.txt")
+                                    || n.endsWith("_settings_before.txt")
+                                    || n.endsWith("_settings_after.txt")
+                                    || n.endsWith(
+                                            "_diff_before_settings.txt")
+                                    || n.endsWith("_diff_before_props.txt")
+                                    || n.endsWith("_diff_before_nodes.txt")) {
+                                //noinspection ResultOfMethodCallIgnored
+                                f.delete();
+                            }
+                        }
+                    }
+                } catch (Exception ignored) {}
+            }, "mirahz-purge").start();
+        } catch (Exception ignored) {}
     }
 
     private static String currentVersionName(Context c) {
@@ -98,16 +149,16 @@ public class MainApplication extends Application {
         catch (Exception e) { return false; }
     }
     private static long safeLong(SharedPreferences ui, String k) {
-        try { return ui.getLong(k, 0L); }
+        try { return Prefs.longSafe(ui, k, 0L); }
         catch (Exception e) { return 0L; }
     }
     private static int safeInt(SharedPreferences ui, String k, int d) {
-        try { return ui.getInt(k, d); }
+        try { return Prefs.intSafe(ui, k, d); }
         catch (Exception e) { return d; }
     }
     private static String safeString(SharedPreferences ui, String k) {
         try {
-            String v = ui.getString(k, "");
+            String v = Prefs.stringSafe(ui, k, "");
             return v == null ? "" : v;
         } catch (Exception e) { return ""; }
     }

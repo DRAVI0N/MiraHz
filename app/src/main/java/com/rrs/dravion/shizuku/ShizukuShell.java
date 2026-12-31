@@ -357,6 +357,7 @@ public final class ShizukuShell {
         ScrollView scroll = new ScrollView(c);
         scroll.addView(root);
         final Dialog dlg = new AlertDialog.Builder(c).setView(scroll).create();
+        dlg.setOnCancelListener(d -> UiKit.vibrate(c));
 
         addRow(c, root, pal, "Open Developer options", () -> {
             dlg.dismiss();
@@ -381,7 +382,7 @@ public final class ShizukuShell {
         close.setMinHeight(dp(c, 48));
         close.setTextColor(pal[5]);
         close.setPadding(0, dp(c, 8), 0, dp(c, 4));
-        close.setOnClickListener(v -> dlg.dismiss());
+        close.setOnClickListener(v -> { UiKit.vibrate(c); dlg.dismiss(); });
         root.addView(close);
 
         try {
@@ -403,6 +404,8 @@ public final class ShizukuShell {
                 sheet.setCornerRadii(new float[]{r, r, r, r, 0f, 0f, 0f, 0f});
                 sheet.setColor(pal[10]);
                 window.setBackgroundDrawable(sheet);
+                // 0.12.14: dialog window votes like the activity.
+                com.rrs.dravion.WindowRate.applyToWindow(c, window);
             }
         } catch (Throwable t) {
             Log.w(TAG, "bottom sheet style failed", t);
@@ -430,7 +433,7 @@ public final class ShizukuShell {
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = dp(c, 10);
         row.setLayoutParams(lp);
-        row.setOnClickListener(v -> action.run());
+        row.setOnClickListener(v -> { UiKit.vibrate(c); action.run(); });
         root.addView(row);
     }
 
@@ -459,9 +462,9 @@ public final class ShizukuShell {
                 ? new int[]{0xFF12160E, 0xFF1C2116, 0xFF2E3826, 0xFF2E3826,
                         0xFFE9EFE0, 0xFFBCC7AD, 0xFFABFF19, 0xFF171C11,
                         0xFF3A4230, 0xFF1C2116, 0xFF1C2116}
-                : new int[]{0xFFF6F8F0, 0xFFFFFFFF, 0xFFFCFDFA, 0xFFDCE8C8,
+                : new int[]{0xFFF3F5EC, 0xFFE7EDDB, 0xFFEFF3E1, 0xFFDDE8CE,
                         0xFF171C11, 0xFF5F6656, 0xFF4F6430, 0xFFFFFFFF,
-                        0xFFC4CCB6, 0xFFFFFFFF, 0xFFFFFFFF};
+                        0xFFC4CCB6, 0xFFE9EBE0, 0xFFE7EDDB};
     }
 
     private static void installResultListener() {

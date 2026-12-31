@@ -18,7 +18,7 @@
 # with a fresh TEST-KEY build. If the owner-signed deliverable is already
 # there, copy it aside first or re-sign again after the rebuild.
 set -e; cd "$(dirname "$0")"; ROOT=$PWD
-VERSION=0.12.2
+VERSION=0.12.14
 export JAVA_HOME=$HOME/workspace/tools/jdk17; export PATH=$JAVA_HOME/bin:$PATH
 BT=$HOME/workspace/tools/android-sdk/build-tools/35.0.0
 AJAR=$HOME/workspace/tools/android-sdk/platforms/android-35/android.jar
@@ -97,7 +97,9 @@ cat >> $OUT/r8-rules.pro <<'EOF'
 -keep class androidx.lifecycle.ProcessLifecycleInitializer { *; }
 -keep class androidx.profileinstaller.ProfileInstallerInitializer { *; }
 EOF
-java -Xmx1536m -cp $BT/lib/d8.jar com.android.tools.r8.R8 --release --min-api 30 --lib $AJAR --pg-conf $OUT/r8-rules.pro --output $OUT/dex.zip $OUT/classes.jar $OUT/java.jar $STDLIB $(find $OUT/libs -name "*.jar" ! -name "lint.jar") $DEPS/*.jar
+# -Xmx1024m + SerialGC: 1536m was OOM-killed under shared RAM
+# (0.12.9 build); 1024m completes, just slower.
+java -Xmx1024m -XX:+UseSerialGC -cp $BT/lib/d8.jar com.android.tools.r8.R8 --release --min-api 30 --lib $AJAR --pg-conf $OUT/r8-rules.pro --output $OUT/dex.zip $OUT/classes.jar $OUT/java.jar $STDLIB $(find $OUT/libs -name "*.jar" ! -name "lint.jar") $DEPS/*.jar
 mkdir -p $OUT/dex && (cd $OUT/dex && unzip -qo ../dex.zip)
 cp $OUT/resources.apk $OUT/unsigned.apk
 (cd $OUT/dex && zip -q ../unsigned.apk *.dex)
@@ -137,7 +139,7 @@ zip -q -r output/MiraHz_${VERSION}_Source.zip \
   build.gradle settings.gradle gradle.properties build-manual.sh deps \
   tools/kotlin-compiler-embeddable-2.0.21.jar \
   tools/kotlin-compose-compiler-plugin-embeddable-2.0.21.jar \
-  tools/check_0121.py \
+  tools/check_01214.py \
   -x 'deps/*.zip'
 echo "source zip (with deps/ + tools jars):"; ls -lh output/MiraHz_${VERSION}_Source.zip
 echo "NOTE: APK above is TEST-KEY signed. Re-sign with the owner key"

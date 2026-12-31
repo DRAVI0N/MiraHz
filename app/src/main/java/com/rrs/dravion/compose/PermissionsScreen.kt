@@ -9,7 +9,6 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,6 +45,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -133,7 +133,9 @@ private fun ddBatteryUnrestricted(c: Context): Boolean {
 }
 
 @Composable
-fun PermissionsScreen(onBack: (() -> Unit)? = null) {
+fun PermissionsScreen(onBack: (() -> Unit)? = null,
+                      bottomContentPadding: Dp = 96.dp,
+                      topContentPadding: Dp = 18.dp) {
     val c = LocalContext.current
     val activity = c.ddActivity()
     var tick by remember { mutableIntStateOf(0) }
@@ -144,15 +146,26 @@ fun PermissionsScreen(onBack: (() -> Unit)? = null) {
     // Refresh on resume (returning from system settings) + light poll for
     // Wireless/Shizuku state changes while the page is open.
     val lifecycleOwner = LocalLifecycleOwner.current
+    // Battery audit (Chowkidar BUG-2): the 2s status poll runs
+    // only while RESUMED, never in the background.
+    var resumed by remember {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState
+            .isAtLeast(Lifecycle.State.RESUMED))
+    }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) tick++
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> { resumed = true; tick++ }
+                Lifecycle.Event.ON_PAUSE -> resumed = false
+                else -> { }
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(Unit) {
-        while (true) { delay(2000); tick++ }
+    val screenUpdates = Prefs.battOn(c, Prefs.BATT_SCREEN_UPDATES)
+    LaunchedEffect(resumed, screenUpdates) {
+        while (resumed && screenUpdates) { delay(2000); tick++ }
     }
 
     fun openIntent(intent: Intent, failMsg: String) {
@@ -175,7 +188,7 @@ fun PermissionsScreen(onBack: (() -> Unit)? = null) {
         Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)
             .shadow(pal.glowDp.dp, RoundedCornerShape(28.dp), ambientColor = pal.accentReadable, spotColor = pal.accentReadable)
             .clip(RoundedCornerShape(28.dp)).background(pal.card)
-            .clickable { onClick() }.padding(18.dp)) {
+            .miraClickable { onClick() }.padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 DdIconTile(iconRes, title, pal)
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
@@ -195,7 +208,7 @@ fun PermissionsScreen(onBack: (() -> Unit)? = null) {
                 verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f).heightIn(min = 52.dp)
                     .clip(RoundedCornerShape(999.dp)).background(pal.accentC)
-                    .clickable { onClick() }.padding(vertical = 14.dp),
+                    .miraClickable { onClick() }.padding(vertical = 14.dp),
                     contentAlignment = Alignment.Center) {
                     Text(buttonText, color = pal.onAccent, fontSize = 15.sp,
                         fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
@@ -206,7 +219,7 @@ fun PermissionsScreen(onBack: (() -> Unit)? = null) {
                         .clip(RoundedCornerShape(999.dp))
                         .background(if (selected) pal.sage else pal.cardInner)
                         .semantics { this.selected = selected; role = Role.RadioButton }
-                        .clickable { onSelect() }.padding(vertical = 14.dp),
+                        .miraClickable { onSelect() }.padding(vertical = 14.dp),
                         contentAlignment = Alignment.Center) {
                         Text(if (selected) "✓ Selected" else (selectLabel ?: "Select"),
                             color = pal.text, fontSize = 15.sp,
@@ -227,7 +240,7 @@ fun PermissionsScreen(onBack: (() -> Unit)? = null) {
             if (chooseSheet != null) {
                 Box(Modifier.heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(999.dp)).background(pal.card)
-                    .clickable { sheet = chooseSheet }
+                    .miraClickable { sheet = chooseSheet }
                     .padding(horizontal = 18.dp, vertical = 12.dp),
                     contentAlignment = Alignment.Center) {
                     Text("Choose", color = pal.accentReadable, fontSize = 14.sp,
@@ -247,7 +260,7 @@ fun PermissionsScreen(onBack: (() -> Unit)? = null) {
         }
         Prefs.ui(c).edit().putString("dr_active_engine", which).apply()
         Engine.refresh(c)
-        if (Prefs.ui(c).getBoolean("dr_service_on", true)) Engine.startMonitor(c)
+        if (Prefs.boolSafe(c, "dr_service_on", true)) Engine.startMonitor(c)
         tick++
         EventLog.log(c, "I", "WriterChoice",
             "Detection engine selected: ${ddDetectionLabel(which)}")
@@ -326,7 +339,7 @@ fun PermissionsScreen(onBack: (() -> Unit)? = null) {
     Column(Modifier.fillMaxSize().background(pal.bg).statusBarsPadding()
         .verticalScroll(rememberScrollState())
         .padding(horizontal = 16.dp)) {
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(topContentPadding))
         Text("Permissions", color = pal.text, fontSize = 26.sp,
             fontWeight = FontWeight.Bold)
         Text("Detection engine (one is enough): Accessibility or Usage Access. " +
@@ -484,7 +497,7 @@ fun PermissionsScreen(onBack: (() -> Unit)? = null) {
 
         Box(Modifier.fillMaxWidth().padding(top = 10.dp).heightIn(min = 60.dp)
             .clip(RoundedCornerShape(999.dp)).background(pal.accentC)
-            .clickable {
+            .miraClickable {
                 tick++
                 when {
                     !detectionReady -> UiKit.pill(c,
@@ -535,7 +548,9 @@ fun PermissionsScreen(onBack: (() -> Unit)? = null) {
             Text("Continue", color = pal.onAccent, fontSize = 17.sp,
                 fontWeight = FontWeight.Bold)
         }
-        Spacer(Modifier.height(96.dp))
+        // 132dp in the tab host so Continue clears the
+        // floating dock (0.12.12); 96dp standalone.
+        Spacer(Modifier.height(bottomContentPadding))
         if (tick < 0) Text("")
     }
 

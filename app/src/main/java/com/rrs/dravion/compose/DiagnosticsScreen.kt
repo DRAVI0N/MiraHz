@@ -8,8 +8,8 @@ import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,11 +19,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,6 +51,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -60,6 +64,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.rrs.dravion.Engine
 import com.rrs.dravion.EventLog
 import com.rrs.dravion.Prefs
+import com.rrs.dravion.RateWriter
+import com.rrs.dravion.WindowRate
 import com.rrs.dravion.R
 import com.rrs.dravion.Writers
 import com.rrs.dravion.services.DravionAccessibilityService
@@ -94,10 +100,19 @@ private fun ddParseLog(raw: String): List<DdEntry> {
     var idx = 0
     for (line in raw.lineSequence()) {
         if (line.isBlank()) continue
-        val p = line.split(" ", limit = 4)
-        if (p.size == 4 && p[1] in setOf("I", "W", "E"))
-            out.add(DdEntry(idx, p[0], p[1], p[2], p[3], line))
-        else out.add(DdEntry(idx, "", "I", "Log", line, line))
+        // 0.12.3 lines: "yyyy-MM-dd HH:mm:ss I Tag msg".
+        // Older lines: "HH:mm:ss I Tag msg". Both must parse;
+        // anything else stays a plain Log entry, never a crash.
+        val p = line.split(" ", limit = 5)
+        if (p.size == 5 && p[0].length == 10 && p[0][4] == '-'
+            && p[2] in setOf("I", "W", "E"))
+            out.add(DdEntry(idx, p[0] + " " + p[1], p[2], p[3], p[4], line))
+        else {
+            val q = line.split(" ", limit = 4)
+            if (q.size == 4 && q[1] in setOf("I", "W", "E"))
+                out.add(DdEntry(idx, q[0], q[1], q[2], q[3], line))
+            else out.add(DdEntry(idx, "", "I", "Log", line, line))
+        }
         idx++
     }
     return out
@@ -112,12 +127,12 @@ private fun ddClock(ms: Long): String =
 /** Full old info card, built off the main thread with the log snapshot. */
 private fun ddInfoRows(c: Context, entries: List<DdEntry>): List<Pair<String, String>> {
     val diag = Prefs.diag(c)
-    val fg = Engine.foregroundPkg.ifEmpty { diag.getString("fg", "") ?: "" }
+    val fg = Engine.foregroundPkg.ifEmpty { Prefs.stringSafe(diag, "fg", "") ?: "" }
     val detection = ddDetectionChoice(c)
     val writerChoice = ddWriterChoice(c)
     val writerReady = Writers.writerReady(c)
     val bound = DravionAccessibilityService.instance != null
-    val method = Prefs.ui(c).getString("overrideRefreshMode", "AUTO") ?: "AUTO"
+    val method = Prefs.stringSafe(Prefs.ui(c), "overrideRefreshMode", "AUTO") ?: "AUTO"
     val brand = (Build.MANUFACTURER + " " + Build.BRAND).lowercase(Locale.US)
     val autoName = when {
         brand.contains("samsung") -> "Samsung"
@@ -140,6 +155,7 @@ private fun ddInfoRows(c: Context, entries: List<DdEntry>): List<Pair<String, St
         "Requested" to ddHzLabel(SelfCheck.desiredHz(c)) +
             " (engine request " + ddHzLabel(Engine.currentHz) + ")",
         "Actual" to ddHzLabel(SelfCheck.actualHz(c)),
+        "Keys" to RateWriter.keysSummary(c),
         "Engine" to "Detection " + ddDetectionLabel(detection) +
             if (ddDetectionReady(c, detection)) " (ready)" else " (not ready)" +
             "\nWriting " + ddWriterLabel(writerChoice) +
@@ -152,9 +168,17 @@ private fun ddInfoRows(c: Context, entries: List<DdEntry>): List<Pair<String, St
                 " (" + DravionAccessibilityService.lastPkg + ")" else "") +
             "\nLast touch " + ddClock(DravionAccessibilityService.lastTouchMs),
         "Refresh method" to methodLabel,
-        "Last change" to (diag.getString("time", "") ?: "").ifEmpty { "-" } +
-            " · " + (diag.getString("fg", "") ?: "").ifEmpty { "-" } +
-            " · " + ddHzLabel(diag.getInt("req", 0)) +
+        "Popup window rate" to run {
+            val vote = WindowRate.currentVoteHz(c)
+            (if (vote > 0) "MiraHz window voting ${vote}Hz"
+             else "MiraHz window on Auto") +
+                ". Only MiraHz windows can vote for the held rate;" +
+                " another app's popup (WhatsApp, GameSpace) may" +
+                " still dip the panel while it is open."
+        },
+        "Last change" to (Prefs.stringSafe(diag, "time", "") ?: "").ifEmpty { "-" } +
+            " · " + (Prefs.stringSafe(diag, "fg", "") ?: "").ifEmpty { "-" } +
+            " · " + ddHzLabel(Prefs.intSafe(diag, "req", 0)) +
             (if (last != null) "\nLast log ${last.time} ${last.level} " +
                 "${last.tag} ${last.msg}" else ""),
         "Self-check" to SelfCheck.lastResult +
@@ -171,9 +195,9 @@ private fun ddLoadSnapshot(c: Context, crashExtra: Boolean): DdSnapshot {
     fun safeBoolean(k: String) =
         try { ui.getBoolean(k, false) } catch (_: Exception) { false }
     fun safeString(k: String) =
-        try { ui.getString(k, "") ?: "" } catch (_: Exception) { "" }
+        try { Prefs.stringSafe(ui, k, "") ?: "" } catch (_: Exception) { "" }
     fun safeLong(k: String) =
-        try { ui.getLong(k, 0L) } catch (_: Exception) { 0L }
+        try { Prefs.longSafe(ui, k, 0L) } catch (_: Exception) { 0L }
     return DdSnapshot(
         entries = entries,
         info = try { ddInfoRows(c, entries) } catch (_: Exception) { emptyList() },
@@ -275,7 +299,13 @@ fun DiagnosticsScreen(onBack: (() -> Unit)? = null) {
     var tick by remember { mutableIntStateOf(0) }
     // 0.11.7: query/filter/paused drafts survive rotation/process death.
     var paused by rememberSaveable { mutableStateOf(false) }
-    var resumed by remember { mutableStateOf(true) }
+    // Initial state from the lifecycle itself, not assumed true:
+    // a composition created while paused must not tick.
+    var resumed by remember {
+        mutableStateOf((activity as? androidx.lifecycle.LifecycleOwner)
+            ?.lifecycle?.currentState
+            ?.isAtLeast(Lifecycle.State.RESUMED) ?: true)
+    }
     var levelsText by rememberSaveable { mutableStateOf("IWE") }
     val levels: Set<String> = levelsText.map { it.toString() }.toSet()
     fun setLevels(v: Set<String>) { levelsText = v.joinToString("") }
@@ -285,7 +315,14 @@ fun DiagnosticsScreen(onBack: (() -> Unit)? = null) {
     var sheet by remember { mutableStateOf<String?>(null) }
     var infoOpen by remember { mutableStateOf(false) }
     var snapshot by remember { mutableStateOf(DdSnapshot()) }
-
+    // 0.12.12 minimizable Logs section, same pattern as the
+    // Settings sections: collapsed state in ui prefs (safe-read,
+    // default expanded so old behaviour is unchanged), survives
+    // rotation/process death, and round-trips in backup.
+    var logsExpanded by remember {
+        mutableStateOf(!Prefs.sectionCollapsed(c, Prefs.SECTION_DIAG_LOGS))
+    }
+    val keyboard = LocalSoftwareKeyboardController.current
     // Lifecycle pause: no 2s reloads while the screen is not resumed.
     DisposableEffect(activity) {
         val act = activity
@@ -305,8 +342,11 @@ fun DiagnosticsScreen(onBack: (() -> Unit)? = null) {
         }
     }
 
-    LaunchedEffect(paused, resumed) {
-        while (!paused && resumed) { delay(2000); tick++ }
+    // Battery switch "Diagnostics live refresh" OFF: load once on
+    // open, no 2s re-read/re-parse while this screen stays open.
+    val diagLiveRefresh = Prefs.battOn(c, Prefs.BATT_DIAG_REFRESH)
+    LaunchedEffect(paused, resumed, diagLiveRefresh) {
+        while (diagLiveRefresh && !paused && resumed) { delay(2000); tick++ }
     }
 
     // Background read + parse; only the finished snapshot reaches the UI,
@@ -346,7 +386,17 @@ fun DiagnosticsScreen(onBack: (() -> Unit)? = null) {
     val dark = ddIsDark(pal)
     val accentReadable = Color(UiKit.accentReadable(c))
 
-    Column(Modifier.fillMaxSize().background(pal.bg).statusBarsPadding().imePadding()
+    // Fix round: the page itself scrolls and the log list has
+    // a bounded height, so info/crash card + toolbar + Logs +
+    // backup can never clip each other off-screen on short
+    // heights or with the keyboard up. List height follows the
+    // window (tall phone = tall list), clamped so the backup
+    // card stays one short scroll away.
+    BoxWithConstraints(Modifier.fillMaxSize().background(pal.bg)) {
+    val logsListHeight = (maxHeight - 360.dp).coerceIn(300.dp, 640.dp)
+    Column(Modifier.fillMaxSize().statusBarsPadding()
+        .navigationBarsPadding().imePadding()
+        .verticalScroll(rememberScrollState())
         .padding(horizontal = 16.dp)) {
         Spacer(Modifier.height(14.dp))
         // Pill header: back + M/Hz logo + title. Info minimized by default
@@ -358,7 +408,7 @@ fun DiagnosticsScreen(onBack: (() -> Unit)? = null) {
             .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(48.dp).clip(CircleShape)
-                .clickable {
+                .miraClickable {
                     if (onBack != null) onBack() else activity?.finish()
                 }
                 .semantics { contentDescription = "Back" },
@@ -384,7 +434,7 @@ fun DiagnosticsScreen(onBack: (() -> Unit)? = null) {
                     color = pal.muted, fontSize = 12.sp, maxLines = 1)
             }
             Box(Modifier.size(48.dp).clip(CircleShape)
-                .clickable {
+                .miraClickable {
                     infoOpen = !infoOpen
                     UiKit.pill(c, if (infoOpen) "Diagnostics info expanded"
                         else "Diagnostics info minimized")
@@ -403,7 +453,9 @@ fun DiagnosticsScreen(onBack: (() -> Unit)? = null) {
 
         if (infoOpen) {
             Column(Modifier.fillMaxWidth().padding(top = 10.dp)
+                .heightIn(max = 240.dp)
                 .clip(RoundedCornerShape(22.dp)).background(pal.card)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 12.dp)) {
                 if (snapshot.info.isEmpty()) {
                     Text("Loading info...", color = pal.muted, fontSize = 13.sp)
@@ -441,7 +493,7 @@ fun DiagnosticsScreen(onBack: (() -> Unit)? = null) {
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
                     Box(Modifier.weight(1f).heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(999.dp)).background(pal.accentC)
-                        .clickable { sheet = "backup" }
+                        .miraClickable { sheet = "backup" }
                         .padding(horizontal = 12.dp, vertical = 13.dp),
                         contentAlignment = Alignment.Center) {
                         Text("Backup and restore", color = pal.onAccent,
@@ -451,7 +503,7 @@ fun DiagnosticsScreen(onBack: (() -> Unit)? = null) {
                     Spacer(Modifier.width(10.dp))
                     Box(Modifier.heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(999.dp)).background(pal.card)
-                        .clickable {
+                        .miraClickable {
                             com.rrs.dravion.MainApplication.dismissCrash(c)
                             ComposeHost.crashHandoff.value = null
                             activity?.intent?.removeExtra("dr_crash")
@@ -477,7 +529,7 @@ fun DiagnosticsScreen(onBack: (() -> Unit)? = null) {
                         action: () -> Unit) {
                 Column(Modifier.weight(1f)
                     .clip(RoundedCornerShape(24.dp))
-                    .clickable { action() }
+                    .miraClickable { action() }
                     .semantics { contentDescription = label }
                     .padding(vertical = 2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
@@ -537,16 +589,49 @@ fun DiagnosticsScreen(onBack: (() -> Unit)? = null) {
             }
         }
 
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Event log", color = pal.text, fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold)
-                Text("Showing ${filtered.size} of ${all.size}",
-                    color = pal.muted, fontSize = 12.sp)
+        // Minimizable Logs section (0.12.12): same rounded card
+        // header as the Settings sections (sage icon circle,
+        // bold title, grey entries summary, rotating chevron,
+        // 68dp tap target, TalkBack Expanded/Collapsed). Default
+        // expanded; the choice is remembered in prefs + backup.
+        // Toolbar above stays visible either way, and Copy/Export
+        // always read the full log file, collapsed or not.
+        Column(Modifier.fillMaxWidth().padding(top = 10.dp)
+            .shadow(pal.glowDp.dp, RoundedCornerShape(26.dp),
+                ambientColor = pal.accentReadable,
+                spotColor = pal.accentReadable)
+            .clip(RoundedCornerShape(26.dp)).background(pal.card)) {
+            DdSectionHeader(R.drawable.dr_ic_terminal, "Logs",
+                (if (filtered.size == all.size) "${all.size} entries"
+                 else "Showing ${filtered.size} of ${all.size} entries") +
+                    if (paused) " \u00b7 Paused" else "",
+                logsExpanded, false, pal) {
+                logsExpanded = !logsExpanded
+                Prefs.ui(c).edit()
+                    .putBoolean(Prefs.SECTION_DIAG_LOGS, !logsExpanded)
+                    .apply()
+                if (!logsExpanded) {
+                    // Collapsing must not leave the keyboard
+                    // behind. Hide only, never clearFocus (the
+                    // 0.12.12 crash loop: Android re-focuses the
+                    // only focusable field at once). The search
+                    // field leaves composition when collapsed,
+                    // and re-expanding starts it locked again.
+                    try { keyboard?.hide() } catch (_: Exception) {}
+                }
+                UiKit.pill(c, if (logsExpanded) "Logs expanded"
+                    else "Logs minimized")
             }
-            Box(Modifier.size(48.dp).clip(CircleShape).background(pal.card)
-                .clickable {
+            if (logsExpanded) {
+        Row(Modifier.fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text("Showing ${filtered.size} of ${all.size}",
+                color = pal.muted, fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f))
+            Box(Modifier.size(48.dp).clip(CircleShape).background(pal.cardInner)
+                .miraClickable {
                     paused = !paused
                     UiKit.pill(c, if (paused) "Log paused" else "Log resumed")
                 }
@@ -562,7 +647,8 @@ fun DiagnosticsScreen(onBack: (() -> Unit)? = null) {
         }
 
         // Search + manual multi-select filter
-        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp),
+        Row(Modifier.fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically) {
             DdSearchField(query, "Search log...", pal, Modifier.weight(1f)) {
                 query = it
@@ -576,8 +662,10 @@ fun DiagnosticsScreen(onBack: (() -> Unit)? = null) {
                 else -> "${levels.size} levels"
             }
             Row(Modifier.heightIn(min = 52.dp)
-                .clip(RoundedCornerShape(999.dp)).background(pal.card)
-                .clickable { sheet = "filter" }
+                .clip(RoundedCornerShape(999.dp)).background(pal.cardInner)
+                .border(1.dp, pal.outline.copy(alpha = 0.55f),
+                    RoundedCornerShape(999.dp))
+                .miraClickable { sheet = "filter" }
                 .semantics { contentDescription = "Filter log: $filterLabel" }
                 .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically) {
@@ -590,8 +678,9 @@ fun DiagnosticsScreen(onBack: (() -> Unit)? = null) {
             }
         }
 
-        LazyColumn(Modifier.weight(1f),
-            contentPadding = PaddingValues(bottom = 96.dp)) {
+        LazyColumn(Modifier.height(logsListHeight),
+            contentPadding = PaddingValues(
+                start = 12.dp, end = 12.dp, bottom = 14.dp)) {
             if (shown.isEmpty()) {
                 item(key = "empty") {
                     Text(if (all.isEmpty()) "No log entries yet" else "No results",
@@ -605,7 +694,7 @@ fun DiagnosticsScreen(onBack: (() -> Unit)? = null) {
                 val open = e.idx in expanded
                 Row(Modifier.fillMaxWidth().padding(bottom = 8.dp)
                     .clip(RoundedCornerShape(20.dp)).background(pal.cardInner)
-                    .then(if (g.times.size > 1) Modifier.clickable {
+                    .then(if (g.times.size > 1) Modifier.miraClickable {
                         expanded = if (open) expanded - e.idx else expanded + e.idx
                         UiKit.pill(c, if (open) "Collapse repeated log entries"
                             else "Expand repeated log entries")
@@ -649,21 +738,24 @@ fun DiagnosticsScreen(onBack: (() -> Unit)? = null) {
                     }
                 }
             }
-            item(key = "backup") {
-                // Backup card, always available (also on the crash card above).
-                Column(Modifier.fillMaxWidth().padding(top = 6.dp)
-                    .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(22.dp)).background(pal.card)
-                    .clickable { sheet = "backup" }
-                    .semantics { contentDescription = "Backup and restore" }
-                    .padding(horizontal = 18.dp, vertical = 16.dp)) {
-                    Text("Backup and restore", color = pal.text, fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold)
-                    Text("Save or load settings file", color = pal.muted,
-                        fontSize = 13.sp)
-                }
+        }
             }
         }
+        // Backup card, always available (also on the crash card
+        // above), even while Logs is minimized.
+        Column(Modifier.fillMaxWidth().padding(top = 10.dp)
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(22.dp)).background(pal.card)
+            .miraClickable { sheet = "backup" }
+            .semantics { contentDescription = "Backup and restore" }
+            .padding(horizontal = 18.dp, vertical = 16.dp)) {
+            Text("Backup and restore", color = pal.text, fontSize = 16.sp,
+                fontWeight = FontWeight.Bold)
+            Text("Save or load settings file", color = pal.muted,
+                fontSize = 13.sp)
+        }
+        Spacer(Modifier.height(16.dp))
+    }
     }
 
     when (sheet) {
@@ -677,7 +769,7 @@ fun DiagnosticsScreen(onBack: (() -> Unit)? = null) {
                         .heightIn(min = 52.dp)
                         .clip(RoundedCornerShape(18.dp))
                         .background(if (checked) pal.sage else pal.cardInner)
-                        .clickable { onTap() }
+                        .miraClickable { onTap() }
                         .semantics {
                             contentDescription =
                                 "$label, ${if (checked) "shown" else "hidden"}"
@@ -721,7 +813,7 @@ fun DiagnosticsScreen(onBack: (() -> Unit)? = null) {
                 Row(Modifier.fillMaxWidth().padding(top = 14.dp)) {
                     Box(Modifier.weight(1f).heightIn(min = 52.dp)
                         .clip(RoundedCornerShape(999.dp)).background(pal.cardInner)
-                        .clickable { draft = setOf("I", "W", "E") }
+                        .miraClickable { draft = setOf("I", "W", "E") }
                         .padding(vertical = 15.dp),
                         contentAlignment = Alignment.Center) {
                         Text("Clear", color = pal.text, fontSize = 15.sp,
@@ -731,7 +823,7 @@ fun DiagnosticsScreen(onBack: (() -> Unit)? = null) {
                     Box(Modifier.weight(1f).heightIn(min = 52.dp)
                         .clip(RoundedCornerShape(999.dp))
                         .background(if (draft.isEmpty()) pal.outline else pal.accentC)
-                        .clickable(enabled = draft.isNotEmpty()) {
+                        .miraClickable(enabled = draft.isNotEmpty()) {
                             setLevels(draft)
                             sheet = null
                             UiKit.pill(c, "Filter applied: " +

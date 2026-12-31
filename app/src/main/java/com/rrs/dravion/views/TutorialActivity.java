@@ -5,6 +5,7 @@ import android.os.Bundle;
 import androidx.activity.ComponentActivity;
 
 import com.rrs.dravion.EventLog;
+import com.rrs.dravion.WindowRate;
 import com.rrs.dravion.compose.ComposeHost;
 
 /**
@@ -15,10 +16,10 @@ public class TutorialActivity extends ComponentActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         // Crash-safe launch order: defaults first (guarded), then super,
-        // then own-window 120Hz, then Compose content.
+        // then own-window rate vote (0.12.14), then Compose content.
         ComposeHost.ensureDefaults(this);
         super.onCreate(savedInstanceState);
-        TabActivity.request120(this);
+        WindowRate.apply(this);
         try {
             ComposeHost.setTutorial(this);
         } catch (Exception e) {
@@ -32,6 +33,12 @@ public class TutorialActivity extends ComponentActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        TabActivity.request120(this);
+        WindowRate.resume(this);
+    }
+
+    @Override
+    protected void onPause() {
+        WindowRate.pause(this);
+        super.onPause();
     }
 }

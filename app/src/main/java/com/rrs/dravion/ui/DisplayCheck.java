@@ -105,7 +105,7 @@ public final class DisplayCheck {
         if (!live.isEmpty()) return computeLtpo(live);
         SharedPreferences ui = Prefs.ui(c);
         if (ui.contains("dr_display_ltpo_v2")) {
-            return ui.getBoolean("dr_display_ltpo_v2", false);
+            return Prefs.boolSafe(ui, "dr_display_ltpo_v2", false);
         }
         return false;
     }
@@ -122,9 +122,9 @@ public final class DisplayCheck {
             min = Math.round(mn); max = Math.round(mx);
         }
         boolean changed = !ui.contains("dr_display_ltpo_v2")
-                || ui.getBoolean("dr_display_ltpo_v2", false) != ltpo
-                || ui.getInt("dr_display_max_hz", 0) != max
-                || ui.getInt("dr_display_min_hz", 0) != min;
+                || Prefs.boolSafe(ui, "dr_display_ltpo_v2", false) != ltpo
+                || Prefs.intSafe(ui, "dr_display_max_hz", 0) != max
+                || Prefs.intSafe(ui, "dr_display_min_hz", 0) != min;
         if (changed) {
             ui.edit().putBoolean("dr_display_ltpo_v2", ltpo)
                     .putBoolean("dr_display_ltpo", ltpo)
@@ -146,11 +146,33 @@ public final class DisplayCheck {
      *  Live default-display modes win over the cache (a stale 120
      *  cache on a 165Hz panel made the sentinel fire at 120; a
      *  union-polluted 240 cache must not stop it firing at 120). */
+    /**
+     * 0.12.8: actual panel mode rate right now (snapped), 0 when
+     * unreadable. Phone log 2026-12-31 01:26: Free Fire foreground
+     * capped at 60Hz (window vote 60, GameSpace setGameRefreshRate
+     * 60) while MiraHz believed 120Hz was applied and the stored
+     * keys were never re-checked against the real panel. The
+     * monitor watchdog compares desired vs this actual rate.
+     * This is the display MODE rate, not rendered fps: a game
+     * rendering 60fps on a 120Hz mode still reads 120 here.
+     */
+    public static int actualHz(Context c) {
+        try {
+            DisplayManager dm = (DisplayManager)
+                    c.getSystemService(Context.DISPLAY_SERVICE);
+            if (dm != null) {
+                Display d = dm.getDisplay(Display.DEFAULT_DISPLAY);
+                if (d != null) return snapHz(d.getRefreshRate());
+            }
+        } catch (Exception ignored) {}
+        return 0;
+    }
+
     public static int panelMaxHz(Context c) {
         float max = 0f;
         for (float r : rates(c)) max = Math.max(max, r);
         if (max >= 60f) return Math.round(max);
-        int cached = Prefs.ui(c).getInt("dr_display_max_hz", 0);
+        int cached = Prefs.intSafe(Prefs.ui(c), "dr_display_max_hz", 0);
         return cached >= 60 ? cached : 120;
     }
 }
